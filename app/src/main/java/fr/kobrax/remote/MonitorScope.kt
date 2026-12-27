@@ -5,7 +5,8 @@ internal data class MonitorScope(
     val host: String,
     val token: String,
     val profile: String,
-    val generation: String
+    val generation: String,
+    val target: MonitorTarget = MonitorTarget(legacy = true)
 ) {
     override fun toString(): String = "MonitorScope(redacted)"
 }

@@ -8,9 +8,10 @@ internal object UpdateCheckCache {
         installedBuild: Int,
         checkedAt: Long,
         now: Long,
-        ttl: Long
+        ttl: Long,
+        force: Boolean = false
     ): Boolean =
-        result == "up_to_date" &&
+        !force && result == "up_to_date" &&
             checkedBuild == installedBuild &&
             checkedAt > 0L &&
             now >= checkedAt &&

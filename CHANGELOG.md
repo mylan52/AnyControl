@@ -1,3 +1,11 @@
+## 1.7.37-alpha
+- Ajoute « Vérifier quand même » au dialogue de vérification récente : une requête GitHub réelle peut être relancée à la demande sans supprimer le cache automatique de 30 minutes.
+- Réactive sur les profils associés (Kobra 4, Kobra X, autres modèles compatibles) le diagnostic, l’historique, les statistiques, les notifications, les rappels de maintenance et la surveillance en arrière-plan.
+- Ajoute les modes silencieux/standard/sport si le sélecteur Home Assistant propose exactement ces modes ; scénarios d’éclairage limités aux lampes associées à la machine.
+- Timelapse et analyse IA locale utilisent la caméra de la machine sélectionnée. Les alertes caméra et thermiques restent facultatives, limitées aux entités associées et enregistrées par profil.
+- Actualise automatiquement les associations existantes lorsque l’application est mise à jour, sans utiliser les entités de la Kobra X pour une autre imprimante.
+- Le tranchage Kobra 4, le préchauffage au repos, l’envoi G-code et le refroidissement automatique ne sont pas activés sans prise en charge documentée et validée.
+
 ## 1.7.36-alpha
 - Conserve les cinq onglets et les mêmes sections du tableau de bord quel que soit le profil.
 - Replace les commandes détectées dans Impression et Caméra, sans repli sur les entités historiques de la Kobra X.

@@ -25,6 +25,7 @@ object PrinterEntityDiscovery {
         "progress" to role("sensor", "progress", "print_progress", "progression", "progress_percent"),
         "nozzle" to role("sensor", "nozzle_temperature", "nozzle_temp", "hotend_temperature", "temperature_buse"),
         "bed" to role("sensor", "bed_temperature", "bed_temp", "platform_temperature", "temperature_plateau"),
+        "elapsed" to role("sensor", "elapsed_time", "print_elapsed_time", "elapsed_print_time", "time_elapsed"),
         "remaining" to role("sensor", "time_remaining", "remaining_time", "print_time_remaining", "temps_restant"),
         "file" to role("sensor", "file_name", "filename", "print_file_name", "current_file", "nom_du_fichier"),
         "printing" to role("binary_sensor", "printing", "is_printing"),
@@ -40,7 +41,7 @@ object PrinterEntityDiscovery {
         "aux_fan" to role("number", "auxiliary_fan", "aux_fan"),
         "filament_used" to role("sensor", "filament_used", "filament_consumed", "filament_usage"),
         "filament_runout" to role("binary_sensor", "filament_runout", "filament_out"),
-        "speed" to role("select", "print_speed", "printing_speed")
+        "speed" to role("select", "print_speed", "printing_speed", "speed_mode", "print_speed_mode")
     )
     private fun score(entity: Entity, role: Role): Int {
         if (!entity.id.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) || entity.id.substringBefore('.') != role.domain) return 0

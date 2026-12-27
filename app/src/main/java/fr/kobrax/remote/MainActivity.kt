@@ -53,7 +53,7 @@ class MainActivity : Activity() {
             "Accueil" to "Home", "Impression" to "Printing", "Caméra" to "Camera", "Réglages" to "Settings",
             "Imprimer" to "Print", "Réglages" to "Settings", "Contrôle local · Home Assistant + Tailscale" to "Local control · Home Assistant + Tailscale",
             "TABLEAU DE BORD" to "DASHBOARD", "MES IMPRIMANTES" to "MY PRINTERS",
-            "Vérifier les mises à jour" to "Check for updates", "Mise à jour vérifiée" to "Update verified", "Vérification en cours…" to "Checking for updates…", "ⓘ Informations sur l’application" to "ⓘ App information",
+            "Vérifier les mises à jour" to "Check for updates", "Vérifier quand même" to "Check anyway", "Mise à jour vérifiée" to "Update verified", "Vérification en cours…" to "Checking for updates…", "ⓘ Informations sur l’application" to "ⓘ App information",
             "MISES À JOUR" to "UPDATES", "Prêt" to "Ready", "Connecté" to "Connected",
             "Home Assistant" to "Home Assistant", "Modifier la connexion" to "Edit connection",
             "✎ Modifier la connexion" to "✎ Edit connection", "Tester / actualiser" to "Test / refresh",
@@ -206,9 +206,9 @@ class MainActivity : Activity() {
         darkTheme = prefs.getBoolean("dark_theme", true)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         monitorActive = prefs.getBoolean("monitor_enabled", false) &&
-            !prefs.getBoolean("offline_mode", false) && isKobraXPrinterSelected()
+            !prefs.getBoolean("offline_mode", false) && canMonitorSelectedPrinter()
         if (!monitorActive && prefs.getBoolean("monitor_enabled", false) &&
-            (prefs.getBoolean("offline_mode", false) || !isKobraXPrinterSelected())) {
+            (prefs.getBoolean("offline_mode", false) || !canMonitorSelectedPrinter())) {
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
@@ -216,6 +216,7 @@ class MainActivity : Activity() {
         buildUi()
         if (monitorActive) startMonitorService()
         refresh()
+        enrichActiveProfileIfNeeded()
         maybeCheckForUpdates()
 
         // Tailscale must be active on the phone for remote access to the
@@ -242,11 +243,20 @@ class MainActivity : Activity() {
         val selectedProfile = activePrinterProfile()
         val selectedName = selectedProfile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
         val deviceBound = !selectedProfile?.optString("ha_device_id").isNullOrBlank()
+        fun hasRole(key: String) = deviceBound && selectedProfile?.let { mappedEntity(it, key) } != null
+        val canMonitor = canMonitorSelectedPrinter()
+        val fdm = selectedPrinterModel()?.technology != "resin"
+        val cameraCompatible = kobraXControlsEnabled || hasRole("camera")
+        val lightsCompatible = kobraXControlsEnabled || hasRole("camera_light") || hasRole("chamber_light")
         fun unavailable(title: String): Button = action(title, false) {}.apply {
             isEnabled = false
             alpha = 0.42f
             contentDescription = "$title · non disponible pour ce profil"
         }
+        fun availableFeature(title: String, available: Boolean, requiresConnection: Boolean = false, click: () -> Unit): Button =
+            if (!available) unavailable(title)
+            else if (requiresConnection) printerAction(title, false, click)
+            else action(title, false, click)
         fun legacyFeature(title: String, requiresConnection: Boolean = false, click: () -> Unit): Button =
             if (!kobraXControlsEnabled) unavailable(title)
             else if (requiresConnection) printerAction(title, false, click)
@@ -264,7 +274,7 @@ class MainActivity : Activity() {
         }
         fun profileNotice() {
             if (!kobraXControlsEnabled) root.addView(label(
-                "Profil : $selectedName. Les fonctions grisées ne sont pas encore prises en charge pour cette configuration. Vérifie les entités dans le profil de l’imprimante.",
+                "Profil : $selectedName. Les commandes dépendent des entités confirmées et des capacités de cette imprimante. Les fonctions non prises en charge restent grisées.",
                 12f, paletteMuted()))
         }
         val pages = linkedMapOf<String, LinearLayout>()
@@ -599,18 +609,19 @@ class MainActivity : Activity() {
                 "Impressions terminées observées : ${PrinterHistory.completedPrintCount(prefs)}",
                 12f, paletteMuted(), true
             ).apply { setPadding(12, 4, 12, 8) }
-            if (kobraXControlsEnabled) root.addView(completedPrintCountText)
-            else root.addView(label("Historique automatique indisponible pour ce profil.", 12f, paletteMuted()))
+            root.addView(completedPrintCountText)
         }
 
         run {
             addDashboardSection("tools", "OUTILS DE L’IMPRIMANTE") {
                 profileNotice()
-                root.addView(legacyFeature("Santé imprimante & diagnostic") { showPrinterHealth() })
-                root.addView(legacyFeature("Maintenance préventive") { showMaintenanceTracker() })
-                root.addView(legacyFeature("Scénarios Home Assistant", true) { showHomeAssistantScenarios() })
-                root.addView(legacyFeature("Historique & statistiques impression") { showPrinterHistory() })
-                root.addView(legacyFeature("Notifications récentes") {
+                root.addView(availableFeature("Santé imprimante & diagnostic", kobraXControlsEnabled || selectedProfile?.optJSONObject("entities") != null) { showPrinterHealth() })
+                root.addView(availableFeature("Maintenance préventive", fdm) { showMaintenanceTracker() })
+                root.addView(availableFeature("Scénarios Home Assistant", lightsCompatible, true) {
+                    if (kobraXControlsEnabled) showHomeAssistantScenarios() else selectedProfile?.let { showMappedScenarios(it) }
+                })
+                root.addView(action("Historique & statistiques impression", false) { showPrinterHistory() })
+                root.addView(action("Notifications récentes", false) {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Notifications récentes")
                         .setMessage(PrinterHistory.formatRecentEvents(prefs, 6))
@@ -645,15 +656,17 @@ class MainActivity : Activity() {
                     }
                 })
                 } else {
-                    root.addView(unavailable("Enregistrer le capteur filament"))
+                    root.addView(label(if (hasRole("filament_runout")) "Capteur de filament détecté : ${selectedProfile?.let { mappedEntity(it, "filament_runout") }}" else "Aucun capteur de fin de filament confirmé dans Home Assistant.", 12f, paletteMuted()))
+                    root.addView(action("Configurer le capteur filament", false) { showPrinterEntityConfig() })
                 }
-                root.addView(legacyFeature("Personnaliser les notifications") { showAlertPreferences() })
-                root.addView(legacyFeature("Nouvelles options et automatisations") { showEnhancementSettings() })
+                root.addView(action("Personnaliser les notifications", false) { showAlertPreferences() })
+                root.addView(action("Nouvelles options et automatisations", false) { showEnhancementSettings() })
                 root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
                 root.addView(legacyFeature("Préchauffage intelligent", true) { showSmartPreheat() })
-                root.addView(legacyFeature("Plage silencieuse des notifications") { showQuietHoursPreferences() })
-                root.addView(legacyFeature(
-                    if (monitorActive && kobraXControlsEnabled) "Désactiver les alertes automatiques" else "Activer les alertes automatiques"
+                if (!kobraXControlsEnabled) root.addView(label("Préchauffage à l’arrêt : non validé par l’intégration pour ce modèle. Les consignes restent réglables pendant une impression si les entités existent.", 11f, paletteMuted()))
+                root.addView(action("Plage silencieuse des notifications", false) { showQuietHoursPreferences() })
+                root.addView(availableFeature(
+                    if (monitorActive && canMonitor) "Désactiver les alertes automatiques" else "Activer les alertes automatiques", canMonitor
                 ) { toggleMonitoring() })
                 root.addView(label("La surveillance utilise un service Android au premier plan et continue en arrière-plan. Android 15 limite ce type de service à 6 h par période de 24 h ; si le système l’arrête, rouvre l'application pour réactiver la surveillance.", 11f, Color.LTGRAY))
             }
@@ -775,13 +788,13 @@ class MainActivity : Activity() {
         root.addView(action("Configurer l'entité caméra", false) {
             if (kobraXControlsEnabled) configureCameraEntity() else showPrinterEntityConfig()
         })
-        if (kobraXControlsEnabled) {
+        if (cameraCompatible && canMonitor) {
         val cameraChangeSwitch = registerPrinterDependent(Switch(this).apply {
             text = "Alerte si l'image caméra change fortement (contrôle toutes les 5 min pendant l'impression)"
             setTextColor(Color.WHITE)
-            isChecked = prefs.getBoolean("camera_change_alert_enabled", false)
+            isChecked = prefs.getBoolean(monitorSettingKey("camera_change_alert_enabled"), false)
             setOnCheckedChangeListener { _, enabled ->
-                prefs.edit().putBoolean("camera_change_alert_enabled", enabled)
+                prefs.edit().putBoolean(monitorSettingKey("camera_change_alert_enabled"), enabled)
                     .remove("camera_change_reference").putLong("camera_change_last_sample", 0L).apply()
                 message(if (enabled) "Surveillance des changements d'image activée." else "Surveillance des changements d'image désactivée.")
             }
@@ -790,14 +803,14 @@ class MainActivity : Activity() {
         val cameraAiSwitch = registerPrinterDependent(Switch(this).apply {
             text = "Analyse automatique IA locale (toutes les 10 min pendant l'impression)"
             setTextColor(Color.WHITE)
-            isChecked = prefs.getBoolean("camera_ai_monitor_enabled", false)
+            isChecked = prefs.getBoolean(monitorSettingKey("camera_ai_monitor_enabled"), false)
             setOnCheckedChangeListener { button, enabled ->
                 if (enabled && (prefs.getString("local_ai_model", "") ?: "").isBlank()) {
                     button.isChecked = false
                     message("Configure d'abord un modèle Ollama compatible vision.")
                     showLocalAiSettings()
                 } else {
-                    prefs.edit().putBoolean("camera_ai_monitor_enabled", enabled).putLong("camera_ai_last_check", 0L).apply()
+                    prefs.edit().putBoolean(monitorSettingKey("camera_ai_monitor_enabled"), enabled).putLong("camera_ai_last_check", 0L).apply()
                     message(if (enabled) "Analyse visuelle automatique activée. Les alertes restent informatives." else "Analyse visuelle automatique désactivée.")
                 }
             }
@@ -808,15 +821,17 @@ class MainActivity : Activity() {
             root.addView(unavailable("Analyse automatique IA locale"))
         }
         root.addView(label("Ces deux surveillances nécessitent aussi l'activation des alertes automatiques sur la page Accueil. L'analyse IA est facultative, utilise le serveur Ollama local configuré, peut se tromper et ne commande jamais l'imprimante.", 11f, Color.LTGRAY))
-        root.addView(legacyFeature("Analyser la caméra avec l'IA locale", true) {
+        root.addView(availableFeature("Analyser la caméra avec l'IA locale", cameraCompatible && fdm, true) {
             analyzeCameraWithLocalAi()
         })
         root.addView(label("Analyse visuelle ponctuelle par un modèle Ollama compatible vision. Le cliché est transmis uniquement au serveur local configuré ; aucune action automatique sur l'imprimante.", 11f, Color.LTGRAY))
-        root.addView(legacyFeature("Créer un timelapse GIF (2 minutes)", true) {
+        root.addView(availableFeature("Créer un timelapse GIF (2 minutes)", cameraCompatible, true) {
             createCameraTimelapse()
         })
         root.addView(action("Galerie des captures caméra", false) { showCameraGallery() })
-        root.addView(legacyFeature("Mode nuit : éclairage caméra + enceinte", true) { toggleNightLighting() })
+        root.addView(availableFeature("Mode nuit : éclairage caméra + enceinte", lightsCompatible, true) {
+            if (kobraXControlsEnabled) toggleNightLighting() else selectedProfile?.let { showMappedScenarios(it) }
+        })
         root.addView(label("Capture un cliché toutes les 10 secondes pendant 2 minutes, puis génère un GIF local à enregistrer où tu veux.", 11f, Color.LTGRAY))
         root = pages.getValue("Impression")
         root.addView(label("ENVOI D'UN FICHIER", 15f, Color.CYAN, true))
@@ -843,7 +858,7 @@ class MainActivity : Activity() {
         root.addView(if (kobraXControlsEnabled) action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
             showSlicerSettings()
         } else unavailable("✂ Trancher un STL / 3MF sur le Raspberry Pi"))
-        root.addView(label(if (kobraXControlsEnabled) "Le modèle est tranché sur le Pi 5 avec OrcaSlicer. Le G-code peut ensuite être enregistré sur le téléphone." else "Le profil de tranchage de cette imprimante n’a pas encore été validé. La bibliothèque et les outils locaux restent accessibles.", 12f, Color.LTGRAY))
+        root.addView(label(if (kobraXControlsEnabled) "Le modèle est tranché sur le Pi 5 avec OrcaSlicer. Le G-code peut ensuite être enregistré sur le téléphone." else "Le serveur OrcaSlicer actuel ne contient pas de profil machine, qualité et filament validé pour ce modèle. N’utilise pas le profil Kobra X à sa place. La bibliothèque et les outils locaux restent accessibles.", 12f, Color.LTGRAY))
         root.addView(action("Historique des tranchages", false) {
             showSliceHistory()
         })
@@ -879,16 +894,16 @@ class MainActivity : Activity() {
         )
 
         row {
-            addView(legacyFeature("Vitesse silencieuse", true) {
-                selectSpeed("silent")
+            addView(capabilityAction("Vitesse silencieuse", "speed", { selectSpeed("silent") }) {
+                mappedCommand(it, "speed", "select_option", option = "silent")
             }, weight())
 
-            addView(legacyFeature("Standard", true) {
-                selectSpeed("standard")
+            addView(capabilityAction("Standard", "speed", { selectSpeed("standard") }) {
+                mappedCommand(it, "speed", "select_option", option = "standard")
             }, weight())
 
-            addView(legacyFeature("Sport", true) {
-                selectSpeed("sport")
+            addView(capabilityAction("Sport", "speed", { selectSpeed("sport") }) {
+                mappedCommand(it, "speed", "select_option", option = "sport")
             }, weight())
         }
 
@@ -2289,7 +2304,48 @@ class MainActivity : Activity() {
         }
         return "$finishClock$dateLabel · dans $duration"
     }
+    private fun showMappedHealth(profile: JSONObject) {
+        if (isOfflineMode()) { message("Mode hors ligne : diagnostic indisponible."); return }
+        val fields = linkedMapOf("État" to "status", "Progression" to "progress", "Buse" to "nozzle",
+            "Plateau" to "bed", "Temps restant" to "remaining", "Fichier" to "file", "Ventilateur" to "part_fan")
+        message("Lecture des capteurs de ${profile.optString("name")}…")
+        thread {
+            try {
+                if (!sameProfile(activePrinterProfile(), profile) || !isAllowedHomeAssistantUrl(profile.optString("ha_host"))) throw IOException("Profil modifié ou adresse invalide.")
+                val registry = HomeAssistantRegistry.read(http, profile.optString("ha_host"), profile.optString("ha_token"))
+                val device = profile.optString("ha_device_id")
+                val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
+                if (device.isBlank() || registry.devices.none { it.id == device && !it.disabled })
+                    throw IOException("Associe d’abord l’appareil avec la détection automatique.")
+                val report = fields.entries.joinToString("\n") { (title, role) ->
+                    val id = mappedEntity(profile, role)
+                    val value = if (id == null || id !in owned) "Non associé" else try {
+                        http.newCall(profileRequest(profile, "/api/states/$id")).execute().use {
+                            if (!it.isSuccessful) "Indisponible" else {
+                                val obj = JSONObject(it.body?.string().orEmpty())
+                                val state = obj.optString("state")
+                                if (state in setOf("unavailable", "unknown", "")) "Indisponible" else state
+                            }
+                        }
+                    } catch (_: Exception) { "Indisponible" }
+                    "$title : $value"
+                }
+                runOnUiThread {
+                    if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    android.app.AlertDialog.Builder(this).setTitle("Santé · ${profile.optString("name")}")
+                        .setMessage(report).setPositiveButton("Fermer", null).show()
+                    PrinterHistory.recordEvent(prefs, "health_check", "Diagnostic des capteurs associés.")
+                }
+            } catch (e: Exception) { runOnUiThread { message("Diagnostic impossible : ${e.message}") } }
+        }
+    }
+
     private fun showPrinterHealth() {
+        if (!isKobraXPrinterSelected()) {
+            val profile = activePrinterProfile() ?: return
+            showMappedHealth(profile)
+            return
+        }
         if (isOfflineMode()) {
             message("Mode hors ligne : diagnostic imprimante indisponible.")
             return
@@ -2365,8 +2421,10 @@ class MainActivity : Activity() {
 
     private fun showMaintenanceTracker() {
         val current = MaintenanceTracker.currentHours(prefs)
-        val sourceEntity = MaintenanceTracker.hoursEntity(prefs)
-        val jobTimeEntity = MaintenanceTracker.jobTimeEntity(prefs)
+        val legacy = isKobraXPrinterSelected()
+        val sourceEntity = if (legacy) MaintenanceTracker.hoursEntity(prefs) else ""
+        val jobTimeEntity = if (legacy) MaintenanceTracker.jobTimeEntity(prefs)
+            else activePrinterProfile()?.let { mappedEntity(it, "elapsed") }.orEmpty()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 8)
@@ -2392,30 +2450,31 @@ class MainActivity : Activity() {
             hint = "Heures cumulées"
         }
         panel.addView(hoursInput)
-        panel.addView(label("Capteur Home Assistant cumulatif (facultatif)", 12f, paletteText(), true))
+        if (legacy) panel.addView(label("Capteur Home Assistant cumulatif (facultatif)", 12f, paletteText(), true))
         val entityInput = EditText(this).apply {
             setSingleLine(true)
             setText(sourceEntity)
             hint = "sensor.imprimante_heures_impression"
         }
-        panel.addView(entityInput)
-        panel.addView(label("Le capteur doit mesurer un total cumulatif et exposer une unité reconnue : h, min ou s. Un capteur de durée restante ou de durée du travail en cours ne convient pas.", 11f, paletteMuted()))
+        if (legacy) panel.addView(entityInput)
+        if (legacy) panel.addView(label("Le capteur doit mesurer un total cumulatif et exposer une unité reconnue : h, min ou s. Un capteur de durée restante ou de durée du travail en cours ne convient pas.", 11f, paletteMuted()))
         panel.addView(gap(8))
-        panel.addView(label("Capteur Anycubic · durée écoulée du travail en cours (v1.5.1)", 12f, paletteText(), true))
+        if (legacy) panel.addView(label("Capteur Anycubic · durée écoulée du travail en cours (v1.5.1)", 12f, paletteText(), true))
         val jobTimeInput = EditText(this).apply {
             setSingleLine(true)
             setText(jobTimeEntity)
             hint = "sensor.anycubic_kobra_x_elapsed_time"
         }
-        panel.addView(jobTimeInput)
-        panel.addView(label("Ton intégration Anycubic v1.5.1 expose `sensor.anycubic_kobra_x_elapsed_time` en heures (h). L'application cumule les écarts entre relevés et détecte la remise à zéro entre deux impressions. Laisser vide pour revenir au comptage estimé par état.", 11f, paletteMuted()))
+        if (legacy) panel.addView(jobTimeInput)
+        if (legacy) panel.addView(label("Ton intégration Anycubic v1.5.1 expose `sensor.anycubic_kobra_x_elapsed_time` en heures (h). L'application cumule les écarts entre relevés et détecte la remise à zéro entre deux impressions. Laisser vide pour revenir au comptage estimé par état.", 11f, paletteMuted()))
+        if (!legacy) panel.addView(label("Entretien : intervalles indicatifs. Suis en priorité le manuel du modèle sélectionné. Les capteurs sont détectés automatiquement.", 12f, paletteMuted()))
         panel.addView(label("Important : ce n'est pas un compteur usine de durée de vie. Le cumul démarre au premier relevé suivi ; l'historique antérieur doit être ajouté par correction manuelle si tu le connais.", 11f, paletteMuted()))
         val maintenanceNotifications = Switch(this).apply {
             text = "Notifications de maintenance"
-            isChecked = prefs.getBoolean("alert_maintenance", true)
+            isChecked = prefs.getBoolean(alertPreferenceStorageKey("alert_maintenance"), prefs.getBoolean("alert_maintenance", true))
             setTextColor(paletteText())
             setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("alert_maintenance", checked).apply()
+                prefs.edit().putBoolean(alertPreferenceStorageKey("alert_maintenance"), checked).apply()
             }
         }
         panel.addView(maintenanceNotifications)
@@ -2432,7 +2491,7 @@ class MainActivity : Activity() {
                 showMaintenanceTracker()
             }
         })
-        panel.addView(action("Enregistrer le capteur Home Assistant", false) {
+        if (legacy) panel.addView(action("Enregistrer le capteur Home Assistant", false) {
             val entity = entityInput.text.toString().trim()
             if (entity.isNotBlank() && !entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                 message("Entité invalide. Exemple : sensor.heures_impression")
@@ -2443,7 +2502,7 @@ class MainActivity : Activity() {
                 showMaintenanceTracker()
             }
         })
-        panel.addView(action("Enregistrer le capteur de durée d'impression", false) {
+        if (legacy) panel.addView(action("Enregistrer le capteur de durée d'impression", false) {
             val entity = jobTimeInput.text.toString().trim()
             if (entity.isNotBlank() && !entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                 message("Entité invalide. Exemple : sensor.anycubic_kobra_x_elapsed_time")
@@ -2454,7 +2513,7 @@ class MainActivity : Activity() {
                 showMaintenanceTracker()
             }
         })
-        if (sourceEntity.isNotBlank()) {
+        if (legacy && sourceEntity.isNotBlank()) {
             panel.addView(action("Désactiver le compteur cumulatif HA", false) {
                 MaintenanceTracker.setHoursEntity(prefs, "")
                 message("Le capteur cumulatif est désactivé ; le temps écoulé Anycubic sera utilisé.")
@@ -2632,6 +2691,42 @@ class MainActivity : Activity() {
             .setPositiveButton("Fermer", null)
             .setNeutralButton("Calendrier") { _, _ -> showMaintenanceTasks() }
             .show()
+    }
+
+    private fun showMappedScenarios(profile: JSONObject) {
+        val roles = listOf("camera_light", "chamber_light").filter { mappedEntity(profile, it) != null }
+        if (roles.isEmpty() || !requirePrinterConnection()) return
+        val choices = arrayOf("Allumer les éclairages disponibles", "Surveillance nocturne", "Éteindre les éclairages disponibles")
+        android.app.AlertDialog.Builder(this).setTitle("Éclairage · ${profile.optString("name")}")
+            .setItems(choices) { _, selected ->
+                val commands = roles.associateWith { key ->
+                    if (selected == 0 || (selected == 1 && key == "camera_light")) "turn_on" else "turn_off"
+                }
+                thread {
+                    try {
+                        if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !isAllowedHomeAssistantUrl(profile.optString("ha_host"))) throw IOException("Profil modifié.")
+                        val registry = HomeAssistantRegistry.read(http, profile.optString("ha_host"), profile.optString("ha_token"))
+                        val device = profile.optString("ha_device_id")
+                        val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
+                        val targets = commands.map { (key, service) -> (mappedEntity(profile, key) ?: throw IOException("Entité absente.")) to service }
+                        if (device.isBlank() || registry.devices.none { it.id == device && !it.disabled } || targets.any { it.first !in owned })
+                            throw IOException("Éclairage non associé ; relance la détection.")
+                        for ((id, service) in targets) {
+                            if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
+                                throw IOException("Profil modifié : scénario interrompu.")
+                            http.newCall(profileRequest(profile, "/api/services/light/$service", JSONObject().put("entity_id", id))).execute().use {
+                                if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code} ; vérifie les éclairages.")
+                            }
+                        }
+                        runOnUiThread {
+                            if (sameProfile(activePrinterProfile(), profile)) {
+                                PrinterHistory.recordEvent(prefs, "ha_scenario", choices[selected])
+                                message("Scénario envoyé à ${profile.optString("name")}.")
+                            }
+                        }
+                    } catch (e: Exception) { runOnUiThread { message("Scénario interrompu : ${e.message}") } }
+                }
+            }.setNegativeButton("Annuler", null).show()
     }
 
     private fun showHomeAssistantScenarios() {
@@ -2897,7 +2992,6 @@ class MainActivity : Activity() {
     }
 
     private fun showPrinterHistory() {
-        if (!isKobraXPrinterSelected()) { message("Historique automatique indisponible pour ce profil."); return }
         val choices = arrayOf("Statistiques impression", "Graphiques températures", "Journal des événements", "Exporter historique JSON", "Effacer historique", "Statistiques mensuelles", "Rapport de la dernière impression")
         android.app.AlertDialog.Builder(this).setTitle("Historique local Any Control")
             .setItems(choices) { _, selected ->
@@ -2921,7 +3015,7 @@ class MainActivity : Activity() {
                     5 -> android.app.AlertDialog.Builder(this).setTitle("Statistiques mensuelles")
                         .setMessage(PrinterHistory.formatMonthlyStatistics(prefs)).setPositiveButton("Fermer", null).show()
                     4 -> android.app.AlertDialog.Builder(this).setTitle("Effacer les données locales ?")
-                        .setMessage("Les événements et échantillons de télémétrie seront supprimés. Les profils et fichiers de la bibliothèque ne seront pas touchés.")
+                        .setMessage("Les événements et échantillons de cette imprimante seront supprimés. Les autres profils et fichiers ne seront pas touchés.")
                         .setNegativeButton("Annuler", null).setPositiveButton("Effacer") { _, _ ->
                             PrinterHistory.clear(prefs)
                             message("Historique local effacé.")
@@ -3145,8 +3239,8 @@ class MainActivity : Activity() {
     }
 
     private fun toggleMonitoring() {
-        if (!isKobraXPrinterSelected()) {
-            message("La surveillance en arrière-plan est actuellement configurée pour la Kobra X uniquement.")
+        if (!canMonitorSelectedPrinter()) {
+            message("Détecte d’abord un capteur d’état associé à cette imprimante.")
             return
         }
         if (isOfflineMode()) {
@@ -3170,8 +3264,8 @@ class MainActivity : Activity() {
     }
 
     private fun enableMonitoring() {
-        if (!isKobraXPrinterSelected()) {
-            message("La surveillance en arrière-plan est actuellement configurée pour la Kobra X uniquement.")
+        if (!canMonitorSelectedPrinter()) {
+            message("Détecte d’abord un capteur d’état associé à cette imprimante.")
             return
         }
         if (isOfflineMode()) {
@@ -3204,8 +3298,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         val wasMonitoring = monitorActive
-        monitorActive = prefs.getBoolean("monitor_enabled", monitorActive) && !isOfflineMode() && isKobraXPrinterSelected()
-        if (!isKobraXPrinterSelected() && prefs.getBoolean("monitor_enabled", false)) {
+        monitorActive = prefs.getBoolean("monitor_enabled", monitorActive) && !isOfflineMode() && canMonitorSelectedPrinter()
+        if (!canMonitorSelectedPrinter() && prefs.getBoolean("monitor_enabled", false)) {
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
@@ -3216,6 +3310,7 @@ class MainActivity : Activity() {
             } else startMonitorService()
         }
         if (isKobraXPrinterSelected()) scanAceSlotsAndPrompt()
+        enrichActiveProfileIfNeeded()
     }
 
     override fun onPause() {
@@ -3756,6 +3851,7 @@ class MainActivity : Activity() {
                     if (!apiResponse.isSuccessful) throw IOException("API Home Assistant " + apiResponse.code + " : " + apiBody)
                     val entities = JSONObject(connection.entitiesJson)
                     val values = linkedMapOf<String, String>()
+                    val temperatureValues = linkedMapOf<String, Float>()
                     val fields = linkedMapOf(
                         "État" to "status",
                         "Progression" to "progress",
@@ -3772,7 +3868,12 @@ class MainActivity : Activity() {
                         val entity = entities.optString(key).takeIf { it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == role.domain } ?: continue
                         try {
                             http.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
-                                if (response.isSuccessful) values[label] = JSONObject(response.body?.string().orEmpty()).optString("state", "—")
+                                if (response.isSuccessful) {
+                                    val obj = JSONObject(response.body?.string().orEmpty())
+                                    values[label] = obj.optString("state", "—")
+                                    if (key in setOf("nozzle", "bed") && obj.optJSONObject("attributes")?.optString("unit_of_measurement") in setOf("°C", "℃"))
+                                        obj.optString("state").toFloatOrNull()?.takeIf { it.isFinite() }?.let { temperatureValues[key] = it }
+                                }
                             }
                         } catch (_: Exception) {}
                     }
@@ -3790,6 +3891,12 @@ class MainActivity : Activity() {
                         statusText.setTextColor(Color.WHITE)
                         progress.progress = values["Progression"]?.toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: 0
                         statusText.text = if (values.isEmpty()) "Aucune entité de télémétrie configurée. Appuie sur « Configurer les entités Home Assistant »." else values.entries.joinToString("\n") { "${it.key} : ${it.value}" }
+                        if (available) {
+                            if (!monitorActive) PrinterHistory.recordSample(prefs,
+                                values["Progression"]?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..100f }?.toInt(),
+                                temperatureValues["nozzle"], temperatureValues["bed"])
+                            completedPrintCountText.text = "Impressions terminées observées : ${PrinterHistory.completedPrintCount(prefs)}"
+                        }
                         prefs.edit().putBoolean("monitor_last_connected", true).apply()
                     }
                 } catch (e: Exception) {
@@ -4487,6 +4594,13 @@ class MainActivity : Activity() {
 
     private fun isKobraXPrinterSelected(): Boolean = isLegacyKobraX(activePrinterProfile())
 
+    private fun canMonitorSelectedPrinter(): Boolean = isKobraXPrinterSelected() ||
+        activePrinterProfile()?.let { it.optString("ha_device_id").isNotBlank() && mappedEntity(it, "status") != null } == true
+
+    private fun monitorSettingKey(key: String): String = ProfileCapabilities.preferenceKey(key,
+        prefs.getString("active_printer_profile", "Kobra X").orEmpty().ifBlank { "Kobra X" }, isKobraXPrinterSelected())
+
+
     private fun sameProfile(a: JSONObject?, b: JSONObject?): Boolean = a?.toString() == b?.toString()
 
     private fun profileRequest(profile: JSONObject, path: String, payload: JSONObject? = null): Request {
@@ -4595,14 +4709,68 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun mappedEntity(profile: JSONObject, key: String): String? {
-        val role = PrinterEntityDiscovery.roles[key] ?: return null
-        return profile.optJSONObject("entities")?.optString(key)?.takeIf {
-            it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == role.domain
+    @Volatile private var enrichingProfile = false
+    private val lastEnrichmentAttempt = mutableMapOf<String, Long>()
+
+    private fun enrichActiveProfileIfNeeded() {
+        val profile = activePrinterProfile() ?: return
+        val device = profile.optString("ha_device_id")
+        if (device.isBlank() || isOfflineMode() || enrichingProfile) return
+        val key = ProfileCapabilities.preferenceKey("entity_schema_${BuildConfig.VERSION_CODE}", profile.optString("name"), false)
+        val marker = device + "|" + profile.optJSONObject("entities")?.toString().orEmpty()
+        if (prefs.getString(key, "") == marker || System.currentTimeMillis() - (lastEnrichmentAttempt[key] ?: 0L) < 30_000L) return
+        if (!isAllowedHomeAssistantUrl(profile.optString("ha_host"))) return
+        enrichingProfile = true
+        lastEnrichmentAttempt[key] = System.currentTimeMillis()
+        thread {
+            try {
+                val registry = HomeAssistantRegistry.read(http, profile.optString("ha_host"), profile.optString("ha_token"))
+                val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
+                if (registry.devices.none { it.id == device && !it.disabled }) return@thread
+                runOnUiThread {
+                    if (isOfflineMode() || !sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    val all = readPrinterProfiles()
+                    val others = (0 until all.length()).mapNotNull { all.optJSONObject(it) }
+                        .filter { it.optString("name") != profile.optString("name") && it.optString("ha_host").trimEnd('/') == profile.optString("ha_host").trimEnd('/') }
+                    if (others.any { it.optString("ha_device_id") == device }) return@runOnUiThread
+                    val reserved = others.flatMap { other ->
+                        val values = other.optJSONObject("entities")
+                        if (values != null) values.keys().asSequence().map { values.optString(it) }.toList()
+                        else if (isLegacyKobraX(other)) ids.values.toList() else emptyList()
+                    }.toSet()
+                    if (owned.any { it in reserved }) return@runOnUiThread
+                    val existing = profile.optJSONObject("entities") ?: JSONObject()
+                    val existingMap = existing.keys().asSequence().associateWith { existing.optString(it) }
+                    val found = PrinterEntityDiscovery.match(device, registry.entities, reserved).entities
+                    val enriched = ProfileCapabilities.enrich(existingMap, found, owned, reserved)
+                    if (enriched.isEmpty()) return@runOnUiThread
+                    val mapped = JSONObject()
+                    enriched.forEach { (role, id) -> mapped.put(role, id) }
+                    if (enriched != existingMap) {
+                        for (i in 0 until all.length()) {
+                            val item = all.optJSONObject(i) ?: continue
+                            if (item.optString("name") == profile.optString("name")) item.put("entities", mapped)
+                        }
+                        prefs.edit().putString("printer_profiles", all.toString())
+                            .putString(key, device + "|" + mapped.toString()).apply()
+                        latestRefresh.invalidate()
+                        updatePrinterConnection(false)
+                        buildUi()
+                        refresh()
+                        message("Fonctions compatibles actualisées pour ${profile.optString("name")}.")
+                    } else prefs.edit().putString(key, marker).apply()
+                }
+            } catch (_: Exception) {
+                // Retry on a subsequent opening; existing mappings remain unchanged.
+            } finally { enrichingProfile = false }
         }
     }
 
-    private fun mappedCommand(profile: JSONObject, key: String, service: String, value: Double? = null) {
+    private fun mappedEntity(profile: JSONObject, key: String): String? {
+        return ProfileCapabilities.mappedEntity(profile, key)
+    }
+
+    private fun mappedCommand(profile: JSONObject, key: String, service: String, value: Double? = null, option: String? = null) {
         if (profile.optString("ha_device_id").isBlank()) return
         val entity = mappedEntity(profile, key) ?: return
         val domain = entity.substringBefore('.')
@@ -4618,6 +4786,17 @@ class MainActivity : Activity() {
                         if (registry.devices.none { it.id == deviceId && !it.disabled } ||
                             registry.entities.none { it.id == entity && it.deviceId == deviceId && !it.disabled })
                             throw IOException("Entité déplacée ou désactivée. Relance la détection.")
+                        if (option != null) {
+                            if (key != "speed" || service != "select_option" || domain != "select") throw IOException("Commande de vitesse invalide.")
+                            val options = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Vitesse indisponible.")
+                                JSONObject(it.body?.string().orEmpty()).optJSONObject("attributes")?.optJSONArray("options")
+                                    ?: throw IOException("Modes de vitesse inconnus.")
+                            }
+                            val selected = ProfileCapabilities.speedOption(option, (0 until options.length()).map { options.optString(it) })
+                                ?: throw IOException("Cette vitesse n’est pas prise en charge par l’imprimante.")
+                            payload.put("option", selected)
+                        }
                         if (value != null) {
                             val attrs = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
                                 if (!it.isSuccessful) throw IOException("Entité indisponible.")
@@ -4672,11 +4851,12 @@ class MainActivity : Activity() {
     }
 
     private fun mappedCamera(profile: JSONObject, save: Boolean = false) {
-        val entity = mappedEntity(profile, "camera") ?: return
+        val target = selectedCameraTarget() ?: return
         if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
         thread {
             try {
-                val bytes = http.newCall(profileRequest(profile, "/api/camera_proxy/$entity")).execute().use {
+                verifyCameraTarget(target)
+                val bytes = http.newCall(cameraTargetRequest(target)).execute().use {
                     if (!it.isSuccessful) throw IOException("Caméra HTTP ${it.code}")
                     it.body?.bytes() ?: throw IOException("Image absente.")
                 }
@@ -4803,7 +4983,7 @@ class MainActivity : Activity() {
         latestRefresh.invalidate()
         updatePrinterConnection(false)
         sensitiveUnlockUntil = 0L
-        if (monitorActive) {
+        if (monitorActive || prefs.getBoolean("monitor_enabled", false)) {
             monitorActive = false
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
@@ -4817,7 +4997,7 @@ class MainActivity : Activity() {
             .putString("active_printer_profile", selectedName)
             .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
             .apply()
-        if (!isKobraXPrinterSelected()) {
+        if (!canMonitorSelectedPrinter()) {
             monitorActive = false
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
@@ -4825,6 +5005,7 @@ class MainActivity : Activity() {
         buildUi()
         refresh()
         message("Imprimante « $selectedName » sélectionnée.")
+        enrichActiveProfileIfNeeded()
     }
 
     private fun loadPrinterTileImage(imageView: ImageView, imageUrl: String) {
@@ -7480,7 +7661,42 @@ class MainActivity : Activity() {
     }
 
     // Caméra en plein écran immersif.
+    private data class CameraTarget(val connection: RefreshConnection, val entity: String, val name: String, val mappedProfile: JSONObject?)
+
+    private fun selectedCameraTarget(): CameraTarget? {
+        val profile = activePrinterProfile()
+        val entity = if (isKobraXPrinterSelected()) cameraEntity()
+            else profile?.takeIf { it.optString("ha_device_id").isNotBlank() }?.let { mappedEntity(it, "camera") } ?: return null
+        if (!entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) || !entity.startsWith("camera.")) return null
+        return CameraTarget(currentRefreshConnection(), entity, profile?.optString("name") ?: "Kobra X",
+            if (isKobraXPrinterSelected()) null else profile)
+    }
+
+    private fun cameraTargetCurrent(target: CameraTarget): Boolean =
+        !isOfflineMode() && currentRefreshConnection() == target.connection && printerIsConnected
+
+    private fun verifyCameraTarget(target: CameraTarget) {
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        target.mappedProfile?.let { profile ->
+            val registry = HomeAssistantRegistry.read(http, profile.optString("ha_host"), profile.optString("ha_token"))
+            val device = profile.optString("ha_device_id")
+            if (registry.devices.none { it.id == device && !it.disabled } ||
+                registry.entities.none { it.deviceId == device && it.id == target.entity && !it.disabled })
+                throw IOException("Caméra non associée ; relance la détection.")
+        }
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+    }
+
+    private fun cameraTargetRequest(target: CameraTarget): Request {
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        return Request.Builder().url(target.connection.host + "/api/camera_proxy/" + target.entity)
+            .header("Authorization", "Bearer ${target.connection.token}").get().build()
+    }
+
     private fun createCameraTimelapse() {
+        val target = selectedCameraTarget() ?: run { message("Caméra non associée."); return }
+        if (!requirePrinterConnection()) return
+
         if (timelapseRunning) {
             message("Un timelapse est déjà en cours.")
             return
@@ -7491,9 +7707,9 @@ class MainActivity : Activity() {
             val frames = mutableListOf<android.graphics.Bitmap>()
             var output: File? = null
             try {
-                val entity = cameraEntity()
+                verifyCameraTarget(target)
                 repeat(12) { index ->
-                    val response = http.newCall(request("/api/camera_proxy/$entity")).execute()
+                    val response = http.newCall(cameraTargetRequest(target)).execute()
                     val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
                     if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : caméra indisponible.")
                     if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IOException("Image caméra vide ou trop volumineuse.")
@@ -7511,6 +7727,7 @@ class MainActivity : Activity() {
                     canvas.drawBitmap(source, null, android.graphics.RectF(left, top, left + width, top + height), paint)
                     source.recycle()
                     frames.add(frame)
+                    if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
                     runOnUiThread { message("Timelapse : capture ${index + 1}/12.") }
                     if (index < 11) Thread.sleep(10_000L)
                 }
@@ -7518,11 +7735,12 @@ class MainActivity : Activity() {
                 output = generated
                 TimelapseGif.encode(frames, generated, 20)
                 runOnUiThread {
+                    if (!cameraTargetCurrent(target)) { generated.delete(); return@runOnUiThread }
                     pendingTimelapseFile = generated
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "image/gif"
-                        putExtra(Intent.EXTRA_TITLE, "KobraX_timelapse_${java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())}.gif")
+                        putExtra(Intent.EXTRA_TITLE, "AnyControl_${target.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}_timelapse_${java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())}.gif")
                     }
                     try {
                         startActivityForResult(intent, 48)
@@ -7543,6 +7761,7 @@ class MainActivity : Activity() {
     }
 
     private fun analyzeCameraWithLocalAi() {
+        val target = selectedCameraTarget() ?: run { message("Caméra non associée."); return }
         if (!requirePrinterConnection()) return
         if (isOfflineMode()) { message("Mode hors ligne activé : analyse caméra indisponible."); return }
         val base = (prefs.getString("local_ai_url", "http://192.168.1.30:11434") ?: "").trim().trimEnd('/')
@@ -7560,8 +7779,8 @@ class MainActivity : Activity() {
         message("Capture et analyse visuelle par l'IA locale…")
         thread {
             try {
-                val entity = cameraEntity()
-                val response = http.newCall(request("/api/camera_proxy/$entity")).execute()
+                verifyCameraTarget(target)
+                val response = http.newCall(cameraTargetRequest(target)).execute()
                 val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
                 if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : image indisponible.")
                 if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IOException("Image vide ou trop volumineuse.")
@@ -7588,14 +7807,16 @@ class MainActivity : Activity() {
                 val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 val aiRequest = Request.Builder().url("$base/api/generate").post(body)
                     .header("Accept", "application/json").build()
+                if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
                 val aiResponse = localAiHttp.newCall(aiRequest).execute()
                 val raw = aiResponse.body?.string().orEmpty()
                 if (!aiResponse.isSuccessful) throw IOException("Ollama HTTP ${aiResponse.code} : ${raw.take(500)}")
                 val advice = JSONObject(raw).optString("response").trim()
                 if (advice.isBlank()) throw IOException("Ollama n'a renvoyé aucun diagnostic. Vérifie que le modèle accepte les images.")
                 runOnUiThread {
+                    if (!cameraTargetCurrent(target)) return@runOnUiThread
                     android.app.AlertDialog.Builder(this)
-                        .setTitle("Diagnostic visuel · IA locale")
+                        .setTitle("Diagnostic visuel · IA locale · ${target.name}")
                         .setMessage(advice + "\n\nAnalyse expérimentale d'un seul cliché. Elle peut manquer un défaut ou produire un faux positif ; surveille physiquement l'impression. Aucune commande n'a été envoyée.")
                         .setPositiveButton("Fermer", null)
                         .show()
@@ -7850,7 +8071,7 @@ class MainActivity : Activity() {
         checkForUpdates(showUpToDate = false)
     }
 
-    private fun updateCheckIsFresh(): Boolean {
+    private fun updateCheckIsFresh(force: Boolean = false): Boolean {
         val checkedAt = prefs.getLong("updates_last_check", 0L)
         return UpdateCheckCache.isFresh(
             prefs.getString("updates_last_result", ""),
@@ -7858,7 +8079,7 @@ class MainActivity : Activity() {
             BuildConfig.VERSION_CODE,
             checkedAt,
             System.currentTimeMillis(),
-            updateCheckCacheMs
+            updateCheckCacheMs, force
         )
     }
 
@@ -7887,7 +8108,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun checkForUpdates(showUpToDate: Boolean) {
+    private fun checkForUpdates(showUpToDate: Boolean, force: Boolean = false) {
         if (prefs.getBoolean("offline_mode", false)) {
             if (showUpToDate) showUpdateStatus("Vérification des mises à jour", "Vérification impossible en mode hors ligne.")
             return
@@ -7897,7 +8118,7 @@ class MainActivity : Activity() {
             if (showUpToDate) Toast.makeText(this, tr("Vérification en cours…"), Toast.LENGTH_SHORT).show()
             return
         }
-        if (updateCheckIsFresh()) {
+        if (updateCheckIsFresh(force)) {
             refreshUpdateCheckButton()
             if (showUpToDate) {
                 val checkedAt = prefs.getLong("updates_last_check", 0L)
@@ -7905,7 +8126,8 @@ class MainActivity : Activity() {
                 val verifiedVersion = prefs.getString("updates_last_version", BuildConfig.VERSION_NAME) ?: BuildConfig.VERSION_NAME
                 showUpdateStatus(
                     "Vérification récente",
-                    "La recherche des mises à jour a déjà été effectuée il y a $minutesAgo min.\n\nLa dernière version disponible sur GitHub a été vérifiée : Any Control est à jour (version installée ${BuildConfig.VERSION_NAME}, dernière version GitHub $verifiedVersion).\n\nUne nouvelle vérification sera possible après 30 minutes."
+                    "La recherche des mises à jour a déjà été effectuée il y a $minutesAgo min.\n\nLa dernière version disponible sur GitHub a été vérifiée : Any Control est à jour (version installée ${BuildConfig.VERSION_NAME}, dernière version GitHub $verifiedVersion).\n\nLa vérification automatique sera renouvelée après 30 minutes. Tu peux aussi forcer une nouvelle recherche maintenant.",
+                    allowForce = true
                 )
             }
             return
@@ -7922,6 +8144,7 @@ class MainActivity : Activity() {
                     .header("Accept", "application/vnd.github+json")
                     .header("X-GitHub-Api-Version", "2022-11-28")
                     .header("User-Agent", "AnyRemote-Android")
+                    .apply { if (force) cacheControl(CacheControl.FORCE_NETWORK) }
                     .build()
                 updateHttp.newCall(request).execute().use { response ->
                     if (response.code == 404) {
@@ -7977,14 +8200,17 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showUpdateStatus(title: String, text: String) {
+    private fun showUpdateStatus(title: String, text: String, allowForce: Boolean = false) {
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
-            android.app.AlertDialog.Builder(this)
+            val dialog = android.app.AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(text)
                 .setPositiveButton("OK", null)
-                .show()
+            if (allowForce) dialog.setNeutralButton(tr("Vérifier quand même")) { _, _ ->
+                checkForUpdates(showUpToDate = true, force = true)
+            }
+            dialog.show()
         }
     }
 
@@ -8159,10 +8385,12 @@ class MainActivity : Activity() {
                 setTextColor(paletteAccent()); setPadding(0, 12, 0, 4)
             })
         }
-        fun toggle(title: String, key: String, default: Boolean = false) {
+        fun toggle(title: String, key: String, default: Boolean = false, enabled: Boolean = true, scoped: Boolean = false) {
+            val storageKey = if (scoped) monitorSettingKey(key) else key
             panel.addView(CheckBox(this).apply {
-                text = title; setTextColor(paletteText()); isChecked = prefs.getBoolean(key, default)
-                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+                text = title; setTextColor(paletteText()); isChecked = enabled && prefs.getBoolean(storageKey, default)
+                isEnabled = enabled
+                setOnCheckedChangeListener { _, checked -> if (enabled) prefs.edit().putBoolean(storageKey, checked).apply() }
             })
         }
         section("TABLEAU DE BORD")
@@ -8190,11 +8418,15 @@ class MainActivity : Activity() {
         }
         panel.addView(pageSpinner)
         section("SURVEILLANCE AUTOMATIQUE")
-        toggle("Alerter en cas de température anormale", "thermal_anomaly_enabled")
-        toggle("Détecter les variations thermiques rapides", "thermal_stability_enabled")
-        toggle("Capturer une photo au début et à la fin d'une impression", "camera_event_capture_enabled")
-        toggle("Alerter si l'imprimante reste inactive", "idle_alert_enabled")
-        toggle("Refroidir automatiquement buse et plateau à la fin d'une impression", "auto_cooldown_enabled")
+        val profile = activePrinterProfile()
+        val legacy = isKobraXPrinterSelected()
+        fun role(key: String) = legacy || profile?.let { it.optString("ha_device_id").isNotBlank() && mappedEntity(it, key) != null } == true
+        val monitor = canMonitorSelectedPrinter()
+        toggle("Alerter en cas de température anormale", "thermal_anomaly_enabled", enabled = monitor && ((role("nozzle") && role("nozzle_target")) || (role("bed") && role("bed_target"))), scoped = true)
+        toggle("Détecter les variations thermiques rapides", "thermal_stability_enabled", enabled = monitor && (role("nozzle") || role("bed")), scoped = true)
+        toggle("Capturer une photo au début et à la fin d'une impression", "camera_event_capture_enabled", enabled = monitor && role("camera"), scoped = true)
+        toggle("Alerter si l'imprimante reste inactive", "idle_alert_enabled", enabled = monitor, scoped = true)
+        toggle("Refroidir automatiquement buse et plateau à la fin d'une impression", "auto_cooldown_enabled", enabled = legacy, scoped = true)
         toggle("Mode nuit caméra (affichage assombri)", "camera_night_mode")
         panel.addView(TextView(this).apply { text = "Écart à la consigne avant alerte (°C)"; setTextColor(paletteText()); textSize = 13f })
         val threshold = SeekBar(this).apply { max = 30; progress = (prefs.getInt("thermal_anomaly_threshold", 15) - 5).coerceIn(0, 25) }
@@ -8256,7 +8488,7 @@ class MainActivity : Activity() {
             dialog.dismiss()
             when (entries.firstOrNull { it.first == selected }?.second) {
                 "preheat" -> showSmartPreheat()
-                "history" -> if (isKobraXPrinterSelected()) showPrinterHistory() else message("Historique automatique indisponible pour ce profil.")
+                "history" -> showPrinterHistory()
                 "gallery" -> showCameraGallery()
                 else -> {
                     val destination = entries.firstOrNull { it.first == selected }?.second ?: "Accueil"

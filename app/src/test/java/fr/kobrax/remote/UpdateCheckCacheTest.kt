@@ -12,6 +12,11 @@ class UpdateCheckCacheTest {
         assertTrue(UpdateCheckCache.isFresh("up_to_date", 89, 89, now - 1, now, ttl))
     }
 
+    @Test fun explicitForceBypassesFreshSuccessfulResult() {
+        assertTrue(UpdateCheckCache.isFresh("up_to_date", 89, 89, now - 1, now, ttl))
+        assertFalse(UpdateCheckCache.isFresh("up_to_date", 89, 89, now - 1, now, ttl, force = true))
+    }
+
     @Test fun priorBuildAndLegacyCacheForceRecheck() {
         assertFalse(UpdateCheckCache.isFresh("up_to_date", 88, 89, now - 1, now, ttl))
         assertFalse(UpdateCheckCache.isFresh("up_to_date", -1, 89, now - 1, now, ttl))
