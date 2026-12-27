@@ -1,3 +1,9 @@
+## 1.7.39-alpha
+- Réponse visuelle immédiate à l’appui sur une tuile, avant la reconstruction de l’écran ; la vérification réseau reste en arrière-plan.
+- Ne rejoue plus les animations d’apparition du tableau de bord lors du changement de profil et reste sur Accueil. Les animations habituelles restent ailleurs.
+- Les commandes de l’ancienne imprimante sont bloquées pendant la transition ; les réponses réseau obsolètes sont ignorées et la nouvelle connexion reste à vérifier.
+- Mise en cache de la couleur du thème pendant la construction de l’interface et suppression du second fondu lors de l’enrichissement des entités.
+
 ## 1.7.38-alpha
 - Un appui sur la tuile sélectionne directement l’imprimante ; un nouvel appui sur la tuile active ne réinitialise pas sa surveillance.
 - Une roue dentée en haut à droite ouvre uniquement les actions de gestion : modèle/photo, détection des entités et suppression avec confirmation. La tuile d’ajout reste inchangée dans son fonctionnement.

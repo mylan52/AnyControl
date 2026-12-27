@@ -61,7 +61,7 @@ class MainActivity : Activity() {
             "Jeton HA (saisi ici, jamais partagé)" to "HA token (entered here, never shared)",
             "Gérer plusieurs imprimantes / profils" to "Manage multiple printers / profiles",
             "Réglages de l’imprimante" to "Printer settings",
-            "● IMPRIMANTE ACTIVE" to "● ACTIVE PRINTER",
+            "● IMPRIMANTE ACTIVE" to "● ACTIVE PRINTER", "Sélection…" to "Selecting…",
             "Modifier le modèle / la photo" to "Edit model / photo",
             "Détecter automatiquement les entités" to "Automatically detect entities",
             "Supprimer de la configuration" to "Remove from configuration",
@@ -166,6 +166,10 @@ class MainActivity : Activity() {
     private var pendingProfileBackupPassword: CharArray? = null
     @Volatile private var timelapseRunning = false
     private var darkTheme = true
+    private var configuredAccent: Int? = null
+    private val tileSelection = PrinterTileSelection()
+    private var restoreCancelledTileSelection = false
+    private var displayedPage = "Accueil"
     @Volatile private var printerIsConnected = false
     private val printerDependentViews = mutableListOf<View>()
     private var monitorActive = false
@@ -241,17 +245,20 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildUi() {
-        if (verifiedRefreshConnection != currentRefreshConnection()) printerIsConnected = false
+    private fun buildUi(animateTransitions: Boolean = true, requestedPage: String? = null) {
+        configuredAccent = readConfiguredAccent()
+        if (verifiedRefreshConnection == null || verifiedRefreshConnection != currentRefreshConnection()) printerIsConnected = false
         printerDependentViews.clear()
-        val kobraXControlsEnabled = isKobraXPrinterSelected()
         val pageNames = PrinterMenuPolicy.pages
         val selectedProfile = activePrinterProfile()
+        val kobraXControlsEnabled = isLegacyKobraX(selectedProfile)
         val selectedName = selectedProfile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
+        val selectedModel = selectedPrinterModel()
         val deviceBound = !selectedProfile?.optString("ha_device_id").isNullOrBlank()
         fun hasRole(key: String) = deviceBound && selectedProfile?.let { mappedEntity(it, key) } != null
-        val canMonitor = canMonitorSelectedPrinter()
-        val fdm = selectedPrinterModel()?.technology != "resin"
+        val canMonitor = kobraXControlsEnabled || hasRole("status")
+        val fdm = selectedModel?.technology != "resin"
+        val canUpload = kobraXControlsEnabled && PrinterMenuPolicy.canUploadGcode(true, hasSharedPrinterEndpoint(host))
         val cameraCompatible = kobraXControlsEnabled || hasRole("camera")
         val lightsCompatible = kobraXControlsEnabled || hasRole("camera_light") || hasRole("chamber_light")
         fun unavailable(title: String): Button = action(title, false) {}.apply {
@@ -372,7 +379,7 @@ class MainActivity : Activity() {
             background = roundedBackground(paletteSurface(), 18f, if (darkTheme) Color.rgb(39, 54, 75) else Color.rgb(222, 230, 240))
         }
         val navButtons = linkedMapOf<String, Button>()
-        fun showPage(name: String) {
+        fun showPage(name: String, animatePage: Boolean = true) {
             val pageChanged = pages[name]?.visibility != View.VISIBLE
             pages.forEach { (page, view) -> view.visibility = if (page == name) View.VISIBLE else View.GONE }
             navButtons.forEach { (page, button) ->
@@ -380,7 +387,8 @@ class MainActivity : Activity() {
                 button.alpha = if (page == name) 1f else 0.78f
             }
             scroll.scrollTo(0, 0)
-            if (pageChanged) pages[name]?.let { animateEntrance(it, 0L, 12f, 190L) }
+            displayedPage = name
+            if (pageChanged && animatePage) pages[name]?.let { animateEntrance(it, 0L, 12f, 190L) }
         }
         pageNames.forEach { name ->
             val button = Button(this).apply {
@@ -545,7 +553,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, 0, 0, 4)
             }
-            renderPrinterTiles(printerTiles)
+            renderPrinterTiles(printerTiles, animateTransitions)
             root.addView(printerTiles)
             root.addView(action("Accessoires et pièces par imprimante", false) { ProjectLibrary.showAccessories(this, prefs) })
             root.addView(action("Bibliothèque de projets 3D", false) { ProjectLibrary.showProjects(this, prefs) })
@@ -578,8 +586,7 @@ class MainActivity : Activity() {
         }
         val printerImageSize = (150 * resources.displayMetrics.density).toInt()
         val unavailablePrinterImage = ImageView(this).apply {
-            val model = selectedPrinterModel()
-            setImageResource(model?.drawableRes ?: AnycubicPrinterCatalog.fallbackDrawableRes(model?.technology))
+            setImageResource(selectedModel?.drawableRes ?: AnycubicPrinterCatalog.fallbackDrawableRes(selectedModel?.technology))
             alpha = 0.30f
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Illustration de l’imprimante indisponible"
@@ -751,7 +758,7 @@ class MainActivity : Activity() {
             val section = dashboardSectionViews.getValue(key)
             section.visibility = if (key in hiddenSections) View.GONE else View.VISIBLE
             dashboardSections.addView(section)
-            if (key !in hiddenSections) {
+            if (animateTransitions && key !in hiddenSections) {
                 animateEntrance(section, sectionAnimationIndex * 45L, 10f, 210L)
                 sectionAnimationIndex++
             }
@@ -844,12 +851,12 @@ class MainActivity : Activity() {
         root.addView(gap(12))
         root.addView(label("IMPRESSION", 15f, Color.CYAN, true))
 
-        root.addView(if (PrinterMenuPolicy.canUploadGcode(kobraXControlsEnabled, hasSharedPrinterEndpoint(host)))
+        root.addView(if (canUpload)
             printerAction("Envoyer un G-code à l’imprimante", true) { chooseFile() }
             else unavailable("Envoyer un G-code à l’imprimante"))
         root.addView(
             label(
-                if (PrinterMenuPolicy.canUploadGcode(kobraXControlsEnabled, hasSharedPrinterEndpoint(host)))
+                if (canUpload)
                     "Envoi via l’API OctoPrint de l’intégration Anycubic. Le G-code doit être tranché pour $selectedName."
                 else "Envoi suspendu : l’API d’envoi ne permet pas de confirmer la machine cible.",
                 12f,
@@ -953,8 +960,8 @@ class MainActivity : Activity() {
             refresh()
         })
         root = pages.getValue("Accueil")
-        val startupPage = prefs.getString("startup_page", "Accueil") ?: "Accueil"
-        showPage(if (startupPage in pageNames) startupPage else "Accueil")
+        val startupPage = requestedPage ?: prefs.getString("startup_page", "Accueil") ?: "Accueil"
+        showPage(if (startupPage in pageNames) startupPage else "Accueil", animateTransitions)
     }
 
     private fun showCustomProfileComparison() {
@@ -3309,7 +3316,11 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
-        if (wasMonitoring != monitorActive) buildUi()
+        if (restoreCancelledTileSelection) {
+            restoreCancelledTileSelection = false
+            buildUi(animateTransitions = false, requestedPage = "Accueil")
+            refresh()
+        } else if (wasMonitoring != monitorActive) buildUi()
         if (monitorActive) {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
@@ -3319,12 +3330,20 @@ class MainActivity : Activity() {
         enrichActiveProfileIfNeeded()
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        if (tileSelection.isPending) true else super.dispatchTouchEvent(event)
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        if (tileSelection.isPending) true else super.dispatchKeyEvent(event)
+
     override fun onPause() {
+        if (tileSelection.cancel()) restoreCancelledTileSelection = true
         stopNfcReader()
         super.onPause()
     }
 
     override fun onDestroy() {
+        tileSelection.cancel()
         latestRefresh.invalidate()
         pendingProfileBackupPassword?.fill(0.toChar())
         pendingProfileBackupPassword = null
@@ -3828,6 +3847,7 @@ class MainActivity : Activity() {
             currentRefreshConnection() == connection && !connection.offline
 
     private fun refresh() {
+        if (tileSelection.isPending) return
         val connection = currentRefreshConnection()
         if (connection.offline) {
             latestRefresh.invalidate()
@@ -4734,7 +4754,7 @@ class MainActivity : Activity() {
                 val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
                 if (registry.devices.none { it.id == device && !it.disabled }) return@thread
                 runOnUiThread {
-                    if (isOfflineMode() || !sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    if (tileSelection.isPending || isOfflineMode() || !sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
                     val all = readPrinterProfiles()
                     val others = (0 until all.length()).mapNotNull { all.optJSONObject(it) }
                         .filter { it.optString("name") != profile.optString("name") && it.optString("ha_host").trimEnd('/') == profile.optString("ha_host").trimEnd('/') }
@@ -4761,7 +4781,7 @@ class MainActivity : Activity() {
                             .putString(key, device + "|" + mapped.toString()).apply()
                         latestRefresh.invalidate()
                         updatePrinterConnection(false)
-                        buildUi()
+                        buildUi(animateTransitions = false, requestedPage = displayedPage)
                         refresh()
                         message("Fonctions compatibles actualisées pour ${profile.optString("name")}.")
                     } else prefs.edit().putString(key, marker).apply()
@@ -4976,15 +4996,17 @@ class MainActivity : Activity() {
         return null
     }
 
-    private fun activatePrinterProfile(profile: JSONObject) {
+    private fun activatePrinterProfile(profile: JSONObject, fromTile: Boolean = false): Boolean {
         val selectedName = profile.optString("name").trim()
         val selectedHost = profile.optString("ha_host").trim().trimEnd('/')
         val selectedToken = profile.optString("ha_token")
         val selectedSlicerUrl = profile.optString("slicer_url").trim().trimEnd('/')
         if (selectedName.isBlank() || !isAllowedHomeAssistantUrl(selectedHost) || selectedToken.isBlank() ||
             (selectedSlicerUrl.isNotBlank() && !isAllowedSlicerUrl(selectedSlicerUrl))) {
-            message("Profil incomplet ou invalide : vérifie Home Assistant et le slicer dans la gestion des imprimantes.")
-            return
+            val error = "Profil incomplet ou invalide : vérifie Home Assistant et le slicer dans la gestion des imprimantes."
+            message(error)
+            if (fromTile) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+            return false
         }
         latestRefresh.invalidate()
         updatePrinterConnection(false)
@@ -5008,10 +5030,59 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
-        buildUi()
+        buildUi(animateTransitions = !fromTile, requestedPage = if (fromTile) "Accueil" else null)
         refresh()
         message("Imprimante « $selectedName » sélectionnée.")
         enrichActiveProfileIfNeeded()
+        return true
+    }
+
+    private fun requestPrinterTileSelection(name: String, card: LinearLayout, badge: TextView) {
+        val activeName = prefs.getString("active_printer_profile", "").orEmpty()
+        if (findSavedPrinterProfile(name) == null) return
+        val ticket = tileSelection.begin(name, activeName) ?: return
+
+        // Pending is not a verified active printer. Block every old printer command
+        // and invalidate its outstanding telemetry before showing the transition.
+        latestRefresh.invalidate()
+        updatePrinterConnection(false)
+        sensitiveUnlockUntil = 0L
+        card.animate().cancel()
+        card.alpha = 1f
+        card.translationY = 0f
+        card.scaleX = 1f
+        card.scaleY = 1f
+        card.background = roundedBackground(paletteRaised(), 16f, paletteAccent())
+        badge.text = tr("Sélection…")
+        badge.visibility = View.VISIBLE
+        badge.announceForAccessibility(badge.text)
+        if (::statusText.isInitialized) {
+            showPrinterUnavailableVisual(false)
+            statusText.text = "${tr("Sélection…")} $name"
+            progress.progress = 0
+            statusText.setTextColor(paletteMuted())
+            printerConnectionText.text = "Imprimante : vérification…"
+            printerConnectionText.setTextColor(paletteMuted())
+            instanceConnectionText.text = "Home Assistant : vérification…"
+            instanceConnectionText.setTextColor(paletteMuted())
+        }
+
+        // Two frame callbacks give the pending state a chance to draw before the
+        // synchronous rebuild. No artificial timeout and no entrance animation.
+        val decor = window.decorView
+        decor.postOnAnimation {
+            decor.postOnAnimation commit@{
+                if (!tileSelection.finish(ticket) || isFinishing || isDestroyed) return@commit
+                val current = prefs.getString("active_printer_profile", "").orEmpty()
+                val profile = findSavedPrinterProfile(name)
+                if (profile == null || !current.equals(ticket.previous, true) ||
+                    !activatePrinterProfile(profile, fromTile = true)) {
+                    // Profile removed/changed or invalid between tap and commit.
+                    buildUi(animateTransitions = false, requestedPage = "Accueil")
+                    refresh()
+                }
+            }
+        }
     }
 
     private fun loadPrinterTileImage(imageView: ImageView, imageUrl: String) {
@@ -5044,7 +5115,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderPrinterTiles(container: LinearLayout) {
+    private fun renderPrinterTiles(container: LinearLayout, animateTransitions: Boolean = true) {
         container.removeAllViews()
         val profiles = readPrinterProfiles()
         val activeName = prefs.getString("active_printer_profile", "") ?: ""
@@ -5059,7 +5130,7 @@ class MainActivity : Activity() {
             imageUrl: String?,
             active: Boolean,
             onSettings: (() -> Unit)? = null,
-            onClick: () -> Unit
+            onClick: (LinearLayout, TextView) -> Unit
         ) {
             if (currentRow == null || currentRow!!.childCount >= 2) {
                 currentRow = LinearLayout(this).apply {
@@ -5083,10 +5154,6 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 isSelected = active
-                setOnClickListener {
-                    animateButtonPress(this)
-                    onClick()
-                }
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     setMargins(4, 4, 4, 6)
                 }
@@ -5113,12 +5180,16 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = touchSize
             }
-            val badge = if (active) label("● IMPRIMANTE ACTIVE", 10f, paletteAccent(), true).apply {
+            val badge = label("● IMPRIMANTE ACTIVE", 10f, paletteAccent(), true).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 letterSpacing = 0f
                 setPadding(pad, 0, 0, 0)
-            } else Space(this)
+                visibility = if (active) View.VISIBLE else View.INVISIBLE
+            }
             header.addView(badge, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            card.setOnClickListener {
+                if (!tileSelection.isPending) onClick(card, badge)
+            }
             if (onSettings != null) {
                 val gear = ImageButton(this).apply {
                     setImageResource(R.drawable.ic_printer_settings)
@@ -5136,8 +5207,10 @@ class MainActivity : Activity() {
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
-                        animateButtonPress(this)
-                        onSettings()
+                        if (!tileSelection.isPending) {
+                            animateButtonPress(this)
+                            onSettings()
+                        }
                     }
                 }
                 header.addView(gear, LinearLayout.LayoutParams(touchSize, touchSize))
@@ -5160,8 +5233,10 @@ class MainActivity : Activity() {
                 setPadding(2, 2, 2, 0)
             })
             currentRow!!.addView(card)
-            animateEntrance(card, tileAnimationIndex * 55L, 12f, 230L)
-            tileAnimationIndex++
+            if (animateTransitions) {
+                animateEntrance(card, tileAnimationIndex * 55L, 12f, 230L)
+                tileAnimationIndex++
+            }
         }
 
         for (i in 0 until profiles.length()) {
@@ -5186,17 +5261,18 @@ class MainActivity : Activity() {
                 tileImageUrl,
                 isActive,
                 onSettings = { findSavedPrinterProfile(name)?.let { showPrinterTileActions(it) } }
-            ) {
-                // A tap on the active printer is deliberately a no-op: switching
-                // would otherwise reset its monitor, connection and unlock state.
-                val currentActive = prefs.getString("active_printer_profile", "").orEmpty()
-                if (PrinterMenuPolicy.shouldSelectTile(name, currentActive)) {
-                    findSavedPrinterProfile(name)?.let { activatePrinterProfile(it) }
+            ) { card, badge ->
+                if (PrinterMenuPolicy.shouldSelectTile(name, prefs.getString("active_printer_profile", "").orEmpty())) {
+                    requestPrinterTileSelection(name, card, badge)
+                } else {
+                    // Active tile is still a no-op for monitoring and connectivity.
+                    animateButtonPress(card)
                 }
             }
         }
 
-        addTile("＋ Ajouter une imprimante", "Catalogue Anycubic · FDM et résine", R.drawable.ic_printer_add, null, false) {
+        addTile("＋ Ajouter une imprimante", "Catalogue Anycubic · FDM et résine", R.drawable.ic_printer_add, null, false) { card, _ ->
+            animateButtonPress(card)
             showAddPrinterDialog()
         }
         if (profiles.length() == 0) {
@@ -8581,13 +8657,14 @@ class MainActivity : Activity() {
 
     private fun paletteText(): Int = if (darkTheme) Color.rgb(239, 244, 252) else Color.rgb(25, 34, 48)
     private fun paletteMuted(): Int = if (darkTheme) Color.rgb(155, 169, 190) else Color.rgb(100, 113, 132)
-    private fun paletteAccent(): Int {
+    private fun readConfiguredAccent(): Int? {
         val configured = prefs.getString("ui_accent_color", "")?.trim().orEmpty()
-        if (configured.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
-            return try { Color.parseColor(configured) } catch (_: Exception) { if (darkTheme) Color.rgb(91, 190, 255) else Color.rgb(0, 112, 184) }
-        }
-        return if (darkTheme) Color.rgb(91, 190, 255) else Color.rgb(0, 112, 184)
+        return if (configured.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
+            try { Color.parseColor(configured) } catch (_: Exception) { null }
+        } else null
     }
+    private fun paletteAccent(): Int = configuredAccent
+        ?: if (darkTheme) Color.rgb(91, 190, 255) else Color.rgb(0, 112, 184)
     private fun paletteSurface(): Int = if (darkTheme) Color.rgb(23, 32, 47) else Color.rgb(255, 255, 255)
     private fun paletteRaised(): Int = if (darkTheme) Color.rgb(31, 43, 61) else Color.rgb(232, 238, 246)
 
@@ -8725,7 +8802,7 @@ class MainActivity : Activity() {
     }
 
     private fun requirePrinterConnection(): Boolean {
-        if (printerIsConnected && !isOfflineMode() && verifiedRefreshConnection == currentRefreshConnection()) return true
+        if (!tileSelection.isPending && printerIsConnected && !isOfflineMode() && verifiedRefreshConnection == currentRefreshConnection()) return true
         message("Imprimante déconnectée ou non vérifiée. Connecte-la puis appuie sur « Tester / actualiser ».")
         return false
     }
