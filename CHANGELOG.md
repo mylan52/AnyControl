@@ -1,3 +1,9 @@
+## 1.7.40-alpha
+- Vérifie réellement GitHub à chaque démarrage, même si une vérification manuelle précédente date de moins de 30 minutes.
+- Garde le cache de succès de 30 minutes pour le bouton manuel normal et conserve « Vérifier quand même ».
+- Les requêtes réelles contournent le cache HTTP ; un échec ou une vérification interrompue ne réaffiche pas un ancien résultat comme actuel.
+- Un résultat d’une ancienne instance de l’application ne remplace pas celui d’une vérification plus récente.
+
 ## 1.7.39-alpha
 - Réponse visuelle immédiate à l’appui sur une tuile, avant la reconstruction de l’écran ; la vérification réseau reste en arrière-plan.
 - Ne rejoue plus les animations d’apparition du tableau de bord lors du changement de profil et reste sur Accueil. Les animations habituelles restent ailleurs.

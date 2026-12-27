@@ -504,7 +504,7 @@ class MainActivity : Activity() {
         root.addView(gap(10))
         root.addView(label("MISES À JOUR", 15f, Color.CYAN, true))
         root.addView(label("Recherche les versions stables publiées sur GitHub. Le téléchargement est vérifié par SHA-256 avant de proposer l’installation Android.", 12f, Color.LTGRAY))
-        val updateButton = action(updateCheckButtonLabel(), true) { checkForUpdates(showUpToDate = true) }
+        val updateButton = action(updateCheckButtonLabel(), true) { checkForUpdates(UpdateCheckTrigger.MANUAL) }
         updateCheckButton = updateButton
         root.addView(updateButton)
         scheduleUpdateCheckButtonReset()
@@ -8195,11 +8195,12 @@ class MainActivity : Activity() {
 
 
     private fun maybeCheckForUpdates() {
-        // Reuse a successful "already up to date" check for 30 minutes.
-        checkForUpdates(showUpToDate = false)
+        // A fresh Activity startup must query GitHub even if a recent manual
+        // check found no update. Keep the 30-minute cache only for normal taps.
+        checkForUpdates(UpdateCheckTrigger.STARTUP)
     }
 
-    private fun updateCheckIsFresh(force: Boolean = false): Boolean {
+    private fun updateCheckIsFresh(trigger: UpdateCheckTrigger = UpdateCheckTrigger.MANUAL): Boolean {
         val checkedAt = prefs.getLong("updates_last_check", 0L)
         return UpdateCheckCache.isFresh(
             prefs.getString("updates_last_result", ""),
@@ -8207,12 +8208,14 @@ class MainActivity : Activity() {
             BuildConfig.VERSION_CODE,
             checkedAt,
             System.currentTimeMillis(),
-            updateCheckCacheMs, force
+            updateCheckCacheMs, trigger.bypassCache
         )
     }
 
     private fun updateCheckButtonLabel(): String {
-        return if (updateCheckGate.inProgress) {
+        return if (isOfflineMode()) {
+            tr("Vérifier les mises à jour")
+        } else if (updateCheckGate.inProgress) {
             tr("Vérification en cours…")
         } else if (updateCheckIsFresh()) {
             tr("Mise à jour vérifiée") + " · v" + BuildConfig.VERSION_NAME
@@ -8236,8 +8239,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun checkForUpdates(showUpToDate: Boolean, force: Boolean = false) {
-        if (prefs.getBoolean("offline_mode", false)) {
+    private fun checkForUpdates(trigger: UpdateCheckTrigger) {
+        val showUpToDate = trigger.showResult
+        if (isOfflineMode()) {
             if (showUpToDate) showUpdateStatus("Vérification des mises à jour", "Vérification impossible en mode hors ligne.")
             return
         }
@@ -8246,7 +8250,7 @@ class MainActivity : Activity() {
             if (showUpToDate) Toast.makeText(this, tr("Vérification en cours…"), Toast.LENGTH_SHORT).show()
             return
         }
-        if (updateCheckIsFresh(force)) {
+        if (updateCheckIsFresh(trigger)) {
             refreshUpdateCheckButton()
             if (showUpToDate) {
                 val checkedAt = prefs.getLong("updates_last_check", 0L)
@@ -8254,37 +8258,34 @@ class MainActivity : Activity() {
                 val verifiedVersion = prefs.getString("updates_last_version", BuildConfig.VERSION_NAME) ?: BuildConfig.VERSION_NAME
                 showUpdateStatus(
                     "Vérification récente",
-                    "La recherche des mises à jour a déjà été effectuée il y a $minutesAgo min.\n\nLa dernière version disponible sur GitHub a été vérifiée : Any Control est à jour (version installée ${BuildConfig.VERSION_NAME}, dernière version GitHub $verifiedVersion).\n\nLa vérification automatique sera renouvelée après 30 minutes. Tu peux aussi forcer une nouvelle recherche maintenant.",
+                    "La recherche des mises à jour a été effectuée il y a $minutesAgo min.\n\nÀ ce moment-là, aucune version plus récente n’était disponible (version installée ${BuildConfig.VERSION_NAME}, dernière version GitHub vérifiée $verifiedVersion).\n\nCe résultat est conservé pendant 30 minutes pour les appuis manuels. Une nouvelle recherche est effectuée à chaque démarrage. Tu peux aussi la forcer maintenant.",
                     allowForce = true
                 )
             }
             return
         }
         if (!updateCheckGate.start(showUpToDate)) return
+        val requestId = java.util.UUID.randomUUID().toString()
+        // Once a fresh check is requested, the old success must no longer be
+        // advertised as current (including if the new check fails or is interrupted).
+        prefs.edit().putString("updates_check_request_id", requestId)
+            .putString("updates_last_result", "checking").apply()
         refreshUpdateCheckButton()
         if (showUpToDate) {
             Toast.makeText(this, tr("Vérification en cours…"), Toast.LENGTH_SHORT).show()
         }
         thread(name = "anyremote-update-check") {
             try {
-                val request = Request.Builder()
-                    .url("https://api.github.com/repos/mylan52/KobraXRemote/releases/latest")
-                    .header("Accept", "application/vnd.github+json")
-                    .header("X-GitHub-Api-Version", "2022-11-28")
-                    .header("User-Agent", "AnyRemote-Android")
-                    .apply { if (force) cacheControl(CacheControl.FORCE_NETWORK) }
-                    .build()
-                updateHttp.newCall(request).execute().use { response ->
+                updateHttp.newCall(UpdateCheckRequest.build()).execute().use { response ->
                     if (response.code == 404) {
-                        prefs.edit()
-                            .putLong("updates_last_check", System.currentTimeMillis())
-                            .putString("updates_last_result", "no_release")
-                            .remove("updates_last_build")
-                            .remove("updates_last_version")
-                            .apply()
                         runOnUiThread {
-                            val showResult = updateCheckGate.finish()
-                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            val showResult = finishUpdateCheck(requestId) ?: return@runOnUiThread
+                            prefs.edit()
+                                .putLong("updates_last_check", System.currentTimeMillis())
+                                .putString("updates_last_result", "no_release")
+                                .remove("updates_last_build")
+                                .remove("updates_last_version")
+                                .apply()
                             refreshUpdateCheckButton()
                             if (showResult) showUpdateStatus("Vérification des mises à jour", "Aucune version stable n’a encore été publiée sur GitHub.")
                         }
@@ -8299,19 +8300,18 @@ class MainActivity : Activity() {
                     }
                     val checkedAt = System.currentTimeMillis()
                     val isUpToDate = compareVersions(remoteVersion, BuildConfig.VERSION_NAME) <= 0
-                    prefs.edit()
-                        .putLong("updates_last_check", checkedAt)
-                        .putInt("updates_last_build", BuildConfig.VERSION_CODE)
-                        .putString("updates_last_version", remoteVersion)
-                        .putString("updates_last_result", if (isUpToDate) "up_to_date" else "update_available")
-                        .apply()
                     runOnUiThread {
-                        val showResult = updateCheckGate.finish()
-                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        val showResult = finishUpdateCheck(requestId) ?: return@runOnUiThread
+                        prefs.edit()
+                            .putLong("updates_last_check", checkedAt)
+                            .putInt("updates_last_build", BuildConfig.VERSION_CODE)
+                            .putString("updates_last_version", remoteVersion)
+                            .putString("updates_last_result", if (isUpToDate) "up_to_date" else "update_available")
+                            .apply()
                         refreshUpdateCheckButton()
                         if (isUpToDate) {
                             scheduleUpdateCheckButtonReset()
-                            if (showResult) showUpdateStatus("Application à jour", "Any Control est à jour (version ${BuildConfig.VERSION_NAME}).\n\nVérification effectuée à l’instant. Ce résultat sera conservé pendant 30 minutes.")
+                            if (showResult) showUpdateStatus("Application à jour", "Any Control est à jour (version ${BuildConfig.VERSION_NAME}).\n\nVérification effectuée à l’instant. Ce résultat sera conservé pendant 30 minutes pour les vérifications manuelles.")
                         } else {
                             showUpdateAvailable(release, remoteVersion)
                         }
@@ -8319,13 +8319,27 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    val showResult = updateCheckGate.finish()
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val showResult = finishUpdateCheck(requestId) ?: return@runOnUiThread
+                    prefs.edit().putString("updates_last_result", "failed").apply()
                     refreshUpdateCheckButton()
                     if (showResult) showUpdateStatus("Échec de la vérification", e.message ?: "Erreur réseau.")
                 }
             }
         }
+    }
+
+    /** Called on the main thread: an old Activity cannot overwrite the result
+     * of a more recent startup, or show an update after going offline. */
+    private fun finishUpdateCheck(requestId: String): Boolean? {
+        val showResult = updateCheckGate.finish()
+        if (isFinishing || isDestroyed ||
+            prefs.getString("updates_check_request_id", "") != requestId) return null
+        if (isOfflineMode()) {
+            prefs.edit().putString("updates_last_result", "failed").apply()
+            refreshUpdateCheckButton()
+            return null
+        }
+        return showResult
     }
 
     private fun showUpdateStatus(title: String, text: String, allowForce: Boolean = false) {
@@ -8336,7 +8350,7 @@ class MainActivity : Activity() {
                 .setMessage(text)
                 .setPositiveButton("OK", null)
             if (allowForce) dialog.setNeutralButton(tr("Vérifier quand même")) { _, _ ->
-                checkForUpdates(showUpToDate = true, force = true)
+                checkForUpdates(UpdateCheckTrigger.FORCE)
             }
             dialog.show()
         }

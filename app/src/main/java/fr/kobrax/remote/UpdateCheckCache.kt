@@ -17,3 +17,11 @@ internal object UpdateCheckCache {
             now >= checkedAt &&
             now - checkedAt < ttl
 }
+
+/** Only the ordinary manual button may reuse a previous successful result.
+ * Startup remains silent when current, but still goes to the network. */
+internal enum class UpdateCheckTrigger(val showResult: Boolean, val bypassCache: Boolean) {
+    STARTUP(false, true),
+    MANUAL(true, false),
+    FORCE(true, true)
+}
