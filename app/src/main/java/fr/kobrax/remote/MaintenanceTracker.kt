@@ -58,8 +58,11 @@ object MaintenanceTracker {
 
     private fun key(prefs: SharedPreferences, suffix: String) = "${prefix(prefs)}_$suffix"
 
-    private fun legacyValueAllowed(prefs: SharedPreferences): Boolean =
-        profileName(prefs).contains("Kobra X", ignoreCase = true)
+    private fun legacyValueAllowed(prefs: SharedPreferences): Boolean {
+        val profiles = try { JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]") } catch (_: Exception) { return false }
+        return ProfileCapabilities.monitorTarget(profiles, profileName(prefs), prefs.getString("host", "").orEmpty(),
+            prefs.getString("token", "").orEmpty()).legacy
+    }
 
     fun currentHours(prefs: SharedPreferences): Double {
         val scoped = key(prefs, "total_hours")
@@ -124,7 +127,7 @@ object MaintenanceTracker {
 
     fun jobTimeEntity(prefs: SharedPreferences): String {
         val storageKey = key(prefs, "job_time_entity")
-        val configured = prefs.getString(storageKey, DEFAULT_JOB_TIME_ENTITY)?.trim().orEmpty()
+        val configured = prefs.getString(storageKey, if (legacyValueAllowed(prefs)) DEFAULT_JOB_TIME_ENTITY else "")?.trim().orEmpty()
         // Migrate the incorrect default used by earlier builds; preserve any other custom entity.
         if (configured == LEGACY_JOB_TIME_ENTITY) {
             prefs.edit().putString(storageKey, DEFAULT_JOB_TIME_ENTITY).apply()
@@ -271,7 +274,12 @@ object MaintenanceTracker {
                 afterPrintPending = item.optBoolean("after_print_pending", base.afterPrintPending)
             )
         }
-        val result = defaults.map(::merge).toMutableList()
+        // On mapped models use only the general inspection tasks, not the Kobra X's
+        // specific lubrication, disassembly or purge instructions.
+        val applicable = if (legacyValueAllowed(prefs)) defaults else defaults.filter {
+            it.id in setOf("bed", "nozzle", "belts", "screws", "cooling")
+        }.map { task -> task.copy(description = task.description + " Intervalles indicatifs ; se référer au manuel du modèle sélectionné.") }
+        val result = applicable.map(::merge).toMutableList()
         val known = defaults.map { it.id }.toSet()
         for ((id, item) in saved) {
             if (id in known || !item.optBoolean("custom", false)) continue

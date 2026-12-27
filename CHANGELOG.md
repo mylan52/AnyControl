@@ -1,3 +1,22 @@
+## 1.7.38-alpha
+- Un appui sur la tuile sélectionne directement l’imprimante ; un nouvel appui sur la tuile active ne réinitialise pas sa surveillance.
+- Une roue dentée en haut à droite ouvre uniquement les actions de gestion : modèle/photo, détection des entités et suppression avec confirmation. La tuile d’ajout reste inchangée dans son fonctionnement.
+- Le bouton de réglage est indépendant de la sélection, avec une cible tactile de 48 dp et un libellé d’accessibilité.
+
+## 1.7.37-alpha
+- Ajoute « Vérifier quand même » au dialogue de vérification récente : une requête GitHub réelle peut être relancée à la demande sans supprimer le cache automatique de 30 minutes.
+- Réactive sur les profils associés (Kobra 4, Kobra X, autres modèles compatibles) le diagnostic, l’historique, les statistiques, les notifications, les rappels de maintenance et la surveillance en arrière-plan.
+- Ajoute les modes silencieux/standard/sport si le sélecteur Home Assistant propose exactement ces modes ; scénarios d’éclairage limités aux lampes associées à la machine.
+- Timelapse et analyse IA locale utilisent la caméra de la machine sélectionnée. Les alertes caméra et thermiques restent facultatives, limitées aux entités associées et enregistrées par profil.
+- Actualise automatiquement les associations existantes lorsque l’application est mise à jour, sans utiliser les entités de la Kobra X pour une autre imprimante.
+- Le tranchage Kobra 4, le préchauffage au repos, l’envoi G-code et le refroidissement automatique ne sont pas activés sans prise en charge documentée et validée.
+
+## 1.7.36-alpha
+- Conserve les cinq onglets et les mêmes sections du tableau de bord quel que soit le profil.
+- Replace les commandes détectées dans Impression et Caméra, sans repli sur les entités historiques de la Kobra X.
+- Affiche les fonctions non prises en charge en grisé ; garde les outils locaux, la bibliothèque et le stock accessibles.
+- Permet les réglages numériques détectés uniquement si leurs unités et leurs limites Home Assistant sont vérifiées ; l’envoi G-code partagé reste bloqué.
+
 ## 1.7.33-alpha
 - Vérifie les mises à jour GitHub à chaque démarrage de l’application, en arrière-plan.
 - La vérification ne bloque pas l’ouverture et reste silencieuse si le téléphone est hors ligne ou si aucune nouvelle version n’est disponible.

@@ -70,10 +70,10 @@ object PrinterHistory {
         if (events.length() == 0) return "Aucun événement enregistré."
         val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM, Locale.FRANCE)
         return (0 until events.length()).mapNotNull { index ->
-            events.optJSONObject(index)?.let { item ->
+            events.optJSONObject(index)?.takeIf { it.optString("printer", "Kobra X") == prefs.getString("active_printer_profile", "Kobra X") }?.let { item ->
                 dateFormat.format(Date(item.optLong("at"))) + " · " + item.optString("printer", "Kobra X") + "\n[" + item.optString("type") + "] " + item.optString("detail")
             }
-        }.joinToString("\n\n")
+        }.joinToString("\n\n").ifBlank { "Aucun événement enregistré pour cette imprimante." }
     }
 
     @Synchronized
@@ -215,11 +215,26 @@ object PrinterHistory {
             .put("format", "kxremote-history-v1")
             .put("created_at", System.currentTimeMillis())
             .put("active_printer", prefs.getString("active_printer_profile", "Kobra X"))
-            .put("events", events)
-            .put("telemetry", samples)
+            .put("events", selectedItems(events, prefs, true))
+            .put("telemetry", selectedItems(samples, prefs, true))
             .toString(2)
     }
 
     @Synchronized
-    fun clear(prefs: SharedPreferences) { prefs.edit().remove(EVENTS_KEY).remove(SAMPLES_KEY).apply() }
+    fun clear(prefs: SharedPreferences) {
+        val events = try { JSONArray(prefs.getString(EVENTS_KEY, "[]") ?: "[]") } catch (_: Exception) { return }
+        val samples = try { JSONArray(prefs.getString(SAMPLES_KEY, "[]") ?: "[]") } catch (_: Exception) { return }
+        prefs.edit().putString(EVENTS_KEY, selectedItems(events, prefs, false).toString())
+            .putString(SAMPLES_KEY, selectedItems(samples, prefs, false).toString()).apply()
+    }
+
+    private fun selectedItems(items: JSONArray, prefs: SharedPreferences, selected: Boolean): JSONArray {
+        val name = prefs.getString("active_printer_profile", "Kobra X")
+        val result = JSONArray()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            if ((item.optString("printer", "Kobra X") == name) == selected) result.put(item)
+        }
+        return result
+    }
 }
