@@ -1,5 +1,7 @@
 # Any Control
 
+**Configuration automatique des entités :** voir [le guide Kobra X / Kobra 4](docs/auto-printer-entities.md).
+
 <p align="center">
   <strong>Application Android et service de tranchage Home Assistant pour l'Anycubic Kobra X</strong><br>
   Préparez vos modèles 3D, tranchez-les localement avec OrcaSlicer et utilisez les fonctions d'impression prises en charge via Home Assistant.

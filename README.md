@@ -1,5 +1,7 @@
 # Any Control
 
+**Automatic Home Assistant entity discovery:** see the [Kobra X / Kobra 4 setup guide](docs/auto-printer-entities.md).
+
 <p align="center">
   <strong>Android app and Home Assistant slicer service for the Anycubic Kobra X</strong><br>
   Prepare 3D models, slice them locally with OrcaSlicer and manage supported printer workflows through Home Assistant.

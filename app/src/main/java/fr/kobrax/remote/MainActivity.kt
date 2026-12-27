@@ -648,10 +648,29 @@ class MainActivity : Activity() {
                     if (selectedModel?.technology == "resin")
                         "Profil Photon résine sélectionné. Les commandes FDM sont masquées. Configure les entités de cette machine dans Home Assistant pour afficher sa télémétrie."
                     else
-                        "Profil Anycubic sélectionné. Les commandes Kobra X sont désactivées pour éviter d'envoyer des ordres au mauvais modèle. Configure les entités Home Assistant de cette imprimante pour afficher ses données.",
+                        "Profil Anycubic isolé. Seules les commandes associées à cet appareil sont proposées. Détection automatique ou configuration manuelle de la télémétrie.",
                     12f, Color.LTGRAY
                 ))
-                root.addView(action("Configurer les entités Home Assistant", true) { showPrinterEntityConfig() })
+                root.addView(action("Détecter automatiquement les entités", true) { activePrinterProfile()?.let { discoverProfileEntities(it) } })
+                root.addView(action("Configurer les entités Home Assistant", false) { showPrinterEntityConfig() })
+                activePrinterProfile()?.let { profile ->
+                    if (profile.optString("ha_device_id").isNotBlank()) {
+                    for ((key, title) in listOf("pause" to "Pause", "resume" to "Reprendre", "stop" to "Arrêter")) {
+                        if (mappedEntity(profile, key) != null) root.addView(printerAction(title, false) {
+                            if (key == "stop") android.app.AlertDialog.Builder(this).setTitle("Arrêter ${profile.optString("name")} ?")
+                                .setNegativeButton("Annuler", null).setPositiveButton("Arrêter") { _, _ -> mappedCommand(profile, key, "press") }.show()
+                            else mappedCommand(profile, key, "press")
+                        })
+                    }
+                    if (mappedEntity(profile, "camera") != null) root.addView(printerAction("Caméra", false) { mappedCamera(profile) })
+                    for ((key, title) in listOf("camera_light" to "Lumière caméra", "chamber_light" to "Lumière enceinte")) {
+                        if (mappedEntity(profile, key) != null) root.addView(printerAction(title, false) { mappedCommand(profile, key, "toggle") })
+                    }
+                    for ((key, title) in listOf("part_fan" to "Ventilateur pièce", "aux_fan" to "Ventilateur auxiliaire")) {
+                        if (mappedEntity(profile, key) != null) root.addView(printerAction(title, false) { mappedFan(profile, key, title) })
+                    }
+                    }
+                }
                 root.addView(action("Actualiser les données de cette imprimante", false) { refresh() })
             }
         }
@@ -1232,8 +1251,10 @@ class MainActivity : Activity() {
                                 return JSONObject(raw).optString("state", "—")
                             }
                         }
-                        val state = readState("sensor.anycubic_kobra_x_status")
-                        val percent = readState("sensor.anycubic_kobra_x_progress")
+                        val stateId = if (isLegacyKobraX(profile)) "sensor.anycubic_kobra_x_status" else mappedEntity(profile, "status")
+                        val progressId = if (isLegacyKobraX(profile)) "sensor.anycubic_kobra_x_progress" else mappedEntity(profile, "progress")
+                        val state = stateId?.let { readState(it) } ?: "non configuré"
+                        val percent = progressId?.let { readState(it) } ?: "—"
                         line = "$name : $state · $percent %"
                     } catch (e: Exception) { line = "$name : hors ligne (" + (e.message ?: "erreur") + ")" }
                     results.add(line)
@@ -1269,7 +1290,7 @@ class MainActivity : Activity() {
                     try {
                         val base = profile.optString("ha_host").trim().trimEnd('/')
                         val token = profile.optString("ha_token")
-                        if (isAllowedHomeAssistantUrl(base) && token.isNotBlank()) {
+                        if (isLegacyKobraX(profile) && !hasSharedPrinterEndpoint(base) && isAllowedHomeAssistantUrl(base) && token.isNotBlank()) {
                         fun readState(entity: String): String {
                             val req = Request.Builder().url("$base/api/states/$entity").header("Authorization", "Bearer $token").get().build()
                             quickClient.newCall(req).execute().use { response ->
@@ -1308,6 +1329,7 @@ class MainActivity : Activity() {
     }
 
     private fun sendGcodeFileToProfileUnlocked(file: File, profile: JSONObject) {
+        if (!isLegacyKobraX(profile) || hasSharedPrinterEndpoint(profile.optString("ha_host"))) { message("Cible d’envoi G-code non vérifiée pour plusieurs imprimantes."); return }
         val base = profile.optString("ha_host").trim().trimEnd('/')
         val token = profile.optString("ha_token")
         if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) { message("Configuration de cette imprimante invalide."); return }
@@ -3231,6 +3253,9 @@ class MainActivity : Activity() {
         for (i in 0 until profiles.length()) {
             val profile = profiles.optJSONObject(i) ?: continue
             if (profile.optString("name").equals(activeName, ignoreCase = true)) {
+                if (profile.optString("ha_host").trimEnd('/') != newHost.trimEnd('/')) {
+                    profile.remove("entities"); profile.remove("ha_device_id"); profile.put("isolated_entities", true)
+                }
                 profile.put("ha_host", newHost)
                 profile.put("ha_token", newToken)
                 updated = true
@@ -3655,7 +3680,7 @@ class MainActivity : Activity() {
             host,
             prefs.getString("token", "").orEmpty(),
             prefs.getString("active_printer_profile", "").orEmpty(),
-            selectedPrinterModel()?.id,
+            if (isKobraXPrinterSelected()) "kobra_x" else selectedPrinterModel()?.id?.takeUnless { it == "kobra_x" } ?: "isolated",
             profile?.optJSONObject("entities")?.toString() ?: "{}",
             isOfflineMode()
         )
@@ -3714,15 +3739,18 @@ class MainActivity : Activity() {
                         "Buse" to "nozzle",
                         "Plateau" to "bed",
                         "Temps restant" to "remaining",
-                        "Fichier" to "file"
+                        "Fichier" to "file",
+                        "Filament consommé" to "filament_used",
+                        "Ventilateur pièce" to "part_fan",
+                        "Ventilateur auxiliaire" to "aux_fan"
                     )
                     for ((label, key) in fields) {
-                        val entity = entities.optString(key).trim()
-                        if (!entity.matches(Regex("^[a-z_]+\\.[a-zA-Z0-9_]+$"))) continue
+                        val role = PrinterEntityDiscovery.roles[key] ?: continue
+                        val entity = entities.optString(key).takeIf { it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == role.domain } ?: continue
                         try {
-                            val response = http.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute()
-                            val raw = response.body?.string().orEmpty()
-                            if (response.isSuccessful) values[label] = JSONObject(raw).optString("state", "—")
+                            http.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
+                                if (response.isSuccessful) values[label] = JSONObject(response.body?.string().orEmpty()).optString("state", "—")
+                            }
                         } catch (_: Exception) {}
                     }
                     runOnUiThread {
@@ -3747,9 +3775,9 @@ class MainActivity : Activity() {
                         instanceConnectionText.text = "Home Assistant : déconnecté / inaccessible"
                         instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
                         updateHomeAssistantSettingsStatus("Déconnecté / inaccessible", Color.rgb(235, 80, 80))
+                        updatePrinterConnection(false)
                         printerConnectionText.text = "Imprimante : non vérifiable"
                         printerConnectionText.setTextColor(paletteMuted())
-                        updatePrinterConnection(false)
                         showPrinterUnavailableVisual(false)
                         progress.progress = 0
                         statusText.text = "ERREUR DE CONNEXION À HOME ASSISTANT\n\nVérifie que Tailscale est bien activé sur ton téléphone et que la connexion est établie. Si Tailscale est déjà actif, vérifie aussi l'adresse Home Assistant et le réseau.\n\nDétail : ${e.message ?: "connexion impossible"}"
@@ -3787,6 +3815,7 @@ class MainActivity : Activity() {
 
                     result[name] = JSONObject(raw).optString("state", "—")
                 }
+                if (!refreshStillCurrent(refreshId, connection)) throw IOException("Profil modifié.")
                 val maintenanceState = (result["État"] ?: "").trim().lowercase(java.util.Locale.ROOT)
                 val maintenancePrinting = maintenanceState.contains("printing") ||
                     maintenanceState.contains("impression") || maintenanceState.contains("busy") ||
@@ -4043,7 +4072,13 @@ class MainActivity : Activity() {
         data: JSONObject
     ) {
         if (domain in setOf("button", "select", "number", "light") && !requirePrinterConnection()) return
-        val dispatch = { dispatchService(domain, service, data) }
+        val profileAtClick = activePrinterProfile()
+        val hostAtClick = host
+        val dispatch = {
+            if (sameProfile(activePrinterProfile(), profileAtClick) && host == hostAtClick && !isOfflineMode())
+                dispatchService(domain, service, data)
+            else message("Imprimante modifiée : commande annulée.")
+        }
         if (domain in setOf("button", "select", "number")) {
             requestSensitiveCommandAccess(dispatch)
         } else {
@@ -4052,6 +4087,10 @@ class MainActivity : Activity() {
     }
 
     private fun dispatchService(domain: String, service: String, data: JSONObject) {
+        if (!isKobraXPrinterSelected()) { message("Commande historique indisponible pour ce profil."); return }
+        val capturedHost = host
+        val capturedToken = prefs.getString("token", "").orEmpty()
+        if (!isAllowedHomeAssistantUrl(capturedHost) || capturedToken.isBlank() || isOfflineMode()) return
         thread {
             try {
                 val body = data.toString().toRequestBody(
@@ -4059,11 +4098,8 @@ class MainActivity : Activity() {
                 )
 
                 val response = http.newCall(
-                    request(
-                        "/api/services/$domain/$service",
-                        "POST",
-                        body
-                    )
+                    Request.Builder().url("$capturedHost/api/services/$domain/$service")
+                        .header("Authorization", "Bearer $capturedToken").post(body).build()
                 ).execute()
 
                 val raw = response.body?.string().orEmpty()
@@ -4350,10 +4386,16 @@ class MainActivity : Activity() {
     }
 
     private fun sendGcodeFile(file: File, deleteWhenFinished: Boolean = false) {
-        requestSensitiveCommandAccess { sendGcodeFileUnlocked(file, deleteWhenFinished) }
+        val connection = currentRefreshConnection()
+        requestSensitiveCommandAccess { sendGcodeFileUnlocked(file, deleteWhenFinished, connection) }
     }
 
     private fun sendGcodeFileUnlocked(file: File, deleteWhenFinished: Boolean = false, expectedConnection: RefreshConnection? = null) {
+        if (!isKobraXPrinterSelected() || hasSharedPrinterEndpoint(host)) {
+            if (deleteWhenFinished) file.delete()
+            message("Envoi G-code suspendu : l’API Home Assistant ne désigne pas la machine cible parmi plusieurs profils.")
+            return
+        }
         if (isOfflineMode()) {
             if (deleteWhenFinished) file.delete()
             message("Mode hors ligne activé : aucun G-code envoyé.")
@@ -4404,8 +4446,229 @@ class MainActivity : Activity() {
             ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
     }
 
-    private fun isKobraXPrinterSelected(): Boolean =
-        selectedPrinterModel()?.id == "kobra_x"
+    // The historical fixed Kobra X controls are retained only for an unbound legacy profile.
+    // Newly created or registry-bound profiles must never fall back to those entity IDs.
+    private fun hasSharedPrinterEndpoint(base: String): Boolean {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .count { it.optString("ha_host").trimEnd('/') == base.trimEnd('/') } > 1
+    }
+
+    private fun isLegacyKobraX(profile: JSONObject?): Boolean {
+        if (profile == null) return readPrinterProfiles().length() == 0
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id"))
+            ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+        return model?.id == "kobra_x" && !profile.optBoolean("isolated_entities") &&
+            profile.optJSONObject("entities") == null && profile.optString("ha_device_id").isBlank()
+    }
+
+    private fun isKobraXPrinterSelected(): Boolean = isLegacyKobraX(activePrinterProfile())
+
+    private fun sameProfile(a: JSONObject?, b: JSONObject?): Boolean = a?.toString() == b?.toString()
+
+    private fun profileRequest(profile: JSONObject, path: String, payload: JSONObject? = null): Request {
+        ensureNetworkAllowed()
+        val base = profile.optString("ha_host").trimEnd('/')
+        val token = profile.optString("ha_token")
+        if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) throw IOException("Configuration Home Assistant invalide.")
+        val builder = Request.Builder().url(base + path).header("Authorization", "Bearer $token").header("Accept", "application/json")
+        if (payload != null) builder.post(payload.toString().toRequestBody("application/json".toMediaType()))
+        return builder.build()
+    }
+
+    private fun currentProfileFor(snapshot: JSONObject): JSONObject? {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .firstOrNull { it.optString("name") == snapshot.optString("name") && sameProfile(it, snapshot) }
+    }
+
+    private fun discoverProfileEntities(profile: JSONObject) {
+        if (isOfflineMode()) { message("Mode hors ligne : détection reportée."); return }
+        val base = profile.optString("ha_host").trimEnd('/')
+        val token = profile.optString("ha_token")
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id"))
+            ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+        if (model == null || !isAllowedHomeAssistantUrl(base) || token.isBlank()) {
+            message("Vérifie le modèle et la connexion de ce profil."); return
+        }
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage("Détection des appareils Home Assistant…"); setCancelable(false); show()
+        }
+        thread {
+            try {
+                val registry = HomeAssistantRegistry.read(http, base, token)
+                runOnUiThread {
+                    waiting.dismiss()
+                    if (isFinishing || isDestroyed || isOfflineMode() || currentProfileFor(profile) == null) {
+                        message("Le profil ou le mode réseau a changé : détection annulée."); return@runOnUiThread
+                    }
+                    val others = readPrinterProfiles()
+                    val claims = (0 until others.length()).mapNotNull { others.optJSONObject(it) }
+                        .filter { it.optString("name") != profile.optString("name") && it.optString("ha_host").trimEnd('/') == base }
+                    val claimedIds = (0 until others.length()).mapNotNull { others.optJSONObject(it) }
+                        .filter { it.optString("name") != profile.optString("name") }.map { it.optString("ha_device_id") }
+                        .filter { it.isNotBlank() }.toSet()
+                    val reserved = claims.flatMap { other ->
+                        val values = other.optJSONObject("entities")
+                        if (values != null) values.keys().asSequence().map { values.optString(it) }.toList()
+                        else if (isLegacyKobraX(other)) ids.values.toList() else emptyList()
+                    }.toSet()
+                    // Unbound legacy profiles also reserve their actual registry device when identifiable.
+                    val reservedDevices = registry.entities.filter { it.id in reserved }.map { it.deviceId }.toSet()
+                    val candidates = PrinterEntityDiscovery.candidates(model.name, registry.devices, claimedIds + reservedDevices)
+                    val boundId = profile.optString("ha_device_id")
+                    val eligible = if (boundId.isNotBlank()) candidates.filter { it.id == boundId } else candidates
+                    fun apply(device: PrinterEntityDiscovery.Device) {
+                        if (isOfflineMode() || currentProfileFor(profile) == null) { message("Profil modifié : relance la détection."); return }
+                        val all = readPrinterProfiles()
+                        val duplicate = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.any {
+                            it.optString("name") != profile.optString("name") &&
+                                it.optString("ha_device_id") == device.id
+                        }
+                        if (duplicate) { message("Cet appareil est déjà associé à un autre profil."); return }
+                        val result = PrinterEntityDiscovery.match(device.id, registry.entities, reserved)
+                        if (result.entities.isEmpty()) { message("Aucune entité certaine trouvée ; configure-les manuellement."); return }
+                        val existing = profile.optJSONObject("entities")
+                        val owned = registry.entities.filter { it.deviceId == device.id && !it.disabled }.map { it.id }.toSet()
+                        val mapped = JSONObject()
+                        result.entities.forEach { (key, value) -> mapped.put(key, value) }
+                        // Preserve explicitly configured entities only if the registry confirms their ownership.
+                        if (existing != null) existing.keys().asSequence().forEach { key ->
+                            val value = existing.optString(key)
+                            if (value in owned && value !in reserved && value.substringBefore('.') == PrinterEntityDiscovery.roles[key]?.domain)
+                                mapped.put(key, value)
+                        }
+                        val duplicated = mapped.keys().asSequence().groupBy { mapped.optString(it) }.values.filter { it.size > 1 }.flatten()
+                        duplicated.forEach { mapped.remove(it) }
+                        if (mapped.length() == 0) { message("Association ambiguë : aucune entité enregistrée."); return }
+                        for (i in 0 until all.length()) {
+                            val item = all.optJSONObject(i) ?: continue
+                            if (item.optString("name") == profile.optString("name"))
+                                item.put("entities", mapped).put("ha_device_id", device.id).put("isolated_entities", true)
+                        }
+                        prefs.edit().putString("printer_profiles", all.toString()).apply()
+                        if (activePrinterProfile()?.optString("name") == profile.optString("name")) {
+                            latestRefresh.invalidate()
+                            updatePrinterConnection(false)
+                            monitorActive = false
+                            prefs.edit().putBoolean("monitor_enabled", false).apply()
+                            stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
+                            buildUi(); refresh()
+                        }
+                        message("${mapped.length()} entités associées à ${device.name.ifBlank { model.name }}. " +
+                            if (result.ambiguous.isEmpty()) "Les fonctions absentes restent désactivées." else "${result.ambiguous.size} fonctions ambiguës restent à vérifier.")
+                    }
+                    when {
+                        eligible.isEmpty() -> message("Aucun appareil correspondant et libre dans Home Assistant. Vérifie l’intégration Anycubic ou configure les entités manuellement.")
+                        eligible.size == 1 -> apply(eligible.single())
+                        else -> android.app.AlertDialog.Builder(this).setTitle("Choisir l’appareil Home Assistant")
+                            .setItems(eligible.map { "${it.name.ifBlank { it.model }} · ${it.id.takeLast(8)}" }.toTypedArray()) { _, index -> apply(eligible[index]) }
+                            .setNegativeButton("Annuler", null).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { waiting.dismiss(); message("Détection impossible : ${e.message ?: "erreur réseau"}. Le profil reste enregistré.") }
+            }
+        }
+    }
+
+    private fun mappedEntity(profile: JSONObject, key: String): String? {
+        val role = PrinterEntityDiscovery.roles[key] ?: return null
+        return profile.optJSONObject("entities")?.optString(key)?.takeIf {
+            it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == role.domain
+        }
+    }
+
+    private fun mappedCommand(profile: JSONObject, key: String, service: String, value: Double? = null) {
+        if (profile.optString("ha_device_id").isBlank()) return
+        val entity = mappedEntity(profile, key) ?: return
+        val domain = entity.substringBefore('.')
+        if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
+        val dispatch: () -> Unit = {
+            if (sameProfile(activePrinterProfile(), profile) && !isOfflineMode() && printerIsConnected) {
+                val payload = JSONObject().put("entity_id", entity)
+                if (value != null) payload.put("value", value)
+                thread {
+                    try {
+                        val registry = HomeAssistantRegistry.read(http, profile.optString("ha_host"), profile.optString("ha_token"))
+                        val deviceId = profile.optString("ha_device_id")
+                        if (registry.devices.none { it.id == deviceId && !it.disabled } ||
+                            registry.entities.none { it.id == entity && it.deviceId == deviceId && !it.disabled })
+                            throw IOException("Entité déplacée ou désactivée. Relance la détection.")
+                        if (value != null) {
+                            val attrs = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Entité indisponible.")
+                                JSONObject(it.body?.string().orEmpty()).optJSONObject("attributes") ?: throw IOException("Limites inconnues.")
+                            }
+                            val min = attrs.optDouble("min", Double.NaN); val max = attrs.optDouble("max", Double.NaN)
+                            if (key !in setOf("part_fan", "aux_fan") || !min.isFinite() || !max.isFinite() || min < 0 || max > 100 ||
+                                attrs.optString("unit_of_measurement") != "%" || !value.isFinite() || value !in min..max)
+                                throw IOException("Limites incompatibles : commande annulée.")
+                        }
+                        if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
+                            throw IOException("Profil modifié : commande annulée.")
+                        http.newCall(profileRequest(profile, "/api/services/$domain/$service", payload)).execute().use {
+                            if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code}")
+                        }
+                        runOnUiThread { if (sameProfile(activePrinterProfile(), profile)) { message("Commande envoyée à ${profile.optString("name")}."); refresh() } }
+                    } catch (e: Exception) { runOnUiThread { message("Commande impossible : ${e.message}") } }
+                }
+            }
+        }
+        if (domain == "light") dispatch() else requestSensitiveCommandAccess(dispatch)
+    }
+
+    private fun mappedFan(profile: JSONObject, key: String, title: String) {
+        val entity = mappedEntity(profile, key) ?: return
+        if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
+        thread {
+            try {
+                val state = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                    if (!it.isSuccessful) throw IOException("Entité indisponible.")
+                    JSONObject(it.body?.string().orEmpty())
+                }
+                val attrs = state.optJSONObject("attributes") ?: throw IOException("Limites inconnues.")
+                val minimum = attrs.optDouble("min", Double.NaN)
+                val maximum = attrs.optDouble("max", Double.NaN)
+                if (!minimum.isFinite() || !maximum.isFinite() || minimum < 0 || maximum > 100 || minimum > maximum ||
+                    attrs.optString("unit_of_measurement") != "%") throw IOException("Limites ou unité non reconnues.")
+                runOnUiThread {
+                    if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    val input = EditText(this).apply {
+                        inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        setText(state.optString("state"))
+                    }
+                    android.app.AlertDialog.Builder(this).setTitle("$title · ${profile.optString("name")}")
+                        .setMessage("Valeur autorisée : $minimum–$maximum %").setView(input).setNegativeButton("Annuler", null)
+                        .setPositiveButton("Appliquer") { _, _ ->
+                            val value = input.text.toString().replace(',', '.').toDoubleOrNull()
+                            if (value == null || !value.isFinite() || value !in minimum..maximum) message("Valeur hors limites.")
+                            else mappedCommand(profile, key, "set_value", value)
+                        }.show()
+                }
+            } catch (e: Exception) { runOnUiThread { message("Réglage indisponible : ${e.message}") } }
+        }
+    }
+
+    private fun mappedCamera(profile: JSONObject) {
+        val entity = mappedEntity(profile, "camera") ?: return
+        if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
+        thread {
+            try {
+                val bitmap = http.newCall(profileRequest(profile, "/api/camera_proxy/$entity")).execute().use {
+                    if (!it.isSuccessful) throw IOException("Caméra HTTP ${it.code}")
+                    val bytes = it.body?.bytes() ?: throw IOException("Image absente.")
+                    if (bytes.size !in 1..12 * 1024 * 1024) throw IOException("Image invalide.")
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("Image invalide.")
+                }
+                runOnUiThread {
+                    if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    val image = ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true }
+                    android.app.AlertDialog.Builder(this).setTitle("Caméra · ${profile.optString("name")}").setView(image).setPositiveButton("Fermer", null).show()
+                }
+            } catch (e: Exception) { runOnUiThread { message("Caméra indisponible : ${e.message}") } }
+        }
+    }
 
     private fun showPrinterEntityConfig() {
         val profile = activePrinterProfile()
@@ -4413,18 +4676,7 @@ class MainActivity : Activity() {
             message("Enregistre d'abord un profil d'imprimante.")
             return
         }
-        val fields = linkedMapOf(
-            "status" to "État / statut (sensor.)",
-            "progress" to "Progression en % (sensor.)",
-            "nozzle" to "Température buse (sensor., FDM)",
-            "bed" to "Température plateau (sensor., FDM)",
-            "remaining" to "Temps restant (sensor.)",
-            "file" to "Nom du fichier (sensor.)",
-            "pause" to "Bouton pause (button.)",
-            "resume" to "Bouton reprise (button.)",
-            "stop" to "Bouton arrêt (button.)",
-            "camera" to "Caméra (camera.)"
-        )
+        val fields = PrinterEntityDiscovery.roles.mapValues { (key, role) -> "$key (${role.domain}.)" }
         val defaults = profile.optJSONObject("entities") ?: JSONObject()
         val inputs = linkedMapOf<String, EditText>()
         val panel = LinearLayout(this).apply {
@@ -4432,7 +4684,7 @@ class MainActivity : Activity() {
             setPadding(22, 8, 22, 8)
         }
         panel.addView(label(
-            "Profil : ${profile.optString("name")} · ${profile.optString("model_name", "Anycubic")}\nRenseigne les identifiants réellement présents dans Home Assistant. Laisse vide les fonctions absentes.",
+            "Profil : ${profile.optString("name")} · ${profile.optString("model_name", "Anycubic")}\nRenseigne les identifiants réellement présents dans Home Assistant. Une modification manuelle des entités nécessite une nouvelle détection pour réactiver les commandes.",
             12f, Color.DKGRAY
         ))
         for ((key, caption) in fields) {
@@ -4455,18 +4707,7 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val updatedEntities = JSONObject()
-                val domains = mapOf(
-                    "status" to setOf("sensor", "binary_sensor"),
-                    "progress" to setOf("sensor"),
-                    "nozzle" to setOf("sensor"),
-                    "bed" to setOf("sensor"),
-                    "remaining" to setOf("sensor"),
-                    "file" to setOf("sensor"),
-                    "pause" to setOf("button"),
-                    "resume" to setOf("button"),
-                    "stop" to setOf("button"),
-                    "camera" to setOf("camera")
-                )
+                val domains = PrinterEntityDiscovery.roles.mapValues { setOf(it.value.domain) }
                 for ((key, input) in inputs) {
                     val entity = input.text.toString().trim()
                     if (entity.isBlank()) continue
@@ -4483,11 +4724,17 @@ class MainActivity : Activity() {
                 for (i in 0 until all.length()) {
                     val item = all.optJSONObject(i) ?: continue
                     if (item.optString("name").equals(profile.optString("name"), true)) {
-                        item.put("entities", updatedEntities)
+                        if (item.optJSONObject("entities")?.toString() != updatedEntities.toString()) item.remove("ha_device_id")
+                        item.put("entities", updatedEntities).put("isolated_entities", true)
                     }
                     saved.put(item)
                 }
                 prefs.edit().putString("printer_profiles", saved.toString()).apply()
+                latestRefresh.invalidate()
+                updatePrinterConnection(false)
+                monitorActive = false
+                prefs.edit().putBoolean("monitor_enabled", false).apply()
+                stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
                 dialog.dismiss()
                 buildUi()
                 refresh()
@@ -4521,6 +4768,14 @@ class MainActivity : Activity() {
             message("Profil incomplet ou invalide : vérifie Home Assistant et le slicer dans la gestion des imprimantes.")
             return
         }
+        latestRefresh.invalidate()
+        updatePrinterConnection(false)
+        sensitiveUnlockUntil = 0L
+        if (monitorActive) {
+            monitorActive = false
+            prefs.edit().putBoolean("monitor_enabled", false).apply()
+            stopService(Intent(this, PrinterMonitorService::class.java))
+        }
         host = selectedHost
         prefs.edit()
             .putString("host", selectedHost)
@@ -4530,7 +4785,7 @@ class MainActivity : Activity() {
             .putString("active_printer_profile", selectedName)
             .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
             .apply()
-        if (selectedPrinterModel()?.id != "kobra_x") {
+        if (!isKobraXPrinterSelected()) {
             monitorActive = false
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
@@ -4692,9 +4947,9 @@ class MainActivity : Activity() {
         val activeName = prefs.getString("active_printer_profile", "") ?: ""
         val isActive = name.equals(activeName, true)
         val options = if (isActive) {
-            arrayOf("Imprimante déjà sélectionnée", "Modifier le modèle / la photo", "Supprimer de la configuration")
+            arrayOf("Imprimante déjà sélectionnée", "Modifier le modèle / la photo", "Détecter automatiquement les entités", "Supprimer de la configuration")
         } else {
-            arrayOf("Sélectionner cette imprimante", "Modifier le modèle / la photo", "Supprimer de la configuration")
+            arrayOf("Sélectionner cette imprimante", "Modifier le modèle / la photo", "Détecter automatiquement les entités", "Supprimer de la configuration")
         }
         android.app.AlertDialog.Builder(this)
             .setTitle(name)
@@ -4702,7 +4957,8 @@ class MainActivity : Activity() {
                 when (choice) {
                     0 -> if (!isActive) activatePrinterProfile(profile)
                     1 -> showEditPrinterModel(profile)
-                    2 -> confirmRemovePrinterProfile(profile)
+                    2 -> discoverProfileEntities(profile)
+                    3 -> confirmRemovePrinterProfile(profile)
                 }
             }
             .setNegativeButton("Annuler", null)
@@ -4791,6 +5047,9 @@ class MainActivity : Activity() {
                 for (i in 0 until all.length()) {
                     val item = all.optJSONObject(i) ?: continue
                     if (item.optString("name").equals(profile.optString("name"), true)) {
+                        if (item.optString("model_id") != model.id) {
+                            item.remove("entities"); item.remove("ha_device_id"); item.put("isolated_entities", true)
+                        }
                         item.put("model_id", model.id)
                             .put("model_name", model.name)
                             .put("printer_type", model.technology)
@@ -4847,7 +5106,7 @@ class MainActivity : Activity() {
         panel.addView(haAddress)
         panel.addView(haToken)
         panel.addView(label(
-            "Le slicer reste facultatif. Les entités et commandes propres au modèle seront configurées séparément avant d'activer le pilotage.",
+            "Les entités de cet appareil seront détectées automatiquement après son ajout. Les fonctions absentes restent désactivées.",
             11f, Color.DKGRAY
         ))
         // Le nom suit le modèle tant que l'utilisateur ne l'a pas personnalisé.
@@ -4907,10 +5166,12 @@ class MainActivity : Activity() {
                     .put("ha_host", newHost)
                     .put("ha_token", newToken)
                     .put("slicer_url", selectedSlicerUrl)
+                    .put("isolated_entities", true)
                 current.put(profile)
                 prefs.edit().putString("printer_profiles", current.toString()).apply()
                 addDialog.dismiss()
                 activatePrinterProfile(profile)
+                discoverProfileEntities(profile)
             }
         }
         addDialog.show()
@@ -4985,6 +5246,7 @@ class MainActivity : Activity() {
                 .put("ha_host", currentHost)
                 .put("ha_token", currentHaToken)
                 .put("slicer_url", currentSlicerUrl)
+                .put("isolated_entities", true)
         }
 
         fun persistProfile(profile: JSONObject, replaceName: String? = null): Boolean {
@@ -5027,14 +5289,14 @@ class MainActivity : Activity() {
                 android.app.AlertDialog.Builder(this).setTitle("Dupliquer $selectedName").setView(nameInput)
                     .setNegativeButton("Annuler", null).setPositiveButton("Dupliquer") { _, _ ->
                         val newName = nameInput.text.toString().trim().take(40)
-                        if (newName.isBlank()) {
-                            message("Indique un nom pour le profil dupliqué.")
+                        if (newName.isBlank() || profileNames(readProfiles()).any { it.equals(newName, true) }) {
+                            message("Choisis un nouveau nom unique pour le profil dupliqué.")
                         } else {
-                            val duplicate = JSONObject(selected.toString()).put("name", newName)
+                            val duplicate = JSONObject(selected.toString()).put("name", newName).put("isolated_entities", true).apply { remove("entities"); remove("ha_device_id") }
                             if (persistProfile(duplicate)) {
                                 message("Profil « $newName » créé.")
                                 dialog.dismiss()
-                                showPrinterProfiles()
+                                discoverProfileEntities(duplicate)
                             }
                         }
                     }.show()
@@ -5057,6 +5319,9 @@ class MainActivity : Activity() {
                 addDialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val profile = currentConfiguration(nameInput.text.toString())
                         ?: return@setOnClickListener
+                    if (profileNames(readProfiles()).any { it.equals(profile.optString("name"), true) }) {
+                        message("Ce profil existe déjà. Utilise « Mettre à jour »."); return@setOnClickListener
+                    }
                     if (!persistProfile(profile)) return@setOnClickListener
                     host = profile.optString("ha_host")
                     prefs.edit()
@@ -5069,7 +5334,8 @@ class MainActivity : Activity() {
                     addDialog.dismiss()
                     dialog.dismiss()
                     message("Configuration « ${profile.optString("name")} » enregistrée et activée.")
-                    dialogRefreshAfterPrinterProfile()
+                    activatePrinterProfile(profile)
+                    discoverProfileEntities(profile)
                 }
             }
             addDialog.show()
@@ -5084,6 +5350,12 @@ class MainActivity : Activity() {
                 return@action
             }
             val profile = currentConfiguration(existing.optString("name")) ?: return@action
+            // Preserve model, metadata and binding if the HA endpoint did not change.
+            for (key in listOf("model_id", "model_name", "printer_type", "image_url")) if (existing.has(key)) profile.put(key, existing.get(key))
+            if (profile.optString("ha_host").trimEnd('/') == existing.optString("ha_host").trimEnd('/')) {
+                for (key in listOf("entities", "ha_device_id", "isolated_entities")) if (existing.has(key)) profile.put(key, existing.get(key))
+                if (isLegacyKobraX(existing)) profile.remove("isolated_entities")
+            }
             if (persistProfile(profile, existing.optString("name"))) {
                 message("Configuration de « ${existing.optString("name")} » mise à jour.")
                 dialog.dismiss()
@@ -5091,6 +5363,12 @@ class MainActivity : Activity() {
             }
         })
 
+        panel.addView(action("Détecter automatiquement les entités", true) {
+            val selectedName = spinner.selectedItem?.toString().orEmpty()
+            val selected = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+                .firstOrNull { it.optString("name").equals(selectedName, true) }
+            if (selected == null) message("Sélectionne un profil.") else { dialog.dismiss(); discoverProfileEntities(selected) }
+        })
         panel.addView(action("Modifier le modèle et la photo", false) {
             val selectedName = spinner.selectedItem?.toString().orEmpty()
             val selected = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
