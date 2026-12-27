@@ -1,3 +1,9 @@
+## 1.7.36-alpha
+- Conserve les cinq onglets et les mêmes sections du tableau de bord quel que soit le profil.
+- Replace les commandes détectées dans Impression et Caméra, sans repli sur les entités historiques de la Kobra X.
+- Affiche les fonctions non prises en charge en grisé ; garde les outils locaux, la bibliothèque et le stock accessibles.
+- Permet les réglages numériques détectés uniquement si leurs unités et leurs limites Home Assistant sont vérifiées ; l’envoi G-code partagé reste bloqué.
+
 ## 1.7.33-alpha
 - Vérifie les mises à jour GitHub à chaque démarrage de l’application, en arrière-plan.
 - La vérification ne bloque pas l’ouverture et reste silencieuse si le téléphone est hors ligne ou si aucune nouvelle version n’est disponible.

@@ -238,8 +238,35 @@ class MainActivity : Activity() {
         if (verifiedRefreshConnection != currentRefreshConnection()) printerIsConnected = false
         printerDependentViews.clear()
         val kobraXControlsEnabled = isKobraXPrinterSelected()
-        val pageNames = listOf("Accueil", "Impression", "Caméra", "Slicer", "Réglages")
-        val visiblePageNames = if (kobraXControlsEnabled) pageNames else listOf("Accueil", "Réglages")
+        val pageNames = PrinterMenuPolicy.pages
+        val selectedProfile = activePrinterProfile()
+        val selectedName = selectedProfile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
+        val deviceBound = !selectedProfile?.optString("ha_device_id").isNullOrBlank()
+        fun unavailable(title: String): Button = action(title, false) {}.apply {
+            isEnabled = false
+            alpha = 0.42f
+            contentDescription = "$title · non disponible pour ce profil"
+        }
+        fun legacyFeature(title: String, requiresConnection: Boolean = false, click: () -> Unit): Button =
+            if (!kobraXControlsEnabled) unavailable(title)
+            else if (requiresConnection) printerAction(title, false, click)
+            else action(title, false, click)
+        fun capabilityAction(title: String, key: String, legacy: () -> Unit, mapped: (JSONObject) -> Unit): Button {
+            val route = PrinterMenuPolicy.route(kobraXControlsEnabled, deviceBound,
+                selectedProfile?.let { mappedEntity(it, key) } != null)
+            return when (route) {
+                PrinterMenuPolicy.Route.LEGACY -> printerAction(title, false, legacy)
+                PrinterMenuPolicy.Route.MAPPED -> printerAction(title, false) {
+                    selectedProfile?.let { if (sameProfile(activePrinterProfile(), it)) mapped(it) }
+                }
+                PrinterMenuPolicy.Route.UNAVAILABLE -> unavailable(title)
+            }
+        }
+        fun profileNotice() {
+            if (!kobraXControlsEnabled) root.addView(label(
+                "Profil : $selectedName. Les fonctions grisées ne sont pas encore prises en charge pour cette configuration. Vérifie les entités dans le profil de l’imprimante.",
+                12f, paletteMuted()))
+        }
         val pages = linkedMapOf<String, LinearLayout>()
         pageNames.forEach { name ->
             pages[name] = LinearLayout(this).apply {
@@ -339,7 +366,7 @@ class MainActivity : Activity() {
             scroll.scrollTo(0, 0)
             if (pageChanged) pages[name]?.let { animateEntrance(it, 0L, 12f, 190L) }
         }
-        visiblePageNames.forEach { name ->
+        pageNames.forEach { name ->
             val button = Button(this).apply {
                 text = when (name) { "Accueil" -> "⌂\n"+tr("Accueil"); "Impression" -> "▣\n"+tr("Imprimer"); "Caméra" -> "◉\n"+tr("Caméra"); "Slicer" -> "⌘\nSlicer"; else -> "⚙\n"+tr("Réglages") }
                 isAllCaps = false
@@ -572,16 +599,18 @@ class MainActivity : Activity() {
                 "Impressions terminées observées : ${PrinterHistory.completedPrintCount(prefs)}",
                 12f, paletteMuted(), true
             ).apply { setPadding(12, 4, 12, 8) }
-            root.addView(completedPrintCountText)
+            if (kobraXControlsEnabled) root.addView(completedPrintCountText)
+            else root.addView(label("Historique automatique indisponible pour ce profil.", 12f, paletteMuted()))
         }
 
-        if (kobraXControlsEnabled) {
+        run {
             addDashboardSection("tools", "OUTILS DE L’IMPRIMANTE") {
-                root.addView(action("Santé imprimante & diagnostic", false) { showPrinterHealth() })
-                root.addView(action("Maintenance préventive", false) { showMaintenanceTracker() })
-                root.addView(printerAction("Scénarios Home Assistant", false) { showHomeAssistantScenarios() })
-                root.addView(action("Historique & statistiques impression", false) { showPrinterHistory() })
-                root.addView(action("Notifications récentes", false) {
+                profileNotice()
+                root.addView(legacyFeature("Santé imprimante & diagnostic") { showPrinterHealth() })
+                root.addView(legacyFeature("Maintenance préventive") { showMaintenanceTracker() })
+                root.addView(legacyFeature("Scénarios Home Assistant", true) { showHomeAssistantScenarios() })
+                root.addView(legacyFeature("Historique & statistiques impression") { showPrinterHistory() })
+                root.addView(legacyFeature("Notifications récentes") {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Notifications récentes")
                         .setMessage(PrinterHistory.formatRecentEvents(prefs, 6))
@@ -590,6 +619,8 @@ class MainActivity : Activity() {
                 root.addView(action("Vue globale multi-imprimantes", false) { showMultiPrinterOverview() })
             }
             addDashboardSection("alerts", "SURVEILLANCE & ALERTES") {
+                profileNotice()
+                if (kobraXControlsEnabled) {
                 root.addView(label("Entité HA du capteur de fin de filament (facultatif)", 12f, Color.LTGRAY, true))
                 filamentSensorEntityInput = EditText(this).apply {
                     hint = "binary_sensor.capteur_filament"
@@ -613,14 +644,16 @@ class MainActivity : Activity() {
                         refresh()
                     }
                 })
-                root.addView(action("Personnaliser les notifications", false) { showAlertPreferences() })
-        root.addView(action("Nouvelles options et automatisations", true) { showEnhancementSettings() })
-        root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
-        root.addView(action("Préchauffage intelligent", false) { showSmartPreheat() })
-                root.addView(action("Plage silencieuse des notifications", false) { showQuietHoursPreferences() })
-                root.addView(action(
-                    if (monitorActive) "Désactiver les alertes automatiques" else "Activer les alertes automatiques",
-                    false
+                } else {
+                    root.addView(unavailable("Enregistrer le capteur filament"))
+                }
+                root.addView(legacyFeature("Personnaliser les notifications") { showAlertPreferences() })
+                root.addView(legacyFeature("Nouvelles options et automatisations") { showEnhancementSettings() })
+                root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
+                root.addView(legacyFeature("Préchauffage intelligent", true) { showSmartPreheat() })
+                root.addView(legacyFeature("Plage silencieuse des notifications") { showQuietHoursPreferences() })
+                root.addView(legacyFeature(
+                    if (monitorActive && kobraXControlsEnabled) "Désactiver les alertes automatiques" else "Activer les alertes automatiques"
                 ) { toggleMonitoring() })
                 root.addView(label("La surveillance utilise un service Android au premier plan et continue en arrière-plan. Android 15 limite ce type de service à 6 h par période de 24 h ; si le système l’arrête, rouvre l'application pour réactiver la surveillance.", 11f, Color.LTGRAY))
             }
@@ -641,38 +674,19 @@ class MainActivity : Activity() {
                     Color.LTGRAY
                 ))
             }
-        } else {
-            addDashboardSection("profile", "PROFIL DE L’IMPRIMANTE") {
-                val selectedModel = selectedPrinterModel()
-                root.addView(label(
-                    if (selectedModel?.technology == "resin")
-                        "Profil Photon résine sélectionné. Les commandes FDM sont masquées. Configure les entités de cette machine dans Home Assistant pour afficher sa télémétrie."
-                    else
-                        "Profil Anycubic isolé. Seules les commandes associées à cet appareil sont proposées. Détection automatique ou configuration manuelle de la télémétrie.",
-                    12f, Color.LTGRAY
-                ))
-                root.addView(action("Détecter automatiquement les entités", true) { activePrinterProfile()?.let { discoverProfileEntities(it) } })
-                root.addView(action("Configurer les entités Home Assistant", false) { showPrinterEntityConfig() })
-                activePrinterProfile()?.let { profile ->
-                    if (profile.optString("ha_device_id").isNotBlank()) {
-                    for ((key, title) in listOf("pause" to "Pause", "resume" to "Reprendre", "stop" to "Arrêter")) {
-                        if (mappedEntity(profile, key) != null) root.addView(printerAction(title, false) {
-                            if (key == "stop") android.app.AlertDialog.Builder(this).setTitle("Arrêter ${profile.optString("name")} ?")
-                                .setNegativeButton("Annuler", null).setPositiveButton("Arrêter") { _, _ -> mappedCommand(profile, key, "press") }.show()
-                            else mappedCommand(profile, key, "press")
-                        })
-                    }
-                    if (mappedEntity(profile, "camera") != null) root.addView(printerAction("Caméra", false) { mappedCamera(profile) })
-                    for ((key, title) in listOf("camera_light" to "Lumière caméra", "chamber_light" to "Lumière enceinte")) {
-                        if (mappedEntity(profile, key) != null) root.addView(printerAction(title, false) { mappedCommand(profile, key, "toggle") })
-                    }
-                    for ((key, title) in listOf("part_fan" to "Ventilateur pièce", "aux_fan" to "Ventilateur auxiliaire")) {
-                        if (mappedEntity(profile, key) != null) root.addView(printerAction(title, false) { mappedFan(profile, key, title) })
-                    }
-                    }
-                }
-                root.addView(action("Actualiser les données de cette imprimante", false) { refresh() })
-            }
+        }
+        addDashboardSection("profile", "PROFIL DE L’IMPRIMANTE") {
+            root.addView(label("Imprimante sélectionnée : $selectedName", 13f, paletteText(), true))
+            root.addView(label(
+                if (kobraXControlsEnabled) "Configuration historique Kobra X."
+                else if (deviceBound) "Entités Home Assistant associées à cet appareil."
+                else "Détecte ou configure les entités Home Assistant de cet appareil.",
+                12f, paletteMuted()))
+            root.addView(action("Détecter automatiquement les entités", true) {
+                activePrinterProfile()?.let { discoverProfileEntities(it) } ?: showPrinterProfiles()
+            })
+            root.addView(action("Configurer les entités Home Assistant", false) { showPrinterEntityConfig() })
+            root.addView(action("Actualiser les données de cette imprimante", false) { refresh() })
         }
 
         fun persistDashboardOrder() {
@@ -711,8 +725,7 @@ class MainActivity : Activity() {
 
         val savedOrder = (prefs.getString("dashboard_section_order", "") ?: "")
             .split(",").filter { it.isNotBlank() }
-        val orderedKeys = savedOrder.filter { dashboardSectionViews.containsKey(it) } +
-            dashboardSectionViews.keys.filter { it !in savedOrder }
+        val orderedKeys = PrinterMenuPolicy.dashboardOrder(savedOrder)
         val hiddenSections = prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toSet() ?: emptySet()
         var sectionAnimationIndex = 0
         orderedKeys.forEach { key ->
@@ -728,46 +741,41 @@ class MainActivity : Activity() {
         root.addView(dashboardSections)
         root = pages.getValue("Impression")
         root.addView(label("COMMANDES", 15f, Color.CYAN, true))
-
+        profileNotice()
         row {
-            addView(printerAction("⏸ Pause", false) {
-                press("button.anycubic_kobra_x_pause")
+            addView(capabilityAction("⏸ Pause", "pause", { press("button.anycubic_kobra_x_pause") }) {
+                mappedCommand(it, "pause", "press")
             }, weight())
-
-            addView(printerAction("▶ Reprendre", false) {
-                press("button.anycubic_kobra_x_resume")
+            addView(capabilityAction("▶ Reprendre", "resume", { press("button.anycubic_kobra_x_resume") }) {
+                mappedCommand(it, "resume", "press")
             }, weight())
-
-            addView(printerAction("■ Arrêter", false) {
-                confirmStop()
+            addView(capabilityAction("■ Arrêter", "stop", { confirmStop() }) { profile ->
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Arrêter ${profile.optString("name")} ?")
+                    .setNegativeButton("Annuler", null)
+                    .setPositiveButton("Arrêter") { _, _ -> mappedCommand(profile, "stop", "press") }.show()
             }, weight())
         }
 
         root = pages.getValue("Caméra")
         root.addView(label("SURVEILLANCE VIDÉO", 15f, Color.CYAN, true))
+        profileNotice()
+        if (!kobraXControlsEnabled && deviceBound && selectedProfile?.let { mappedEntity(it, "camera") } != null)
+            root.addView(label("Pour ce profil, la caméra affiche une image fixe. Le flux vidéo continu n’est pas encore pris en charge.", 12f, paletteMuted()))
         row {
-            addView(printerAction("Caméra", false) {
-                cameraSnapshot()
+            addView(capabilityAction("Caméra", "camera", { cameraSnapshot() }) { mappedCamera(it) }, weight())
+            addView(capabilityAction("Instantané", "camera", { cameraSnapshotImage() }) { mappedCamera(it, save = true) }, weight())
+            addView(capabilityAction("Lumière caméra", "camera_light", { toggleLight("light.salle_a_manger_anycubic_kobra_x_camera_light") }) {
+                mappedCommand(it, "camera_light", "toggle")
             }, weight())
-
-            addView(printerAction("Instantané", false) {
-                cameraSnapshotImage()
-            }, weight())
-
-            addView(printerAction("Lumière caméra", false) {
-                toggleLight(
-                    "light.salle_a_manger_anycubic_kobra_x_camera_light"
-                )
-            }, weight())
-
-            addView(printerAction("Lumière enceinte", false) {
-                toggleLight(
-                    "light.salle_a_manger_anycubic_kobra_x_chamber_light"
-                )
+            addView(capabilityAction("Lumière enceinte", "chamber_light", { toggleLight("light.salle_a_manger_anycubic_kobra_x_chamber_light") }) {
+                mappedCommand(it, "chamber_light", "toggle")
             }, weight())
         }
 
-        root.addView(action("Configurer l'entité caméra", false) { configureCameraEntity() })
+        root.addView(action("Configurer l'entité caméra", false) {
+            if (kobraXControlsEnabled) configureCameraEntity() else showPrinterEntityConfig()
+        })
+        if (kobraXControlsEnabled) {
         val cameraChangeSwitch = registerPrinterDependent(Switch(this).apply {
             text = "Alerte si l'image caméra change fortement (contrôle toutes les 5 min pendant l'impression)"
             setTextColor(Color.WHITE)
@@ -795,28 +803,34 @@ class MainActivity : Activity() {
             }
         })
         root.addView(cameraAiSwitch)
+        } else {
+            root.addView(unavailable("Alerte si l'image caméra change fortement"))
+            root.addView(unavailable("Analyse automatique IA locale"))
+        }
         root.addView(label("Ces deux surveillances nécessitent aussi l'activation des alertes automatiques sur la page Accueil. L'analyse IA est facultative, utilise le serveur Ollama local configuré, peut se tromper et ne commande jamais l'imprimante.", 11f, Color.LTGRAY))
-        root.addView(printerAction("Analyser la caméra avec l'IA locale", false) {
+        root.addView(legacyFeature("Analyser la caméra avec l'IA locale", true) {
             analyzeCameraWithLocalAi()
         })
         root.addView(label("Analyse visuelle ponctuelle par un modèle Ollama compatible vision. Le cliché est transmis uniquement au serveur local configuré ; aucune action automatique sur l'imprimante.", 11f, Color.LTGRAY))
-        root.addView(printerAction("Créer un timelapse GIF (2 minutes)", false) {
+        root.addView(legacyFeature("Créer un timelapse GIF (2 minutes)", true) {
             createCameraTimelapse()
         })
-        root.addView(printerAction("Galerie des captures caméra", false) { showCameraGallery() })
-        root.addView(printerAction("Mode nuit : éclairage caméra + enceinte", false) { toggleNightLighting() })
+        root.addView(action("Galerie des captures caméra", false) { showCameraGallery() })
+        root.addView(legacyFeature("Mode nuit : éclairage caméra + enceinte", true) { toggleNightLighting() })
         root.addView(label("Capture un cliché toutes les 10 secondes pendant 2 minutes, puis génère un GIF local à enregistrer où tu veux.", 11f, Color.LTGRAY))
         root = pages.getValue("Impression")
         root.addView(label("ENVOI D'UN FICHIER", 15f, Color.CYAN, true))
         root.addView(gap(12))
         root.addView(label("IMPRESSION", 15f, Color.CYAN, true))
 
-        root.addView(printerAction("Envoyer un G-code à la Kobra X", true) {
-            chooseFile()
-        })
+        root.addView(if (PrinterMenuPolicy.canUploadGcode(kobraXControlsEnabled, hasSharedPrinterEndpoint(host)))
+            printerAction("Envoyer un G-code à l’imprimante", true) { chooseFile() }
+            else unavailable("Envoyer un G-code à l’imprimante"))
         root.addView(
             label(
-                "Envoi via l’API OctoPrint de l’intégration Anycubic dans Home Assistant. Le fichier doit être déjà tranché pour la Kobra X.",
+                if (PrinterMenuPolicy.canUploadGcode(kobraXControlsEnabled, hasSharedPrinterEndpoint(host)))
+                    "Envoi via l’API OctoPrint de l’intégration Anycubic. Le G-code doit être tranché pour $selectedName."
+                else "Envoi suspendu : l’API d’envoi ne permet pas de confirmer la machine cible.",
                 12f,
                 Color.LTGRAY
             )
@@ -825,14 +839,15 @@ class MainActivity : Activity() {
         root = pages.getValue("Slicer")
         root.addView(label("TRANCHAGE & BIBLIOTHÈQUE", 15f, Color.CYAN, true))
         root.addView(gap(8))
-        root.addView(action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
+        profileNotice()
+        root.addView(if (kobraXControlsEnabled) action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
             showSlicerSettings()
-        })
-        root.addView(label("Le modèle est tranché sur le Pi 5 avec OrcaSlicer. Le G-code peut ensuite être enregistré sur le téléphone.", 12f, Color.LTGRAY))
+        } else unavailable("✂ Trancher un STL / 3MF sur le Raspberry Pi"))
+        root.addView(label(if (kobraXControlsEnabled) "Le modèle est tranché sur le Pi 5 avec OrcaSlicer. Le G-code peut ensuite être enregistré sur le téléphone." else "Le profil de tranchage de cette imprimante n’a pas encore été validé. La bibliothèque et les outils locaux restent accessibles.", 12f, Color.LTGRAY))
         root.addView(action("Historique des tranchages", false) {
             showSliceHistory()
         })
-        root.addView(action("Gestion des bobines et du stock de filament", false) { showFilamentInventory() })
+        root.addView(action("Gestion des bobines et du stock de filament", false) { showFilamentInventory(showStoredInventory = !kobraXControlsEnabled) })
         root.addView(action("File d’attente des G-code", false) { showPrintQueue() })
         root.addView(action("Analyser un fichier G-code", false) {
             pickGcodeForAnalysis()
@@ -864,19 +879,20 @@ class MainActivity : Activity() {
         )
 
         row {
-            addView(printerAction("Vitesse silencieuse", false) {
+            addView(legacyFeature("Vitesse silencieuse", true) {
                 selectSpeed("silent")
             }, weight())
 
-            addView(printerAction("Standard", false) {
+            addView(legacyFeature("Standard", true) {
                 selectSpeed("standard")
             }, weight())
 
-            addView(printerAction("Sport", false) {
+            addView(legacyFeature("Sport", true) {
                 selectSpeed("sport")
             }, weight())
         }
 
+        if (kobraXControlsEnabled) {
         addNumberControl(
             "Température buse",
             "number.anycubic_kobra_x_nozzle_target_temperature",
@@ -905,12 +921,19 @@ class MainActivity : Activity() {
             100
         )
 
+        } else {
+            root.addView(capabilityAction("Température buse", "nozzle_target", {}) { mappedNumber(it, "nozzle_target", "Température buse") })
+            root.addView(capabilityAction("Température plateau", "bed_target", {}) { mappedNumber(it, "bed_target", "Température plateau") })
+            root.addView(capabilityAction("Ventilateur pièce (%)", "part_fan", {}) { mappedNumber(it, "part_fan", "Ventilateur pièce") })
+            root.addView(capabilityAction("Ventilateur auxiliaire (%)", "aux_fan", {}) { mappedNumber(it, "aux_fan", "Ventilateur auxiliaire") })
+        }
+
         root.addView(action("Actualiser les données", false) {
             refresh()
         })
         root = pages.getValue("Accueil")
         val startupPage = prefs.getString("startup_page", "Accueil") ?: "Accueil"
-        showPage(if (startupPage in visiblePageNames) startupPage else "Accueil")
+        showPage(if (startupPage in pageNames) startupPage else "Accueil")
     }
 
     private fun showCustomProfileComparison() {
@@ -1198,7 +1221,7 @@ class MainActivity : Activity() {
     }
     private fun showCameraGallery() {
         val directory = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir
-        val captures = directory.listFiles()?.filter { it.isFile && it.name.startsWith("KobraX_") && it.extension.equals("jpg", true) }
+        val captures = directory.listFiles()?.filter { it.isFile && (it.name.startsWith("KobraX_") || it.name.startsWith("AnyControl_")) && it.extension.equals("jpg", true) }
             ?.sortedByDescending { it.lastModified() } ?: emptyList()
         if (captures.isEmpty()) { message("Aucune capture caméra enregistrée."); return }
         val labels = captures.map { file ->
@@ -2033,8 +2056,7 @@ class MainActivity : Activity() {
     }
 
     private fun showFilamentInventory(showStoredInventory: Boolean = false) {
-        val selectedPrinter = prefs.getString("active_printer_profile", "Kobra X") ?: "Kobra X"
-        if (selectedPrinter.contains("Kobra X", ignoreCase = true) && !showStoredInventory) {
+        if (isKobraXPrinterSelected() && !showStoredInventory) {
             showAceFilamentInventory()
             return
         }
@@ -2875,6 +2897,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPrinterHistory() {
+        if (!isKobraXPrinterSelected()) { message("Historique automatique indisponible pour ce profil."); return }
         val choices = arrayOf("Statistiques impression", "Graphiques températures", "Journal des événements", "Exporter historique JSON", "Effacer historique", "Statistiques mensuelles", "Rapport de la dernière impression")
         android.app.AlertDialog.Builder(this).setTitle("Historique local Any Control")
             .setItems(choices) { _, selected ->
@@ -4601,8 +4624,7 @@ class MainActivity : Activity() {
                                 JSONObject(it.body?.string().orEmpty()).optJSONObject("attributes") ?: throw IOException("Limites inconnues.")
                             }
                             val min = attrs.optDouble("min", Double.NaN); val max = attrs.optDouble("max", Double.NaN)
-                            if (key !in setOf("part_fan", "aux_fan") || !min.isFinite() || !max.isFinite() || min < 0 || max > 100 ||
-                                attrs.optString("unit_of_measurement") != "%" || !value.isFinite() || value !in min..max)
+                            if (PrinterMenuPolicy.numericRange(key, attrs.optString("unit_of_measurement"), min, max)?.contains(value) != true)
                                 throw IOException("Limites incompatibles : commande annulée.")
                         }
                         if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
@@ -4618,7 +4640,7 @@ class MainActivity : Activity() {
         if (domain == "light") dispatch() else requestSensitiveCommandAccess(dispatch)
     }
 
-    private fun mappedFan(profile: JSONObject, key: String, title: String) {
+    private fun mappedNumber(profile: JSONObject, key: String, title: String) {
         val entity = mappedEntity(profile, key) ?: return
         if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
         thread {
@@ -4628,21 +4650,20 @@ class MainActivity : Activity() {
                     JSONObject(it.body?.string().orEmpty())
                 }
                 val attrs = state.optJSONObject("attributes") ?: throw IOException("Limites inconnues.")
-                val minimum = attrs.optDouble("min", Double.NaN)
-                val maximum = attrs.optDouble("max", Double.NaN)
-                if (!minimum.isFinite() || !maximum.isFinite() || minimum < 0 || maximum > 100 || minimum > maximum ||
-                    attrs.optString("unit_of_measurement") != "%") throw IOException("Limites ou unité non reconnues.")
+                val unit = attrs.optString("unit_of_measurement")
+                val range = PrinterMenuPolicy.numericRange(key, unit, attrs.optDouble("min", Double.NaN), attrs.optDouble("max", Double.NaN))
+                    ?: throw IOException("Limites ou unité non reconnues.")
                 runOnUiThread {
-                    if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    if (!sameProfile(activePrinterProfile(), profile) || !printerIsConnected) return@runOnUiThread
                     val input = EditText(this).apply {
                         inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                         setText(state.optString("state"))
                     }
                     android.app.AlertDialog.Builder(this).setTitle("$title · ${profile.optString("name")}")
-                        .setMessage("Valeur autorisée : $minimum–$maximum %").setView(input).setNegativeButton("Annuler", null)
+                        .setMessage("Valeur autorisée : ${range.start}–${range.endInclusive} $unit").setView(input).setNegativeButton("Annuler", null)
                         .setPositiveButton("Appliquer") { _, _ ->
                             val value = input.text.toString().replace(',', '.').toDoubleOrNull()
-                            if (value == null || !value.isFinite() || value !in minimum..maximum) message("Valeur hors limites.")
+                            if (value == null || !value.isFinite() || value !in range) message("Valeur hors limites.")
                             else mappedCommand(profile, key, "set_value", value)
                         }.show()
                 }
@@ -4650,21 +4671,32 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun mappedCamera(profile: JSONObject) {
+    private fun mappedCamera(profile: JSONObject, save: Boolean = false) {
         val entity = mappedEntity(profile, "camera") ?: return
         if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
         thread {
             try {
-                val bitmap = http.newCall(profileRequest(profile, "/api/camera_proxy/$entity")).execute().use {
+                val bytes = http.newCall(profileRequest(profile, "/api/camera_proxy/$entity")).execute().use {
                     if (!it.isSuccessful) throw IOException("Caméra HTTP ${it.code}")
-                    val bytes = it.body?.bytes() ?: throw IOException("Image absente.")
-                    if (bytes.size !in 1..12 * 1024 * 1024) throw IOException("Image invalide.")
-                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("Image invalide.")
+                    it.body?.bytes() ?: throw IOException("Image absente.")
                 }
+                if (bytes.size !in 1..12 * 1024 * 1024) throw IOException("Image invalide.")
+                val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("Image invalide.")
+                if (!sameProfile(activePrinterProfile(), profile)) return@thread
+                val savedName = if (save) {
+                    val directory = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir
+                    if (!directory.exists() && !directory.mkdirs()) throw IOException("Dossier inaccessible.")
+                    val safeName = profile.optString("name").replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
+                    val file = File(directory, "AnyControl_${safeName}_${System.currentTimeMillis()}.jpg")
+                    file.outputStream().use { if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it)) throw IOException("Image non enregistrée.") }
+                    file.name
+                } else null
                 runOnUiThread {
                     if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
-                    val image = ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true }
-                    android.app.AlertDialog.Builder(this).setTitle("Caméra · ${profile.optString("name")}").setView(image).setPositiveButton("Fermer", null).show()
+                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    panel.addView(ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true })
+                    if (savedName != null) panel.addView(label("Capture enregistrée : $savedName", 12f, paletteMuted()))
+                    android.app.AlertDialog.Builder(this).setTitle("Caméra · ${profile.optString("name")}").setView(panel).setPositiveButton("Fermer", null).show()
                 }
             } catch (e: Exception) { runOnUiThread { message("Caméra indisponible : ${e.message}") } }
         }
@@ -5434,6 +5466,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSlicerSettings() {
+        if (!isKobraXPrinterSelected()) { message("Profil de tranchage non validé pour cette imprimante."); return }
         if (isOfflineMode()) { message("Mode hors ligne : les profils du slicer ne peuvent pas être actualisés."); return }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
         // L'adresse du service reste stockée en interne ; l'interface affiche
@@ -8223,7 +8256,7 @@ class MainActivity : Activity() {
             dialog.dismiss()
             when (entries.firstOrNull { it.first == selected }?.second) {
                 "preheat" -> showSmartPreheat()
-                "history" -> showPrinterHistory()
+                "history" -> if (isKobraXPrinterSelected()) showPrinterHistory() else message("Historique automatique indisponible pour ce profil.")
                 "gallery" -> showCameraGallery()
                 else -> {
                     val destination = entries.firstOrNull { it.first == selected }?.second ?: "Accueil"
@@ -8238,6 +8271,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSmartPreheat() {
+        if (!isKobraXPrinterSelected()) { message("Préchauffage indisponible pour ce profil."); return }
         if (!requirePrinterConnection()) return
         val presets = arrayOf(
             "PLA · buse 200 °C / plateau 60 °C", "PLA+ · buse 210 °C / plateau 60 °C",
