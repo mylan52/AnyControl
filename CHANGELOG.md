@@ -3,6 +3,7 @@
 - Garde le cache de succès de 30 minutes pour le bouton manuel normal et conserve « Vérifier quand même ».
 - Les requêtes réelles contournent le cache HTTP ; un échec ou une vérification interrompue ne réaffiche pas un ancien résultat comme actuel.
 - Un résultat d’une ancienne instance de l’application ne remplace pas celui d’une vérification plus récente.
+- Catalogue : les 43 illustrations ont été contrôlées ; 15 vues ont été remplacées/retouchées pour montrer les imprimantes seules, sans impression sur le plateau ni figurine décorative à côté. Fonds transparents, modèles Combo et boîtiers conservés.
 
 ## 1.7.39-alpha
 - Réponse visuelle immédiate à l’appui sur une tuile, avant la reconstruction de l’écran ; la vérification réseau reste en arrière-plan.
