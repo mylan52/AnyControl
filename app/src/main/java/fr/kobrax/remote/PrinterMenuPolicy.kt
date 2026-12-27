@@ -5,6 +5,16 @@ object PrinterMenuPolicy {
     val pages = listOf("Accueil", "Impression", "Caméra", "Slicer", "Réglages")
     val dashboardSections = listOf("printers", "status", "tools", "alerts", "lan", "profile")
 
+    enum class TileSettingsAction(val caption: String) {
+        EDIT("Modifier le modèle / la photo"),
+        DETECT("Détecter automatiquement les entités"),
+        REMOVE("Supprimer de la configuration")
+    }
+    val tileSettingsActions = TileSettingsAction.entries.toList()
+
+    fun shouldSelectTile(name: String, activeName: String): Boolean =
+        name.isNotBlank() && !name.trim().equals(activeName.trim(), ignoreCase = true)
+
     enum class Route { LEGACY, MAPPED, UNAVAILABLE }
 
     fun route(legacy: Boolean, verifiedDevice: Boolean, mappedEntity: Boolean): Route =

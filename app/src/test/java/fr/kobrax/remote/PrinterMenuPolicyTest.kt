@@ -5,6 +5,21 @@ import org.junit.Test
 import fr.kobrax.remote.PrinterMenuPolicy as Policy
 
 class PrinterMenuPolicyTest {
+    @Test fun tileTapSelectsOtherPrinterButNeverReselectsActive() {
+        assertTrue(Policy.shouldSelectTile("Kobra 4", "Kobra X"))
+        assertTrue(Policy.shouldSelectTile("Kobra X", ""))
+        assertFalse(Policy.shouldSelectTile("Kobra X", "kobra x"))
+        assertFalse(Policy.shouldSelectTile(" Kobra X ", "Kobra X"))
+        assertFalse(Policy.shouldSelectTile("", "Kobra X"))
+    }
+
+    @Test fun gearMenuContainsExactlyThreeManagementActions() {
+        assertEquals(listOf(Policy.TileSettingsAction.EDIT, Policy.TileSettingsAction.DETECT,
+            Policy.TileSettingsAction.REMOVE), Policy.tileSettingsActions)
+        assertEquals(listOf("Modifier le modèle / la photo", "Détecter automatiquement les entités",
+            "Supprimer de la configuration"), Policy.tileSettingsActions.map { it.caption })
+    }
+
     @Test fun fivePagesStableAndInOriginalOrder() {
         assertEquals(listOf("Accueil", "Impression", "Caméra", "Slicer", "Réglages"), Policy.pages)
     }

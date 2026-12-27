@@ -60,6 +60,12 @@ class MainActivity : Activity() {
             "Enregistrer la connexion" to "Save connection", "Adresse Home Assistant" to "Home Assistant address",
             "Jeton HA (saisi ici, jamais partagé)" to "HA token (entered here, never shared)",
             "Gérer plusieurs imprimantes / profils" to "Manage multiple printers / profiles",
+            "Réglages de l’imprimante" to "Printer settings",
+            "● IMPRIMANTE ACTIVE" to "● ACTIVE PRINTER",
+            "Modifier le modèle / la photo" to "Edit model / photo",
+            "Détecter automatiquement les entités" to "Automatically detect entities",
+            "Supprimer de la configuration" to "Remove from configuration",
+            "Annuler" to "Cancel",
             "Diagnostic réseau et services" to "Network and service diagnostics",
             "Assistant de dépannage guidé" to "Guided troubleshooting",
             "Assistant de configuration guidée" to "Guided setup assistant",
@@ -5052,6 +5058,7 @@ class MainActivity : Activity() {
             localDrawableRes: Int?,
             imageUrl: String?,
             active: Boolean,
+            onSettings: (() -> Unit)? = null,
             onClick: () -> Unit
         ) {
             if (currentRow == null || currentRow!!.childCount >= 2) {
@@ -5075,6 +5082,7 @@ class MainActivity : Activity() {
                 )
                 isClickable = true
                 isFocusable = true
+                isSelected = active
                 setOnClickListener {
                     animateButtonPress(this)
                     onClick()
@@ -5095,12 +5103,48 @@ class MainActivity : Activity() {
                 )
                 setImageResource(localDrawableRes ?: R.drawable.ic_printer_fallback_fdm)
             }
-            if (active) {
-                card.addView(label("● IMPRIMANTE ACTIVE", 11f, paletteAccent(), true).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(4, 2, 4, 6)
-                })
+            // The gear is an independent, accessible touch target; the rest of the
+            // card selects the printer. Reserve its header on every tile for alignment.
+            val density = resources.displayMetrics.density
+            val touchSize = (48 * density).toInt()
+            val iconPadding = (13 * density).toInt()
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = touchSize
             }
+            val badge = if (active) label("● IMPRIMANTE ACTIVE", 10f, paletteAccent(), true).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                letterSpacing = 0f
+                setPadding(pad, 0, 0, 0)
+            } else Space(this)
+            header.addView(badge, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (onSettings != null) {
+                val gear = ImageButton(this).apply {
+                    setImageResource(R.drawable.ic_printer_settings)
+                    setColorFilter(if (active) paletteAccent() else paletteMuted())
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+                    val selectable = android.util.TypedValue()
+                    if (theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, selectable, true)) {
+                        setBackgroundResource(selectable.resourceId)
+                    } else {
+                        background = null
+                    }
+                    contentDescription = "${tr("Réglages de l’imprimante")} : $title"
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = contentDescription
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        animateButtonPress(this)
+                        onSettings()
+                    }
+                }
+                header.addView(gear, LinearLayout.LayoutParams(touchSize, touchSize))
+            }
+            card.addView(header, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
             card.addView(photo)
             if (localDrawableRes == null && !imageUrl.isNullOrBlank()) {
                 loadPrinterTileImage(photo, imageUrl)
@@ -5140,8 +5184,16 @@ class MainActivity : Activity() {
                 if (isActive) "✓ Active · $modelName" else "$modelName · $typeLabel",
                 localRes,
                 tileImageUrl,
-                isActive
-            ) { showPrinterTileActions(profile) }
+                isActive,
+                onSettings = { findSavedPrinterProfile(name)?.let { showPrinterTileActions(it) } }
+            ) {
+                // A tap on the active printer is deliberately a no-op: switching
+                // would otherwise reset its monitor, connection and unlock state.
+                val currentActive = prefs.getString("active_printer_profile", "").orEmpty()
+                if (PrinterMenuPolicy.shouldSelectTile(name, currentActive)) {
+                    findSavedPrinterProfile(name)?.let { activatePrinterProfile(it) }
+                }
+            }
         }
 
         addTile("＋ Ajouter une imprimante", "Catalogue Anycubic · FDM et résine", R.drawable.ic_printer_add, null, false) {
@@ -5155,26 +5207,26 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun findSavedPrinterProfile(name: String): JSONObject? {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .firstOrNull { it.optString("name").trim().equals(name, true) }
+    }
+
     private fun showPrinterTileActions(profile: JSONObject) {
         val name = profile.optString("name").trim()
-        val activeName = prefs.getString("active_printer_profile", "") ?: ""
-        val isActive = name.equals(activeName, true)
-        val options = if (isActive) {
-            arrayOf("Imprimante déjà sélectionnée", "Modifier le modèle / la photo", "Détecter automatiquement les entités", "Supprimer de la configuration")
-        } else {
-            arrayOf("Sélectionner cette imprimante", "Modifier le modèle / la photo", "Détecter automatiquement les entités", "Supprimer de la configuration")
-        }
+        val actions = PrinterMenuPolicy.tileSettingsActions
         android.app.AlertDialog.Builder(this)
             .setTitle(name)
-            .setItems(options) { _, choice ->
-                when (choice) {
-                    0 -> if (!isActive) activatePrinterProfile(profile)
-                    1 -> showEditPrinterModel(profile)
-                    2 -> discoverProfileEntities(profile)
-                    3 -> confirmRemovePrinterProfile(profile)
+            .setItems(actions.map { tr(it.caption) }.toTypedArray()) { _, choice ->
+                val latest = findSavedPrinterProfile(name) ?: return@setItems
+                when (actions[choice]) {
+                    PrinterMenuPolicy.TileSettingsAction.EDIT -> showEditPrinterModel(latest)
+                    PrinterMenuPolicy.TileSettingsAction.DETECT -> discoverProfileEntities(latest)
+                    PrinterMenuPolicy.TileSettingsAction.REMOVE -> confirmRemovePrinterProfile(latest)
                 }
             }
-            .setNegativeButton("Annuler", null)
+            .setNegativeButton(tr("Annuler"), null)
             .show()
     }
 

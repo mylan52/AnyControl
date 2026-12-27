@@ -1,3 +1,8 @@
+## 1.7.38-alpha
+- Un appui sur la tuile sélectionne directement l’imprimante ; un nouvel appui sur la tuile active ne réinitialise pas sa surveillance.
+- Une roue dentée en haut à droite ouvre uniquement les actions de gestion : modèle/photo, détection des entités et suppression avec confirmation. La tuile d’ajout reste inchangée dans son fonctionnement.
+- Le bouton de réglage est indépendant de la sélection, avec une cible tactile de 48 dp et un libellé d’accessibilité.
+
 ## 1.7.37-alpha
 - Ajoute « Vérifier quand même » au dialogue de vérification récente : une requête GitHub réelle peut être relancée à la demande sans supprimer le cache automatique de 30 minutes.
 - Réactive sur les profils associés (Kobra 4, Kobra X, autres modèles compatibles) le diagnostic, l’historique, les statistiques, les notifications, les rappels de maintenance et la surveillance en arrière-plan.
