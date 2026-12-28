@@ -2687,6 +2687,26 @@ class MainActivity : Activity() {
         }
     }
 
+    private var maintenanceHoursDisplay: Triple<String, TextView, TextView>? = null
+
+    private fun cumulativeHoursCaption(source: MaintenanceTracker.HoursSource?, current: Double): String? =
+        source?.let {
+            val local = current > it.observedHours + 0.05
+            maintenanceText("Source cumulative Home Assistant : ", "Home Assistant cumulative source: ") +
+                "${MaintenanceTracker.formatHours(it.observedHours)} · ${it.entity}\n" +
+                (if (local) maintenanceText("Le total local plus élevé est conservé. Aucun double comptage.",
+                    "The higher local total is preserved. No double-counting.")
+                else maintenanceText("Dernier relevé : ", "Last reading: ") + MaintenanceTracker.formatDate(it.observedAt))
+        }
+
+    private fun refreshMaintenanceHoursDisplay() {
+        val display = maintenanceHoursDisplay ?: return
+        if (activePrinterProfile()?.optString("name") != display.first) return
+        val current = MaintenanceTracker.currentHours(prefs)
+        display.second.text = maintenanceText("Compteur cumulé : ", "Cumulative counter: ") + MaintenanceTracker.formatHours(current)
+        cumulativeHoursCaption(MaintenanceTracker.cumulativeSource(prefs),current)?.let { display.third.text = it }
+    }
+
     private fun showMaintenanceTracker() {
         val current = MaintenanceTracker.currentHours(prefs)
         val legacy = isKobraXPrinterSelected()
@@ -2697,9 +2717,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 8)
         }
-        panel.addView(label("Compteur cumulé : ${MaintenanceTracker.formatHours(current)}", 16f, paletteText(), true))
-        panel.addView(label(
-            when {
+        val totalLabel = label(maintenanceText("Compteur cumulé : ", "Cumulative counter: ") + MaintenanceTracker.formatHours(current),16f,paletteText(),true)
+        val sourceLabel = label(
+            cumulativeHoursCaption(MaintenanceTracker.cumulativeSource(prefs),current) ?: when {
                 sourceEntity.isNotBlank() ->
                     "Source cumulative Home Assistant : $sourceEntity. Ce compteur total est prioritaire sur les autres sources."
                 jobTimeEntity.isNotBlank() ->
@@ -2708,7 +2728,9 @@ class MainActivity : Activity() {
                     "Suivi estimé : les heures sont additionnées entre les relevés où Home Assistant confirme une impression. La surveillance en arrière-plan doit rester active."
             },
             12f, paletteMuted()
-        ))
+        )
+        panel.addView(totalLabel)
+        panel.addView(sourceLabel)
         panel.addView(gap(8))
         panel.addView(label("Corriger le compteur (heures)", 12f, paletteText(), true))
         val hoursInput = EditText(this).apply {
@@ -2736,7 +2758,8 @@ class MainActivity : Activity() {
         if (legacy) panel.addView(jobTimeInput)
         if (legacy) panel.addView(label("Ton intégration Anycubic v1.5.1 expose `sensor.anycubic_kobra_x_elapsed_time` en heures (h). L'application cumule les écarts entre relevés et détecte la remise à zéro entre deux impressions. Laisser vide pour revenir au comptage estimé par état.", 11f, paletteMuted()))
         if (!legacy) panel.addView(label("Entretien : intervalles indicatifs. Suis en priorité le manuel du modèle sélectionné. Les capteurs sont détectés automatiquement.", 12f, paletteMuted()))
-        panel.addView(label("Important : ce n'est pas un compteur usine de durée de vie. Le cumul démarre au premier relevé suivi ; l'historique antérieur doit être ajouté par correction manuelle si tu le connais.", 11f, paletteMuted()))
+        panel.addView(label(maintenanceText("Si un total Home Assistant est disponible, celui-ci est importé automatiquement. Sinon, le suivi local reste une estimation ; les heures antérieures inconnues ne sont pas inventées.",
+            "A Home Assistant total is imported automatically when available. Otherwise local tracking is an estimate; unknown historical hours are not invented."),11f,paletteMuted()))
         val maintenanceNotifications = Switch(this).apply {
             text = "Notifications de maintenance"
             isChecked = prefs.getBoolean(alertPreferenceStorageKey("alert_maintenance"), prefs.getBoolean("alert_maintenance", true))
@@ -2794,11 +2817,14 @@ class MainActivity : Activity() {
         panel.addView(action("Ajouter une opération personnalisée", false) { showAddCustomMaintenanceTask() })
         panel.addView(action("Historique des interventions", false) { showMaintenanceHistory() })
         dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("Maintenance préventive · Kobra X")
+            .setTitle(maintenanceText("Maintenance préventive · ", "Preventive maintenance · ") + activePrinterProfile()?.optString("name").orEmpty())
             .setView(ScrollView(this).apply { addView(panel) })
             .setNegativeButton("Fermer", null)
             .create()
+        maintenanceHoursDisplay = Triple(activePrinterProfile()?.optString("name").orEmpty(),totalLabel,sourceLabel)
+        dialog?.setOnDismissListener { maintenanceHoursDisplay = null }
         dialog?.show()
+        auditCentralBindings()
     }
 
     private fun maintenanceIntervalLabel(task: MaintenanceTracker.Task): String {
@@ -4968,10 +4994,16 @@ class MainActivity : Activity() {
         thread {
             try {
                 val registry = HomeAssistantRegistry.read(http, credentials.base, credentials.token)
+                val hoursClient = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+                val readings = CumulativePrintHours.scan(CumulativePrintHours.targets(snapshot,registry,epoch),registry) {
+                    if (isOfflineMode() || centralEpoch() != epoch) null else CumulativePrintHours.readState(hoursClient,credentials,it)
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed || isOfflineMode() || tileSelection.isPending || centralEpoch() != epoch ||
                         runCatching { centralCredentials() }.getOrNull() != credentials ||
                         readPrinterProfiles().toString() != snapshot.toString()) return@runOnUiThread
+                    readings.forEach { MaintenanceTracker.acceptCumulativeHours(prefs,it) }
+                    refreshMaintenanceHoursDisplay()
                     val profiles = readPrinterProfiles()
                     val automatic = AutomaticPrinterBinding.plan(profiles, registry, epoch)
                     automaticBindingStates = automatic.states

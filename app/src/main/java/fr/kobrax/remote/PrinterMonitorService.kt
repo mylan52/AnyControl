@@ -475,6 +475,19 @@ class PrinterMonitorService : Service() {
                     val owned = ProfileCapabilities.owned(scope.target, registry.devices, registry.entities)
                     if (!owned.containsAll(scope.target.entities.values)) throw IOException("Association des entités modifiée ; relance la détection.")
                     requireCurrentMonitorScope(scope)
+                    val epoch = prefs.getString(CentralHaProfiles.REGISTRY_EPOCH,"").orEmpty()
+                    val profiles = runCatching { org.json.JSONArray(prefs.getString("printer_profiles","[]").orEmpty()) }.getOrNull()
+                    if (profiles != null) {
+                        val targets = CumulativePrintHours.targets(profiles,registry,epoch).filter {
+                            it.profile == scope.profile && it.deviceId == scope.target.deviceId
+                        }
+                        val credentials = HomeAssistantConnection.credentials(host,token)
+                        val readings = CumulativePrintHours.scan(targets,registry) {
+                            if (!isCurrentMonitorScope(scope)) null else CumulativePrintHours.readState(client,credentials,it)
+                        }
+                        requireCurrentMonitorScope(scope)
+                        readings.forEach { MaintenanceTracker.acceptCumulativeHours(prefs,it) }
+                    }
                 }
                 val statusEntity = scope.target.entity("status", "sensor.anycubic_kobra_x_status") ?: throw IOException("Capteur état absent.")
                 val current = state(statusEntity, host, token, scope)
@@ -544,7 +557,9 @@ class PrinterMonitorService : Service() {
                 val maintenanceJobKey = if (isJobActive)
                     prefs.getString("monitor_service_filament_job", "").orEmpty()
                 else previousJobKey
-                if (maintenanceHoursEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
+                if (MaintenanceTracker.cumulativeSource(prefs) != null) {
+                    // Absolute source already refreshed above. Never add job deltas to it.
+                } else if (maintenanceHoursEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
                         val hoursSensor = stateObject(maintenanceHoursEntity, host, token, scope)
                         val hoursUnit = hoursSensor.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()

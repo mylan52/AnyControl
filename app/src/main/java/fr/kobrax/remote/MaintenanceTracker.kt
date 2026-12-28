@@ -50,8 +50,9 @@ object MaintenanceTracker {
     private fun profileName(prefs: SharedPreferences): String =
         (prefs.getString("active_printer_profile", "Kobra X") ?: "Kobra X").trim().ifBlank { "Kobra X" }
 
-    private fun prefix(prefs: SharedPreferences): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(profileName(prefs).lowercase(Locale.ROOT).toByteArray(Charsets.UTF_8))
+    private fun prefix(prefs: SharedPreferences): String = prefix(profileName(prefs))
+    private fun prefix(name: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(name.lowercase(Locale.ROOT).toByteArray(Charsets.UTF_8))
         val suffix = digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
         return "maintenance_printer_$suffix"
     }
@@ -70,6 +71,52 @@ object MaintenanceTracker {
             prefs.edit().putFloat(scoped, prefs.getFloat("maintenance_total_hours", 0f)).apply()
         }
         return prefs.getFloat(scoped, 0f).toDouble().coerceIn(0.0, 100000.0)
+    }
+
+    private fun targetMatches(prefs: SharedPreferences, target: CumulativePrintHours.Target): Boolean {
+        if (prefs.getBoolean("offline_mode", false) || prefs.getString(CentralHaProfiles.REGISTRY_EPOCH, "").orEmpty() != target.epoch) return false
+        val profiles = runCatching { JSONArray(prefs.getString("printer_profiles","[]").orEmpty()) }.getOrNull() ?: return false
+        val profile = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .filter { it.optString("name").equals(target.profile,true) }.singleOrNull() ?: return false
+        return CentralHaProfiles.bound(profile,target.epoch) && profile.optString("ha_device_id") == target.deviceId &&
+            ProfileCapabilities.mappedEntity(profile,"status") == target.status
+    }
+
+    data class HoursSource(val entity: String, val observedHours: Double, val observedAt: Long)
+    private fun sourceScope(target: CumulativePrintHours.Target) = "${target.epoch}|${target.deviceId}|${target.status}"
+
+    @Synchronized internal fun acceptCumulativeHours(prefs: SharedPreferences, reading: CumulativePrintHours.Reading,
+                                                        now: Long = System.currentTimeMillis()): Boolean {
+        val target = reading.target
+        if (!targetMatches(prefs,target) || !reading.hours.isFinite() || reading.hours !in 0.0..100000.0) return false
+        val p = prefix(target.profile)
+        val old = prefs.getFloat("${p}_total_hours",0f).toDouble().takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        // Absolute total, not a delta or offset. Keep any earlier locally recorded hours
+        // if the server counter is newly created or reset, and never add both ledgers.
+        prefs.edit().putFloat("${p}_total_hours",maxOf(old,reading.hours).toFloat())
+            .putString("${p}_cumulative_scope",sourceScope(target))
+            .putString("${p}_cumulative_entity",reading.entity)
+            .putFloat("${p}_cumulative_observed",reading.hours.toFloat())
+            .putLong("${p}_cumulative_time",now)
+            .remove("${p}_last_job_elapsed_minutes").remove("${p}_last_job_elapsed_active").remove("${p}_last_job_elapsed_job")
+            .remove("${p}_last_observation_ms").remove("${p}_last_observation_printing").apply()
+        return true
+    }
+
+    internal fun cumulativeSource(prefs: SharedPreferences): HoursSource? {
+        val name = profileName(prefs)
+        val epoch = prefs.getString(CentralHaProfiles.REGISTRY_EPOCH,"").orEmpty()
+        val profiles = runCatching { JSONArray(prefs.getString("printer_profiles","[]").orEmpty()) }.getOrNull() ?: return null
+        val p = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }.filter { it.optString("name").equals(name,true) }.singleOrNull() ?: return null
+        if (!CentralHaProfiles.bound(p,epoch)) return null
+        val status = ProfileCapabilities.mappedEntity(p,"status") ?: return null
+        val target = CumulativePrintHours.Target(name,p.optString("ha_device_id"),epoch,status)
+        val prefix = prefix(name)
+        if (prefs.getString("${prefix}_cumulative_scope","") != sourceScope(target)) return null
+        val entity = prefs.getString("${prefix}_cumulative_entity","").orEmpty()
+        val seen = prefs.getFloat("${prefix}_cumulative_observed",Float.NaN).toDouble()
+        val time = prefs.getLong("${prefix}_cumulative_time",0L)
+        return if (entity.isNotBlank() && seen.isFinite() && time > 0) HoursSource(entity,seen,time) else null
     }
 
     fun setCurrentHours(prefs: SharedPreferences, value: Double) {
@@ -100,7 +147,7 @@ object MaintenanceTracker {
         val wasPrinting = prefs.getBoolean(printingKey, false)
         if (completed && last > 0L && wasPrinting && !isPrinting) markPrintCompleted(prefs)
         if (completed && last > 0L && wasPrinting && !isPrinting) PrinterHistory.recordEvent(prefs, "completed", "Impression terminée · transition observée dans Home Assistant.")
-        if (accumulate && last > 0L && wasPrinting && nowMillis > last) {
+        if (accumulate && cumulativeSource(prefs) == null && last > 0L && wasPrinting && nowMillis > last) {
             val elapsed = nowMillis - last
             if (elapsed <= maxGapMillis) {
                 val addedHours = elapsed.toDouble() / 3_600_000.0
@@ -181,6 +228,7 @@ object MaintenanceTracker {
         completed: Boolean = false,
         jobKey: String = ""
     ): Boolean {
+        if (cumulativeSource(prefs) != null) return true
         val currentMinutes = parseElapsedMinutes(rawValue, unit) ?: return false
         val lastKey = key(prefs, "last_job_elapsed_minutes")
         val activeKey = key(prefs, "last_job_elapsed_active")
