@@ -1,7 +1,7 @@
 # Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
-Version actuelle : **0.6.18-alpha** (nouveau visualisateur des trajectoires G-code après tranchage, supports inclus, en complément de l’aperçu du modèle avant tranchage).
+Version actuelle : **0.6.19-alpha** (choix explicite entre couleurs originales et monochrome, correction contrôlée de l’ordre d’impression par couche en cas de collision séquentielle).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -167,6 +167,37 @@ La prise en charge multi-emplacements est validée numériquement pour la **Kobr
 Validation hors ligne : un projet synthétique peint 3MF à 7 emplacements et 7 couleurs a tranché avec OrcaSlicer 2.5.4 via l’API de l’atelier après accord explicite. Les 7 identifiants du profil exact, les 7 couleurs et l'ordre ont été vérifiés ; la tour de purge était activée et les changements T0/T6 présents. Aucune impression n’a été lancée.
 
 **English:** Multi-slot 3MF projects require explicit confirmation that the selected material preset applies to every slot. The original model and its color/painting assignments are not modified; every ordered filament preset and color is verified in the generated G-code. Currently validated for Kobra X with 0.4 mm nozzle only (7-slot offline fixture; up to 19 declared slots). Download-only; multi-slot printer transfer is blocked. Legacy single-filament requests remain compatible.
+
+## Ordre d’impression et choix des couleurs (0.6.19-alpha)
+
+### Collision en impression par objet
+
+Certains projets 3MF ont un réglage global « par couche », mais un ordre « par objet » propre à un ou plusieurs plateaux. OrcaSlicer peut alors bloquer le tranchage (code -63), notamment si les pièces sont trop proches ou trop hautes pour le passage de la tête.
+
+L’atelier conserve par défaut l’ordre du projet. Après import, l’ordre par objet détecté est signalé, avec les plateaux concernés. Si OrcaSlicer détecte une collision, l’erreur explique comment corriger la disposition du modèle ou choisir **Ordre d’impression → Par couche (toutes les pièces ensemble)** avant de relancer. La décision appartient à l’utilisateur : pas de nouvelle tentative automatique, pas de modification silencieuse de l’ordre, et **aucun contrôle de collision n’est désactivé**.
+
+Le mode « Par couche » applique la valeur globale et, uniquement si nécessaire, remplace exactement l’attribut d’ordre des plateaux ciblés dans une copie temporaire du projet. Les autres métadonnées et les autres membres du 3MF restent identiques. Une sélection du plateau 2 ne modifie pas l’ordre individuel du plateau 1 dans la copie ; le fichier original reste intact. Le G-code doit confirmer `print_sequence = by layer` et les plateaux demandés, sinon il est refusé.
+
+### Conserver les couleurs ou passer en monochrome
+
+Si un projet contient plusieurs emplacements filament confirmés, une fenêtre demande de choisir **Conserver les couleurs** ou **Passer en monochrome**. « Plus tard » laisse le tranchage désactivé ; le mode reste visible et modifiable dans les réglages. Le choix de conserver les couleurs conserve la confirmation existante d’appliquer le profil filament sélectionné à tous les emplacements. Le mode monochrome utilise un seul filament : la couleur physique dépend de la bobine réellement chargée.
+
+La conversion monochrome préparée pour le tranchage ne transforme pas le modèle en STL. Elle conserve les objets, composants, géométries, positions, supports/peinture de supports, coutures et plateaux du 3MF. Elle retire uniquement la peinture couleur Orca, remappe les indices filament/outil connus vers l’emplacement unique, réduit les réglages filament au profil exact choisi et réinitialise les caches de séquence couleur. Si un seul plateau est demandé, seul son G-code est généré ; la copie temporaire peut contenir tous les plateaux car la liste filament globale du projet est unique. L’original est préservé et les copies temporaires sont supprimées, y compris si le moteur échoue.
+
+Les changements de filament ou pauses personnalisés par couche, certains ordres de couleur manuels, mélanges/dégradés, textures et matériaux 3MF non reconnus, projets pré-tranchés ou métadonnées incohérentes ne sont pas convertis par approximation. Une erreur explicite invite à ajuster ou exporter le projet dans OrcaSlicer. Les palettes standard sans emplacements filament confirmés ne sont pas silencieusement converties. Les copies temporaires sont bornées (512 Mio source/décompressés, 32 Mio par document géométrique XML et 96 Mio cumulés pour la conversion couleur), sans extraction de chemins arbitraires.
+
+Le G-code monochrome est vérifié : un seul identifiant de profil filament exact, vecteurs couleur/type/température uniques, aucun outil secondaire ou changement de couleur exécutable reconnu. L’aperçu après tranchage reflète le G-code effectivement généré, pas simplement le modèle d’origine décoloré. Ces vérifications numériques ne garantissent pas la sécurité physique ni la compatibilité des bobines/accessoires.
+
+**API (accès Bearer ou Ingress administrateur) :**
+
+- `GET /api/jobs/{job_id}/print-sequence` ou `GET /web-api/jobs/{job_id}/print-sequence` : ordre global et ordre par plateau, lorsque présents.
+- `POST /api/jobs/{job_id}/slice` : `print_sequence: "project"` (défaut, préserve le projet) ou `"by layer"` (choix explicite).
+- `color_mode: "keep"` (défaut historique, confirmation multi-emplacements toujours nécessaire) ou `"monochrome"` (choix explicite). Le résultat indique `source_filament_slot_count`, `filament_slot_count`, `color_mode`, `monochrome_confirmed`, `print_sequence_requested`, `print_sequence_confirmed` et les plateaux dont l’ordre a été modifié dans la copie.
+- Les capacités `print_sequence_override` et `color_mode` sont annoncées dans `GET /health` et `GET /api/profiles`. Les anciennes demandes sans ces champs restent compatibles et ne changent pas automatiquement l’ordre ni les couleurs.
+
+Tests locaux OrcaSlicer 2.5.4 : reproductions du blocage séquentiel sur un 3MF synthétique peint à sept emplacements et deux plateaux ; résolution explicite par couche, sans modification de l’original, sur plateau 2 seul et sur tous les plateaux. Conservation des sept couleurs (Kobra X 0,4 mm) et monochrome (Kobra X et Kobra 4, 0,4 mm) vérifiées en tranchage réel ; conversions 2 et 19 emplacements vers un seul profil PETG également réussies sur Kobra X 0,4 mm. Cas de changement personnalisé par couche refusé avant le moteur. Tests navigateur ordinateur/mobile du dialogue de choix, du blocage puis correction de collision, de la sélection du plateau et de l’aperçu existant ; aucun appel imprimante réel.
+
+**English:** 0.6.19-alpha explicitly asks users to keep the original colours or slice in monochrome when multiple confirmed filament slots are present. The original 3MF and geometry/plate layout are preserved; temporary monochrome conversion removes Orca colour paint and remaps known filament indices, verifies one exact preset and no secondary tool, and rejects unsupported custom tool changes, mixed gradients or ambiguous materials. A sequential print-by-object collision is reported with an actionable option to switch selected plates to print-by-layer. The original print order is preserved by default, collision checks remain enabled, and output must confirm the requested order. Actual offline Orca tests covered painted 2/7/19-slot projects and selected/all plates; no physical printer command was issued.
 
 ## Tranchage multi-plateaux
 

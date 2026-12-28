@@ -101,6 +101,7 @@ def _inspect(path):
                     geometries = [i for n,i in entries.items() if n.lower().endswith(".model")]
                     if sum(i.file_size for i in geometries) > MAX_XML_SCAN:
                         fail("Géométrie trop volumineuse pour confirmer les emplacements filament.")
+                    detected_colors=set()
                     for item in geometries:
                         with z.open(item) as source:
                             tail=b""
@@ -110,7 +111,13 @@ def _inspect(path):
                                     fail("XML 3MF non UTF-8 : emplacements non confirmés.")
                                 if re.search(rb"\bpaint_color\s*=\s*[\"'][^\"']+",data):
                                     fail("Peinture multicolore sans emplacements filament 3MF confirmés.")
-                                tail=data[-32:]
+                                # Standard material/texture colours without confirmed
+                                # Orca slot metadata must not be silently flattened.
+                                for color in re.findall(rb"\b(?:displaycolor|color)\s*=\s*[\"'](#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?)[\"']",data,re.I):
+                                    detected_colors.add(color.upper())
+                                if len(detected_colors)>1 or re.search(rb"<(?:[A-Za-z_][\w.-]*:)?(?:texture2dgroup|texture2d|compositematerials|multiproperties)\b",data,re.I):
+                                    fail("Couleurs ou textures 3MF sans emplacements filament confirmés. Ouvrez le projet dans OrcaSlicer pour définir les emplacements ou exporter un modèle monochrome.")
+                                tail=data[-96:]
                 return {"count":slots,"colors":colors}
     except ProjectError:
         raise
