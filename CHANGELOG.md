@@ -1,3 +1,8 @@
+## 1.7.42-alpha
+- État et progression : le statut est affiché une seule fois, traduit dans la langue de l’application (« Au repos », « Impression en cours », « En pause »…).
+- Au repos, les données de l’ancienne impression (fichier, temps restant, progression, filament consommé) et la barre de progression sont masquées ; les températures et ventilateurs restent visibles.
+- Les données inconnues ne sont plus présentées comme des valeurs réelles. Le traitement interne des données, l’historique, les commandes et la vérification des connexions restent inchangés.
+
 ## 1.7.41-alpha
 - Les tuiles Combo affichent la photo de l’imprimante et les miniatures ACE Pro / ACE 2 Pro uniquement selon les appareils et entités disponibles associés à ce profil, sans se fier au nom de la tuile. Les modèles non Combo compatibles bénéficient aussi de la détection.
 - Le changeur intégré de la Kobra X n’est pas assimilé à un ACE 2 Pro externe. Les unités préenregistrées indisponibles restent non confirmées ; plusieurs accessoires sont comptés par type.

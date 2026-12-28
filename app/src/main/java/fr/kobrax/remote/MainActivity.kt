@@ -55,7 +55,7 @@ class MainActivity : Activity() {
             "TABLEAU DE BORD" to "DASHBOARD", "MES IMPRIMANTES" to "MY PRINTERS",
             "Vérifier les mises à jour" to "Check for updates", "Vérifier quand même" to "Check anyway", "Mise à jour vérifiée" to "Update verified", "Vérification en cours…" to "Checking for updates…", "ⓘ Informations sur l’application" to "ⓘ App information",
             "MISES À JOUR" to "UPDATES", "Prêt" to "Ready", "Connecté" to "Connected",
-            "Home Assistant" to "Home Assistant", "Modifier la connexion" to "Edit connection",
+            "Home Assistant" to "Home Assistant", "Imprimante : connectée" to "Printer: connected", "Modifier la connexion" to "Edit connection",
             "✎ Modifier la connexion" to "✎ Edit connection", "Tester / actualiser" to "Test / refresh",
             "Enregistrer la connexion" to "Save connection", "Adresse Home Assistant" to "Home Assistant address",
             "Jeton HA (saisi ici, jamais partagé)" to "HA token (entered here, never shared)",
@@ -3930,13 +3930,15 @@ class MainActivity : Activity() {
                         updateHomeAssistantSettingsStatus("Connecté", Color.rgb(46, 190, 110))
                         val printerState = values["État"].orEmpty().lowercase(java.util.Locale.ROOT)
                         val available = printerState.isNotBlank() && printerState !in setOf("—", "unknown", "unavailable", "none", "offline", "disconnected")
-                        printerConnectionText.text = if (available) "Imprimante : connectée · ${values["État"]}" else "Imprimante : entités non configurées / indisponibles"
+                        printerConnectionText.text = if (available) tr("Imprimante : connectée") else "Imprimante : entités non configurées / indisponibles"
                         printerConnectionText.setTextColor(if (available) Color.rgb(46, 190, 110) else Color.rgb(235, 166, 55))
                         updatePrinterConnection(available)
                         showPrinterUnavailableVisual(!available)
                         statusText.setTextColor(Color.WHITE)
                         progress.progress = values["Progression"]?.toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: 0
-                        statusText.text = if (values.isEmpty()) "Aucune entité de télémétrie configurée. Appuie sur « Configurer les entités Home Assistant »." else values.entries.joinToString("\n") { "${it.key} : ${it.value}" }
+                        val presentation = PrinterDashboardPresentation.render(values, english = appLanguage == "en")
+                        statusText.text = if (values.isEmpty()) "Aucune entité de télémétrie configurée. Appuie sur « Configurer les entités Home Assistant »." else presentation.text
+                        progress.visibility = if (available && presentation.showProgress) View.VISIBLE else View.GONE
                         if (available) {
                             if (!monitorActive) PrinterHistory.recordSample(prefs,
                                 values["Progression"]?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..100f }?.toInt(),
@@ -4079,16 +4081,16 @@ class MainActivity : Activity() {
                     instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
                     updateHomeAssistantSettingsStatus("Connecté", Color.rgb(46, 190, 110))
                     printerConnectionText.text = if (printerAvailable) {
-                        "Imprimante : connectée · " + (result["État"] ?: "")
+                        tr("Imprimante : connectée")
                     } else {
                         "Imprimante : non connectée / indisponible"
                     }
                     printerConnectionText.setTextColor(if (printerAvailable) Color.rgb(46, 190, 110) else Color.rgb(235, 166, 55))
                     updatePrinterConnection(printerAvailable)
                     showPrinterUnavailableVisual(!printerAvailable)
-                    statusText.text = result.entries.joinToString("\n") {
-                        "${it.key} : ${it.value}"
-                    }
+                    val presentation = PrinterDashboardPresentation.render(result, english = appLanguage == "en")
+                    statusText.text = presentation.text
+                    progress.visibility = if (printerAvailable && presentation.showProgress) View.VISIBLE else View.GONE
                     if (::completedPrintCountText.isInitialized) {
                         completedPrintCountText.text = "Impressions terminées observées : ${PrinterHistory.completedPrintCount(prefs)}"
                     }
