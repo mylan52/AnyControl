@@ -1,11 +1,13 @@
 """Explicit, conservative Orca 3MF monochrome conversion on a temporary copy."""
 from contextlib import contextmanager
+import codecs
 import copy
 import json
 import re
 import shutil
 import stat
 import tempfile
+import time
 import zipfile
 import xml.parsers.expat as expat
 from pathlib import Path
@@ -16,8 +18,10 @@ from project_sequence import (open_package, attribute_span, MODEL_CONFIG, PROJEC
 
 KEEP="keep"
 MONO="monochrome"
-MAX_MODEL_XML=32*1024**2
-MAX_XML_TOTAL=96*1024**2
+GEOMETRY_CHUNK=64*1024
+MAX_PENDING_XML=1024**2
+MAX_GEOMETRY_NODES=16_000_000
+MAX_GEOMETRY_SECONDS=180
 INDEX_KEYS={
     "extruder","wall_filament","wall_filament_id","outer_wall_filament_id","inner_wall_filament_id",
     "sparse_infill_filament_id","internal_solid_filament_id","top_surface_filament_id","bottom_surface_filament_id",
@@ -262,6 +266,80 @@ def transform_xml(raw,slots,kind):
     result.extend(raw[last:]);return bytes(result)
 
 
+def stream_geometry(src,dst,size,*,deadline=None,checkpoint=None,chunk_size=GEOMETRY_CHUNK):
+    """Validate original XML and copy it byte-for-byte, except MMU paint.
+
+    Expat's absolute byte index keeps unfinished tokens across chunk boundaries.
+    Keep only the pending token and one input chunk; never retain mesh geometry,
+    a full decoded XML string or a patch list for the entire model.
+    """
+    if not 0<size<=MAX_EXPANDED or not 1<=chunk_size<=GEOMETRY_CHUNK:
+        fail("Géométrie couleur 3MF hors limites.")
+    deadline=deadline if deadline is not None else time.monotonic()+MAX_GEOMETRY_SECONDS
+    parser=expat.ParserCreate("UTF-8")
+    decoder=codecs.getincrementaldecoder("utf-8-sig")("strict")
+    pending=b"";base=0;consumed=0;depth=0;nodes=0;patches=[]
+    def check():
+        if checkpoint is not None:checkpoint()
+        if time.monotonic()>deadline:fail("Conversion monocouleur trop longue ; simplifiez le maillage.")
+    def begin(tag,attrs):
+        nonlocal depth,nodes
+        nodes+=1
+        if nodes>MAX_GEOMETRY_NODES or depth>=64:
+            fail("Géométrie couleur 3MF trop complexe.")
+        depth+=1
+        local=tag.rsplit(":",1)[-1]
+        if local in ("basematerials","colorgroup","texture2dgroup","texture2d","compositematerials","multiproperties"):
+            fail("Matériaux ou textures 3MF non pris en charge en conversion monocouleur.")
+        if local in ("triangle","object") and any(k in attrs for k in ("pid","p1","p2","p3","pindex")):
+            fail("Attribution de matériaux 3MF non reconnue en conversion monocouleur.")
+        if "paint_color" in attrs:
+            if local!="triangle":fail("Peinture couleur 3MF non reconnue.")
+            offset=parser.CurrentByteIndex-base
+            if not 0<=offset<len(pending):fail("Attribution couleur 3MF ambiguë.")
+            a,b=full_attr_span(pending,offset,b"paint_color")
+            patches.append((a,b))
+    def end(_):
+        nonlocal depth
+        depth-=1
+    parser.StartElementHandler=begin
+    parser.EndElementHandler=end
+    parser.StartDoctypeDeclHandler=lambda *_:fail("DOCTYPE interdit.")
+    parser.ExternalEntityRefHandler=lambda *_:0
+    def flush(limit):
+        nonlocal pending,base
+        if not 0<=limit<=len(pending):fail("Position XML 3MF ambiguë.")
+        if patches:
+            output=bytearray();last=0
+            for a,b in patches:
+                if not last<=a<b<=limit:fail("Attributions couleur 3MF ambiguës.")
+                output.extend(pending[last:a]);last=b
+            output.extend(pending[last:limit]);dst.write(output)
+            patches.clear()
+        elif limit:dst.write(pending[:limit])
+        pending=pending[limit:];base+=limit
+        if len(pending)>MAX_PENDING_XML:
+            fail("Un élément XML couleur 3MF dépasse la limite de sécurité.")
+    try:
+        while consumed<size:
+            check()
+            chunk=src.read(min(chunk_size,size-consumed))
+            if not chunk:fail("Géométrie 3MF incomplète.")
+            if b"\x00" in chunk:fail("Document couleur 3MF non UTF-8.")
+            decoder.decode(chunk)
+            consumed+=len(chunk)
+            pending+=chunk
+            parser.Parse(chunk,False)
+            flush(parser.CurrentByteIndex-base)
+        if src.read(1):fail("Géométrie 3MF hors taille déclarée.")
+        decoder.decode(b"",final=True)
+        parser.Parse(b"",True)
+        flush(len(pending))
+        check()
+    except UnicodeError:fail("Document couleur 3MF non UTF-8.")
+    except expat.ExpatError:fail("Document XML couleur 3MF invalide.")
+
+
 def sequence_cache(raw):
     data=json.loads(raw.decode("utf-8-sig"))
     if not isinstance(data,dict):fail("Cache de filaments 3MF invalide.")
@@ -275,7 +353,7 @@ def sequence_cache(raw):
 
 
 @contextmanager
-def prepare(source,slots,mode,filament,folder,machine=None,process=None):
+def prepare(source,slots,mode,filament,folder,machine=None,process=None,*,checkpoint=None):
     if mode!=MONO or slots<=1:
         yield source
         return
@@ -287,16 +365,15 @@ def prepare(source,slots,mode,filament,folder,machine=None,process=None):
                 if PROJECT_CONFIG not in files:fail("Métadonnées filament 3MF absentes.")
                 if sum(i.file_size for i in files.values())>MAX_EXPANDED or info.st_size>MAX_SOURCE:
                     fail("Projet trop volumineux pour la conversion monocouleur.")
-                if shutil.disk_usage(folder).free<info.st_size+MIN_FREE:
+                if shutil.disk_usage(folder).free<sum(i.file_size for i in files.values())+MIN_FREE:
                     fail("Espace disque insuffisant pour préparer la copie monocouleur.")
-                models=[i for name,i in files.items() if name.lower().endswith(".model")]
-                if sum(i.file_size for i in models)>MAX_XML_TOTAL or any(i.file_size>MAX_MODEL_XML for i in models):
-                    fail("Géométrie couleur trop volumineuse pour la conversion monocouleur.")
+                deadline=time.monotonic()+MAX_GEOMETRY_SECONDS
                 if any(name.lower().endswith((".gcode",".gco",".g",".bgcode")) for name in files):
                     fail("Projet 3MF pré-tranché : exportez le projet original non tranché avant la conversion monocouleur.")
                 with zipfile.ZipFile(target,"w",allowZip64=False) as out:
                     out.comment=archive.comment
                     for member in archive.infolist():
+                        if checkpoint is not None:checkpoint()
                         name=member.filename;entry=copy.copy(member)
                         if name==PROJECT_CONFIG:
                             out.writestr(entry,settings_mono(project_filaments.metadata(archive,member),slots,filament,machine,process))
@@ -307,15 +384,14 @@ def prepare(source,slots,mode,filament,folder,machine=None,process=None):
                         elif name.lower()=="metadata/filament_sequence.json":
                             out.writestr(entry,sequence_cache(project_filaments.metadata(archive,member)))
                         elif name.lower().endswith(".model"):
-                            with archive.open(member) as src:
-                                raw=src.read(member.file_size+1)
-                            if len(raw)!=member.file_size:fail("Géométrie 3MF incomplète.")
-                            out.writestr(entry,transform_xml(raw,slots,"geometry"))
+                            with archive.open(member) as src,out.open(entry,"w") as dst:
+                                stream_geometry(src,dst,member.file_size,deadline=deadline,checkpoint=checkpoint)
                         elif member.is_dir():out.writestr(entry,b"")
                         else:
                             with archive.open(member) as src,out.open(entry,"w") as dst:
                                 remaining=member.file_size
                                 while remaining:
+                                    if checkpoint is not None:checkpoint()
                                     chunk=src.read(min(1024*1024,remaining))
                                     if not chunk:fail("Membre 3MF tronqué.")
                                     dst.write(chunk);remaining-=len(chunk)
