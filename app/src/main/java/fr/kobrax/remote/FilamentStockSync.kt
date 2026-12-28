@@ -72,7 +72,7 @@ object FilamentStockSync {
         }
         val delta = consumedGrams - previousValue.coerceAtLeast(0.0)
         prefs.edit().putString("filament_sync_last_key", key)
-            .putFloat("filament_sync_last_g", consumedGrams.toFloat())
+             .putFloat("filament_sync_last_g", maxOf(previousValue, consumedGrams).toFloat())
             .putBoolean("filament_sync_was_printing", true).apply()
         if (delta <= 0.0001) return Result(message = "Aucune nouvelle consommation.")
         if (delta > 100.0) return Result(message = "Variation capteur anormale ignorée.")
