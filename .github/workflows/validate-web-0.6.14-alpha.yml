@@ -1,0 +1,49 @@
+name: Browser E2E for Any Control web workspace
+on:
+  push:
+    branches: [dot/web-browser-test-2026-12-28]
+    paths: ['.github/workflows/validate-web-0.6.14-alpha.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  web-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover synthetic STL and 3MF from completed ARM64 API smoke tests
+        uses: actions/download-artifact@v4
+        with:
+          name: kobra-x-slicer-arm64-api-test-output
+          run-id: 52215621049
+          github-token: ${{ github.token }}
+          path: browser-inputs
+      - name: Build identical add-on sources for native browser integration tests
+        run: docker build --build-arg BUILD_ARCH=amd64 --build-arg ORCA_VERSION=2.5.4 -t kobra-x-slicer:test ./kobra_slicer
+      - name: Install supported Chromium runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/web-playwright" playwright@1.52.0
+          "$RUNNER_TEMP/web-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise browser desktop/mobile and download actual G-code
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/web-test-output"
+          test -s browser-inputs/orca-test.stl
+          test -s browser-inputs/orca-test-two-plates.3mf
+          docker run --rm --detach --name web-ingress-test \
+            -p 127.0.0.1:19808:19808 \
+            -e PYTHONPATH=/app -e KOBRA_DATA_DIR=/tmp/web-test-data -e KOBRA_ADDON_VERSION=0.6.14-alpha \
+            -v "$GITHUB_WORKSPACE/kobra_slicer/tools/web-test/ingress_fixture.py:/tmp/ingress_fixture.py:ro" \
+            --entrypoint /opt/venv/bin/python kobra-x-slicer:test /tmp/ingress_fixture.py
+          trap 'docker logs web-ingress-test > "$GITHUB_WORKSPACE/web-test-output/ingress.log" 2>&1 || true; docker rm -f web-ingress-test || true' EXIT
+          for n in $(seq 1 30); do curl -fsS http://127.0.0.1:19808/health && break || sleep 2; done
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:19808/web-api/jobs -H 'X-Forwarded-For: 172.30.32.2')" = 403
+          NODE_PATH="$RUNNER_TEMP/web-playwright/node_modules" WEB_ARTIFACTS="$GITHUB_WORKSPACE/web-test-output" WEB_INPUTS="$GITHUB_WORKSPACE/browser-inputs" \
+            node kobra_slicer/tools/web-test/browser_test.cjs | tee "$GITHUB_WORKSPACE/web-test-output/result.json"
+      - name: Upload web interface browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Any-Control-Web-0.6.14-alpha
+          path: web-test-output/
+          if-no-files-found: ignore
