@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from printer_lan import PrinterLanError, monitor
 import slicer_profiles
+import gcode_archive
 
 ROOT = Path(os.environ.get("KOBRA_DATA_DIR", "/share/kobra_slicer"))
 JOBS = ROOT / "jobs"
@@ -267,7 +268,7 @@ def health():
         "updated_at": None,
         "machine_profile": MACHINE,
         "profile_status": status,
-        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True},
+        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True},
     }
 
 
@@ -523,8 +524,12 @@ def profiles(machine: str = MACHINE, authorization: Optional[str] = Header(None)
     return {
         "machine": presets.machine,
         "machine_model": presets.model,
-        "nozzle": "0.4",
+        "nozzle": presets.nozzle,
+        "layer_height_min": presets.layer_height_min,
+        "layer_height_max": presets.layer_height_max,
+        "bed_temperature_max": slicer_profiles.bed_temperature_max(presets.model),
         "machine_selection": True,
+        "gcode_archive": True,
         "processes": list(presets.processes),
         "filaments": list(presets.filaments),
         "default_process": presets.default_process,
@@ -539,10 +544,14 @@ def machines(authorization: Optional[str] = Header(None)):
     authorize(authorization)
     available = []
     if ORCA.is_file():
+        process_index = slicer_profiles.preset_index(PROCESS_DIR, "process")
+        filament_index = slicer_profiles.preset_index(FILAMENT_DIR, "filament")
         for machine, model in slicer_profiles.MACHINES.items():
-            presets = machine_presets(machine)
+            presets = slicer_profiles.resolve(machine, MACHINE_DIR, PROCESS_DIR, FILAMENT_DIR, process_index, filament_index)
             if presets and presets.ready:
-                available.append({"machine": machine, "model": model, "nozzle": "0.4",
+                available.append({"machine": machine, "model": model, "nozzle": presets.nozzle,
+                                  "layer_height_min": presets.layer_height_min, "layer_height_max": presets.layer_height_max,
+                                  "bed_temperature_max": slicer_profiles.bed_temperature_max(presets.model),
                                   "process_count": len(presets.processes), "filament_count": len(presets.filaments)})
     return {"machine_selection": True, "machines": available}
 
@@ -585,6 +594,8 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
     machine = options.get("machine", MACHINE)
     if not isinstance(machine, str) or machine not in slicer_profiles.MACHINES:
         raise HTTPException(400, "Modèle ou buse non pris en charge par le slicer FDM.")
+    if "nozzle" in options and options["nozzle"] != slicer_profiles.MACHINE_NOZZLES[machine]:
+        raise HTTPException(400, "La buse demandée ne correspond pas au profil machine exact.")
     for key in ("process", "filament", "infill_pattern", "support_type", "support_style"):
         if key in options and not isinstance(options[key], str):
             raise HTTPException(400, f"Le paramètre « {key} » doit être une chaîne de caractères.")
@@ -595,6 +606,9 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
     bed_temperature = options.get("bed_temperature")
     supports = options.get("supports", False)
     arrange = options.get("arrange", True)
+    archive_gcode = options.get("archive_gcode", False)
+    if not isinstance(archive_gcode, bool):
+        raise HTTPException(400, "L’option d’archivage doit être booléenne.")
     if not isinstance(arrange, bool):
         raise HTTPException(400, "L’option de disposition doit être booléenne.")
     support_type = options.get("support_type", "normal(auto)")
@@ -628,8 +642,12 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
         raise HTTPException(400, "Angle ou espacement des supports invalide.")
     if not 0 <= infill <= 100 or not 0 <= plate <= 99:
         raise HTTPException(400, "Paramètres de tranchage invalides.")
-    if layer_height is not None and (isinstance(layer_height, bool) or not isinstance(layer_height, (int, float)) or not 0.05 <= float(layer_height) <= 0.4):
-        raise HTTPException(400, "Hauteur de couche invalide.")
+    if layer_height is not None:
+        try:
+            if isinstance(layer_height, bool) or not isinstance(layer_height, (int, float)) or not math.isfinite(float(layer_height)):
+                raise ValueError()
+        except (ValueError, OverflowError):
+            raise HTTPException(400, "Hauteur de couche invalide.") from None
     if infill_pattern not in {"rectilinear", "grid", "triangles", "stars", "cubic", "gyroid", "honeycomb", "3dhoneycomb", "adaptivecubic", "lightning"}:
         raise HTTPException(400, "Motif de remplissage invalide.")
     if not 1 <= wall_loops <= 10 or not 0 <= top_layers <= 20 or not 0 <= bottom_layers <= 20:
@@ -639,13 +657,15 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
     if nozzle_temperature is not None and (isinstance(nozzle_temperature, bool) or not isinstance(nozzle_temperature, int) or not 180 <= nozzle_temperature <= 280):
         raise HTTPException(400, "Température de buse invalide (180 à 280 °C).")
     # Manufacturer specifies a 100 °C maximum hotbed for Kobra X and Kobra 4.
-    bed_limit = 100 if machine in ("Anycubic Kobra X 0.4 nozzle", "Anycubic Kobra 4 0.4 nozzle") else 120
+    bed_limit = slicer_profiles.bed_temperature_max(slicer_profiles.MACHINES[machine])
     if bed_temperature is not None and (isinstance(bed_temperature, bool) or not isinstance(bed_temperature, int) or not 0 <= bed_temperature <= bed_limit):
         raise HTTPException(400, f"Température de plateau invalide (0 à {bed_limit} °C).")
 
     presets = machine_presets(machine)
     if not presets or not presets.ready or not ORCA.is_file():
         raise HTTPException(503, f"Profils de qualité, filament ou moteur indisponibles pour {machine}.")
+    if layer_height is not None and not presets.layer_height_min <= float(layer_height) <= presets.layer_height_max:
+        raise HTTPException(400, f"Hauteur de couche manuelle pour cette buse : {presets.layer_height_min:g} à {presets.layer_height_max:g} mm.")
     process_name = options.get("process", presets.default_process)
     filament_name = options.get("filament", presets.default_filament)
     if process_name not in presets.processes:
@@ -660,9 +680,19 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
         raise HTTPException(422, "Le fichier modèle est vide.")
 
     with slice_guard(job_id):
+        # Preserve the original upload name across retries for readable archive names.
+        try:
+            previous = read_job_metadata(folder)
+            model_name = previous.get("model_filename") or (
+                previous.get("filename") if previous.get("status") == "uploaded" else None
+            )
+            if not isinstance(model_name, str):
+                model_name = models[0].name
+        except HTTPException:
+            model_name = models[0].name
         output_dir = folder / "output"
         write_job_metadata(folder, {
-            "id": job_id, "status": "slicing", "machine": machine,
+            "id": job_id, "status": "slicing", "model_filename": model_name, "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
             "process": process_name, "filament": filament_name
         })
         # Freeze the official settings, resolving inherited defaults locally.
@@ -701,7 +731,7 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
                     machine_settings = slicer_profiles.prepared_machine(presets.machine_file)
                     process_settings = slicer_profiles.flatten_preset(presets.processes[process_name])
                     filament_settings = slicer_profiles.prepared_filament(presets.filaments[filament_name])
-                    if machine in ("Anycubic Kobra X 0.4 nozzle", "Anycubic Kobra 4 0.4 nozzle"):
+                    if presets.model in ("Anycubic Kobra X", "Anycubic Kobra 4"):
                         # Both target machines ship with textured PEI. Preserve any
                         # user's explicit bed temperature override below.
                         process_settings["curr_bed_type"] = "Textured PEI Plate"
@@ -806,11 +836,11 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
             except (ValueError, OSError):
                 pass
         meta = {
-            "id": job_id, "status": "sliced", "filename": gcode.name,
+            "id": job_id, "status": "sliced", "filename": gcode.name, "model_filename": model_name,
             "gcode": gcode.name, "size": gcode.stat().st_size,
             "gcodes": gcodes, "plate_count": len(gcodes),
             "requested_plate": plate, "arrange": arrange,
-            "machine": machine, "machine_model": presets.model, "nozzle": "0.4",
+            "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
             "process": process_name, "filament": filament_name,
             "process_preset": process_settings["name"], "filament_preset": filament_settings["name"],
             "infill": infill, "layer_height": layer_height, "infill_pattern": infill_pattern,
@@ -836,7 +866,13 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
             "support_on_build_plate_only": support_on_bed,
             "support_base_pattern_spacing": support_spacing, "statistics": stats,
         }
-        write_job_metadata(folder, meta)
+        if archive_gcode:
+            with gcode_archive.archive(ROOT, output_dir, job_id, Path(model_name).stem, gcodes) as archive_result:
+                meta["archive"] = archive_result
+                write_job_metadata(folder, meta)
+        else:
+            meta["archive"] = gcode_archive.result("disabled")
+            write_job_metadata(folder, meta)
         return meta
 
 
