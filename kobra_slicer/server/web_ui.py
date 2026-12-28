@@ -250,6 +250,10 @@ def register(app, backend):
         # Same validation, lock, profiles and archive transaction as the Android API.
         return backend.slice_data(job_id, options)
 
+    @router.post("/web-api/jobs/{job_id}/cancel")
+    def cancel_job(job_id: str):
+        return backend.cancel_data(job_id)
+
     @router.get("/web-api/jobs")
     def jobs(offset: int = 0):
         if not 0 <= offset <= 100000:
@@ -271,7 +275,9 @@ def register(app, backend):
                 meta = backend.read_job_metadata(folder)
             except HTTPException:
                 continue
-            status = "slicing" if folder.name in active else ("interrupted" if meta.get("status") == "slicing" else meta.get("status"))
+            status = meta.get("status")
+            if folder.name not in active and status in ("slicing","cancel_requested"):
+                status = "interrupted" if status=="slicing" else "cancelled"
             items.append({"id": folder.name, "modified": int(modified), "status": status, 
                           "filename": meta.get("model_filename") or meta.get("filename") or folder.name,
                           "machine": meta.get("machine"), "gcodes": meta.get("gcodes", []), "archive": meta.get("archive"),
