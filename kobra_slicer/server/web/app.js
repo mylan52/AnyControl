@@ -35,7 +35,7 @@ async function catalogue(){
     const d=await api("machines");state.machines=d.machines||[];$("machine-count").textContent=state.machines.length;
     fillSelect("machine",state.machines.map(m=>({value:m.machine,label:m.model+" · "+m.nozzle+" mm"})),old);
     if(!state.machines.length)notice("Aucun profil FDM exact disponible.",true);
-    await loadProfile();renderProfiles();
+    await loadProfile();renderProfiles();if(printerRows.length)renderPrinters(printerRows);
   }catch(e){state.machines=[];state.profile=null;$("machine-count").textContent="—";notice(e.message,true);updateButtons();}
 }
 async function loadProfile(){
@@ -53,7 +53,7 @@ async function loadProfile(){
 }
 function chooseFile(file){
   if(state.pending||state.importing)return;
-  state.job=null;state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
+  state.job=null;window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
   $("file-info").textContent=state.file?state.file.name+" · "+bytes(state.file.size):"Aucun modèle STL / 3MF valide";
   $("import-status").textContent="";$("slice-status").textContent="";$("result").hidden=true;updateButtons();
 }
@@ -62,7 +62,7 @@ for(const t of ["dragover","dragleave","drop"])$("drop-zone").addEventListener(t
 $("upload").addEventListener("click",async()=>{
   if(!state.file||state.importing||state.pending)return;
   state.importing=true;updateButtons();notice("");$("import-status").textContent="Import en cours…";
-  try{const form=new FormData();form.append("file",state.file);const d=await api("models",{method:"POST",body:form});state.job=d.job_id;$("import-status").textContent="Modèle importé. Prêt à trancher.";}
+  try{const form=new FormData();form.append("file",state.file);const d=await api("models",{method:"POST",body:form});state.job=d.job_id;$("import-status").textContent="Modèle importé. Prêt à trancher.";window.ModelPreview.load(state.job);}
   catch(e){state.job=null;$("import-status").textContent="Import échoué.";notice(e.message,true);}
   finally{state.importing=false;updateButtons();}
 });
@@ -71,7 +71,10 @@ function renderResult(d){
   $("result").hidden=false;const root=$("result-body");root.replaceChildren();
   root.append(text("h3",d.machine||"Modèle"),text("p",(d.model_filename||"")+" · "+(d.plate_count||0)+" plateau(x)"));
   const actions=el("div","actions");
-  for(const item of d.gcodes||[])actions.append(download("jobs/"+encodeURIComponent(d.id)+"/gcode?plate="+encodeURIComponent(item.plate),"Plateau "+item.plate+" · "+bytes(item.size)));
+  for(const item of d.gcodes||[]){
+    const gcodePath="jobs/"+encodeURIComponent(d.id)+"/gcode?plate="+encodeURIComponent(item.plate);
+    actions.append(download(gcodePath,"Plateau "+item.plate+" · "+bytes(item.size)),transferButton({path:gcodePath,name:d.model_filename||item.filename,plate:item.plate,size:item.size,machine:d.machine,job:d.id}));
+  }
   root.append(actions);
   const stats=d.statistics?.summary;
   if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){
@@ -103,8 +106,11 @@ async function listJobs(){
     const d=await api("jobs?offset="+state.offsets.jobs);root.replaceChildren();
     for(const job of d.items){
       const row=el("div","row"), info=el("div");info.append(text("h3",job.filename),badge(job.status),text("p",job.machine||"Machine non sélectionnée"),text("p",new Date(job.modified*1000).toLocaleString("fr-FR")));row.append(info);
-      const actions=el("div","actions");if(job.status==="sliced")for(const gc of job.gcodes||[])actions.append(download("jobs/"+encodeURIComponent(job.id)+"/gcode?plate="+encodeURIComponent(gc.plate),"Plateau "+gc.plate));
-      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"){const b=text("button","Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent="Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      const actions=el("div","actions");if(job.status==="sliced")for(const gc of job.gcodes||[]){
+        const gcodePath="jobs/"+encodeURIComponent(job.id)+"/gcode?plate="+encodeURIComponent(gc.plate);
+        actions.append(download(gcodePath,"Plateau "+gc.plate),transferButton({path:gcodePath,name:job.filename,plate:gc.plate,size:gc.size,machine:job.machine,job:job.id}));
+      }
+      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("plate").value="0";window.ModelPreview.load(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
       row.append(actions);root.append(row);
     }
     if(!d.items.length)root.append(text("p","Aucun tranchage sur cette page."));
@@ -114,7 +120,11 @@ async function listJobs(){
 async function listArchives(){
   const root=$("archives-list");try{
     const d=await api("archives?offset="+state.offsets.archives);root.replaceChildren();
-    for(const a of d.items){const row=el("div","row"),info=el("div"),actions=el("div","actions");info.append(text("h3",a.name),text("p",a.files.length+" fichier(s) · "+bytes(a.files.reduce((s,f)=>s+f.size,0))));for(const f of a.files)actions.append(download("archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename),f.filename));row.append(info,actions);root.append(row);}
+    for(const a of d.items){const row=el("div","row"),info=el("div"),actions=el("div","actions");info.append(text("h3",a.name),text("p",a.files.length+" fichier(s) · "+bytes(a.files.reduce((s,f)=>s+f.size,0))));for(const f of a.files){
+      const path="archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename);
+      const plate=Number(/-plateau-(\d{2})\.gcode$/.exec(f.filename)?.[1])||1;
+      actions.append(download(path,f.filename),transferButton({path,name:f.filename,plate,size:f.size}));
+    }row.append(info,actions);root.append(row);}
     if(!d.items.length)root.append(text("p","Aucune archive permanente. Activez la sauvegarde lors d’un tranchage."));
     pager("archives",d.total);
   }catch(e){root.replaceChildren(text("p",e.message,"muted"));}
@@ -124,10 +134,148 @@ function renderProfiles(){
   for(const m of state.machines){if(!m.machine.toLowerCase().includes(q))continue;matches++;const row=el("div","row"),info=el("div"),b=text("button","Utiliser","secondary");info.append(text("h3",m.model+" · "+m.nozzle+" mm"),text("p",m.process_count+" qualités · "+m.filament_count+" filaments · "+m.layer_height_min+"–"+m.layer_height_max+" mm"));b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}$("machine").value=m.machine;loadProfile();show("slice");});row.append(info,b);root.append(row);}
   if(!matches)root.append(text("p","Aucun profil correspondant."));
 }
-function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();}
+function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice")window.ModelPreview.resize();if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();if(page==="printers")loadPrinters();}
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>show(tab.dataset.page));
 $("machine").addEventListener("change",loadProfile);$("search").addEventListener("input",renderProfiles);
 $("reload-jobs").addEventListener("click",listJobs);$("reload-archives").addEventListener("click",listArchives);
 for(const section of ["jobs","archives"])for(const [direction,delta] of [["prev",-50],["next",50]])$(section+"-"+direction).addEventListener("click",()=>{state.offsets[section]=Math.max(0,state.offsets[section]+delta);section==="jobs"?listJobs():listArchives();});
-$("refresh").addEventListener("click",()=>{overview();if(!state.pending&&!state.importing)catalogue();if(state.page==="jobs")listJobs();if(state.page==="archives")listArchives();});
+$("refresh").addEventListener("click",()=>{overview();if(!state.pending&&!state.importing)catalogue();if(state.page==="jobs")listJobs();if(state.page==="archives")listArchives();loadPrinters();});
+const printerStates={idle:"Au repos",printing:"Impression en cours",preheating:"Préchauffage",auto_leveling:"Nivellement",vibrating:"Calibration des vibrations",flow_calibrating:"Calibration du débit",pausing:"Mise en pause",paused:"En pause",resuming:"Reprise",resumed:"Reprise",finished:"Terminée",finish:"Terminée",completed:"Terminée",stopping:"Arrêt en cours",stopped:"Arrêtée",stoped:"Arrêtée",busy:"Occupée",error:"Erreur",offline:"Hors ligne"};
+let printersPending=false,printersLast=0,printerRows=[];
+const printerTemp=value=>Number.isFinite(value)?value.toLocaleString("fr-FR")+" °C":"—";
+function renderPrinters(items){
+  const root=$("printers-list");const choices=new Map([...root.querySelectorAll("select[data-printer]")].map(s=>[s.dataset.printer,s.value]));const focused=document.activeElement?.dataset?.printer;root.replaceChildren();
+  if(!items.length){root.append(text("p","Aucune imprimante Anycubic détectée dans le registre Home Assistant."));return;}
+  for(const d of items){
+    const card=el("article","printer-tile");
+    const picture=el("div","printer-picture"+(d.availability==="offline"?" unavailable":""));
+    if(d.image&&/^printer_kobra_[a-z0-9_]+\.webp$/.test(d.image)){
+      const img=document.createElement("img");img.src=new URL("web/"+d.image,document.baseURI);img.alt="Illustration "+d.model;img.loading="lazy";picture.append(img);
+      img.addEventListener("error",()=>{picture.replaceChildren(text("span","▣","printer-placeholder"));});
+    }else picture.append(text("span","▣","printer-placeholder"));
+    const heading=el("div","printer-heading");heading.append(text("h3",d.name),text("small",d.model));
+    const label=d.availability==="offline"?"Hors ligne / indisponible":d.availability!=="reported"?"État non confirmé":printerStates[d.status]||"État : "+d.status;
+    heading.append(text("span",label,"badge "+(d.availability==="offline"?"error":d.availability==="reported"&&d.status!=="error"?"ok":"")));
+    card.append(picture,heading);
+    const readings=el("div","printer-readings");
+    for(const [name,value] of [["Buse",printerTemp(d.nozzle)],["Plateau",printerTemp(d.bed)]]){
+      const metric=el("div");metric.append(text("small",name),text("strong",value));readings.append(metric);
+    }
+    card.append(readings);
+    if(Number.isFinite(d.progress)){
+      const bar=document.createElement("progress");bar.max=100;bar.value=d.progress;bar.setAttribute("aria-label","Progression de "+d.name);
+      const time=Number.isFinite(d.remaining)?" · "+(d.remaining>=60?Math.floor(d.remaining/60)+" h "+d.remaining%60+" min":d.remaining+" min")+" restantes":"";
+      card.append(text("p",d.progress.toLocaleString("fr-FR")+" %"+time,"printer-progress-text"),bar);
+    }
+    if(d.filename)card.append(text("p",d.filename,"printer-file"));
+    const profiles=state.machines.filter(m=>m.model===d.model);
+    if(profiles.length){
+      const label=el("label");label.append(document.createTextNode("Diamètre de buse à utiliser"));
+      const sel=document.createElement("select");sel.dataset.printer=d.id;const placeholder=text("option","Choisir une buse");placeholder.value="";sel.append(placeholder);
+      for(const m of profiles){const opt=text("option",m.nozzle+" mm");opt.value=m.machine;sel.append(opt);}
+      const btn=text("button","Trancher pour ce modèle","secondary");btn.type="button";sel.value=choices.get(d.id)||"";btn.disabled=!sel.value;
+      sel.addEventListener("change",()=>{btn.disabled=!sel.value;});
+      btn.addEventListener("click",()=>{if(state.pending||state.importing){notice("Attends la fin de la tâche en cours.",true);return;}if(!state.machines.some(m=>m.machine===sel.value&&m.model===d.model))return;show("slice");$("machine").value=sel.value;loadProfile();});
+      label.append(sel);card.append(label,btn);
+    }else card.append(text("small","Aucun profil exact disponible pour ce modèle."));
+    root.append(card);
+    if(focused===d.id)card.querySelector("select")?.focus({preventScroll:true});
+  }
+}
+async function loadPrinters(){
+  if(printersPending)return;printersPending=true;
+  $("reload-printers").disabled=true;
+  try{
+    const data=await api("printers",{signal:AbortSignal.timeout(18000)});
+    if(!Array.isArray(data.items)||!Number.isFinite(Date.parse(data.checked_at)))throw new Error("Liste non confirmée.");
+    printerRows=data.items;
+    $("printers-tab-count").textContent="("+data.items.length+")";
+    $("printers-status").textContent=data.items.length+" imprimante(s) détectée(s) · Actualisé à "+new Date(data.checked_at).toLocaleTimeString("fr-FR");
+    renderPrinters(data.items);
+  }catch(e){
+    printerRows=[];$("printers-list").replaceChildren();$("printers-tab-count").textContent="";
+    $("printers-status").textContent="Détection indisponible : "+e.message+" Les anciens états ne sont pas affichés.";
+  }finally{printersPending=false;printersLast=Date.now();$("reload-printers").disabled=false;}
+}
+$("reload-printers").addEventListener("click",loadPrinters);
+loadPrinters();
+setInterval(()=>{if(document.visibilityState==="visible"&&state.page==="printers"&&Date.now()-printersLast>=14000)loadPrinters();},15000);
 overview();catalogue();setInterval(()=>{if(document.visibilityState==="visible"){overview();if(state.page==="jobs")listJobs();}},10000);
+
+const transfer={file:null,identity:null,blob:null,verified:null,generation:0,busy:false};
+function transferButton(file){const b=text("button","Envoyer…","secondary");b.type="button";b.addEventListener("click",()=>openTransfer(file));return b;}
+function transferMessage(message,error=false){$("transfer-status").textContent=message;$("transfer-status").className=error?"notice error":"notice";}
+function invalidateTransfer(){transfer.verified=null;$("transfer-confirm").checked=false;$("transfer-confirm").disabled=true;$("transfer-send").disabled=true;}
+function targetSerial(){return $("transfer-serial").value.trim()||$("transfer-device").value;}
+function transferButtons(){
+  const network=Boolean(transfer.identity&&AnyControlTransfer.isSupported(transfer.identity.model));
+  $("transfer-network").hidden=!network;
+  $("transfer-discover").disabled=transfer.busy||!network;
+  $("transfer-check").disabled=transfer.busy||!network;
+  $("transfer-confirm").disabled=transfer.busy||!transfer.verified;
+  $("transfer-send").disabled=transfer.busy||!transfer.verified||!$("transfer-confirm").checked;
+  $("transfer-close").disabled=transfer.busy;
+  for(const id of ["transfer-token","transfer-device","transfer-serial"])$(id).disabled=transfer.busy;
+}
+async function boundedBlob(path,size){
+  if(!Number.isFinite(size)||size<=0||size>AnyControlTransfer.LIMIT)throw new Error("Fichier indisponible ou supérieur à 100 Mio.");
+  const response=await fetch(url(path),{credentials:"same-origin",cache:"no-store",redirect:"error"});
+  if(!response.ok||!response.body)throw new Error("G-code introuvable.");
+  const reader=response.body.getReader(), chunks=[];let total=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>AnyControlTransfer.LIMIT||total>size){await reader.cancel();throw new Error("Taille du G-code modifiée.");}chunks.push(value);}}finally{reader.releaseLock();}
+  if(total!==size)throw new Error("Le G-code est incomplet ou modifié.");
+  return new Blob(chunks,{type:"application/octet-stream"});
+}
+async function openTransfer(file){
+  if(transfer.busy)return;
+  transfer.generation++;const generation=transfer.generation;
+  transfer.file=file;transfer.identity=null;transfer.blob=null;transfer.verified=null;
+  $("transfer-token").value="";$("transfer-serial").value="";fillSelect("transfer-device",[{value:"",label:"-- Choisir --"}],"");
+  $("transfer-info").textContent=file.name+" · Plateau "+file.plate+" · "+bytes(file.size);
+  const links=$("transfer-links");links.replaceChildren(download(file.job?file.path+"&export=true":file.path,"Télécharger le G-code"));
+  if(file.job)links.append(download("jobs/"+encodeURIComponent(file.job)+"/model","Récupérer le modèle original"));
+  $("transfer-export-info").textContent=file.job?"Conserve le profil exact de la machine. Le modèle original est disponible tant que la tâche n’a pas expiré.":"Cette archive contient le G-code. Le modèle original reste accessible dans l’historique si sa tâche n’a pas expiré.";
+  transferMessage("Lecture et contrôle du fichier…");invalidateTransfer();transferButtons();$("transfer-dialog").showModal();
+  try{
+    const blob=await boundedBlob(file.path,file.size);if(generation!==transfer.generation)return;
+    const info=await AnyControlTransfer.inspect(blob,state.machines,file.machine);if(generation!==transfer.generation)return;
+    transfer.blob=blob;transfer.identity=info;
+    $("transfer-info").textContent=file.name+" · "+info.model+" · buse "+info.nozzle+" mm · Plateau "+file.plate;
+    if(AnyControlTransfer.isSupported(info.model))transferMessage("G-code compatible détecté. Vérifie la destination Home Assistant avant transfert.");
+    else transferMessage("L’intégration Anycubic Home Assistant ne prend pas encore en charge le transfert vers "+info.model+". Utilise l’export ci-dessous. Aucun transfert automatique.");
+  }catch(e){if(generation===transfer.generation)transferMessage(e.message,true);}
+  if(generation===transfer.generation)transferButtons();
+}
+$("transfer-dialog").addEventListener("cancel",e=>{if(transfer.busy)e.preventDefault();});
+$("transfer-dialog").addEventListener("close",()=>{transfer.generation++;transfer.blob=null;transfer.identity=null;transfer.file=null;invalidateTransfer();$("transfer-token").value="";$("transfer-serial").value="";});
+$("transfer-close").addEventListener("click",()=>{if(!transfer.busy)$("transfer-dialog").close();});
+for(const id of ["transfer-token","transfer-device","transfer-serial"])$(id).addEventListener("input",()=>{invalidateTransfer();transferButtons();});
+$("transfer-confirm").addEventListener("change",transferButtons);
+$("transfer-discover").addEventListener("click",async()=>{
+  if(transfer.busy||!transfer.identity)return;transfer.busy=true;invalidateTransfer();transferButtons();transferMessage("Lecture du registre Home Assistant…");
+  try{
+    const registry=await AnyControlTransfer.connectRegistry(location.origin,$("transfer-token").value);
+    const candidates=AnyControlTransfer.devices(registry,transfer.identity.model);
+    fillSelect("transfer-device",[{value:"",label:"-- Choisir --"},...candidates.map(d=>({label:d.name+" · "+d.serial.slice(-6),value:d.serial}))],"");
+    $("transfer-serial").value="";
+    transferMessage(candidates.length?"Imprimantes compatibles détectées. Sélectionne la destination.":"Aucune imprimante compatible détectée. Vérifie le modèle ou renseigne son numéro de série.",!candidates.length);
+  }catch(e){transferMessage(e.message+" Tu peux renseigner le numéro de série manuellement.",true);}
+  finally{transfer.busy=false;transferButtons();}
+});
+$("transfer-check").addEventListener("click",async()=>{
+  if(transfer.busy||!transfer.identity)return;transfer.busy=true;invalidateTransfer();transferButtons();transferMessage("Vérification du modèle et de l’état…");
+  try{const serial=targetSerial();await AnyControlTransfer.verify(fetch,location.origin,serial,$("transfer-token").value,transfer.identity);transfer.verified=serial;transferMessage("Cible vérifiée : "+transfer.identity.model+" · série "+serial.slice(-6)+". Confirme la buse et le filament sur la machine.");}
+  catch(e){transferMessage(e.message,true);}
+  finally{transfer.busy=false;transferButtons();}
+});
+$("transfer-send").addEventListener("click",async()=>{
+  if(transfer.busy||!transfer.verified||!$("transfer-confirm").checked||targetSerial()!==transfer.verified||!transfer.blob)return;
+  transfer.busy=true;transferButtons();transferMessage("Transfert en cours, sans lancement de l’impression…");
+  try{
+    const nonce=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+    const name=AnyControlTransfer.uniqueFilename(transfer.file.name,transfer.file.plate,nonce);
+    const result=await AnyControlTransfer.upload(fetch,location.origin,transfer.verified,$("transfer-token").value,transfer.identity,transfer.blob,name);
+    transferMessage(result.verified?"Fichier stocké et confirmé par Home Assistant : "+result.name+". Impression non lancée.":"Transfert accepté mais stockage non confirmé. Vérifie l’écran de l’imprimante avant toute nouvelle tentative.");
+  }catch(e){transferMessage(e.message+" Aucun renvoi automatique.",true);}
+  finally{transfer.busy=false;invalidateTransfer();$("transfer-token").value="";transferButtons();}
+});

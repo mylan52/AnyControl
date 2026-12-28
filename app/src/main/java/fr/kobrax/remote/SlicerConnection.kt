@@ -20,14 +20,37 @@ internal object SlicerConnection {
         } catch (_: Exception) { false }
     }
 
-    fun base(savedUrl: String?, haUrl: String): String {
-        val saved = savedUrl.orEmpty().trim().trimEnd('/')
-        if (saved.isNotBlank() && saved != "http://100.119.86.121:8098") return saved
-        return try {
-            val uri = URI(haUrl.trim())
-            val candidate = "${uri.scheme?.lowercase()}://${uri.host}:8098"
+    /** The bundled add-on exposes plain HTTP directly on 8098, even when HA itself
+     * is behind an HTTPS proxy. Explicit HTTPS overrides remain supported. */
+    fun automatic(haUrl: String): String = try {
+        val uri = URI(haUrl.trim().trimEnd('/'))
+        if (uri.scheme !in listOf("http", "https") || uri.userInfo != null || uri.query != null ||
+            uri.fragment != null || !uri.path.isNullOrEmpty()) "" else {
+            val candidate = "http://${uri.host}:8098"
             candidate.takeIf { allowed(it) }.orEmpty()
-        } catch (_: Exception) { "" }
+        }
+    } catch (_: Exception) { "" }
+
+    fun base(savedUrl: String?, haUrl: String, explicitlyConfigured: Boolean? = null): String {
+        val saved = savedUrl.orEmpty().trim().trimEnd('/')
+        if (saved.isBlank()) return automatic(haUrl)
+        // Older versions did not record the origin of a saved address. Preserve it
+        // exactly; the user can choose automatic mode in the new connection panel.
+        if (explicitlyConfigured == false) {
+            val auto = automatic(haUrl)
+            if (auto.isNotBlank() && saved == auto.replaceFirst("http://", "https://")) return auto
+        }
+        return saved
+    }
+
+    /** Only known automatic-origin cache entries may be forgotten after an HA change.
+     * Legacy addresses without an origin flag and explicit overrides are preserved. */
+    fun afterHaChange(savedUrl: String?, oldHaUrl: String, newHaUrl: String, explicitlyConfigured: Boolean?): String {
+        val saved = savedUrl.orEmpty().trim().trimEnd('/')
+        if (explicitlyConfigured != false || oldHaUrl.trimEnd('/') == newHaUrl.trimEnd('/')) return saved
+        val oldAuto = automatic(oldHaUrl)
+        val oldHttps = oldAuto.replaceFirst("http://", "https://")
+        return if (saved == oldAuto || saved == oldHttps) "" else saved
     }
 
     fun configured(base: String, haConfigured: Boolean): Boolean = haConfigured && allowed(base)

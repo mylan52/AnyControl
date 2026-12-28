@@ -235,7 +235,7 @@ class MainActivity : Activity() {
     private var pendingHistoryExport: String? = null
     private val tabletMode: Boolean get() = resources.configuration.smallestScreenWidthDp >= 600
 
-    @Volatile private var host = "http://100.119.86.121:80"
+    @Volatile private var host = ""
 
     private val ids = linkedMapOf(
         "État" to "sensor.anycubic_kobra_x_status",
@@ -262,10 +262,6 @@ class MainActivity : Activity() {
         )
 
         host = prefs.getString("host", host) ?: host
-        if (host == "http://100.119.86.121:8123") {
-            host = "http://100.119.86.121:80"
-            prefs.edit().putString("host", host).apply()
-        }
         darkTheme = prefs.getBoolean("dark_theme", true)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         monitorActive = prefs.getBoolean("monitor_enabled", false) &&
@@ -921,6 +917,9 @@ class MainActivity : Activity() {
         root.addView(label("TRANCHAGE & BIBLIOTHÈQUE", 15f, Color.CYAN, true))
         root.addView(gap(8))
         profileNotice()
+        root.addView(action(maintenanceText("Connexion au slicer · configurer / tester", "Slicer connection · configure / test"), false) {
+            showSlicerConnectionDialog()
+        })
         val selectedSliceMachine = expectedSlicerMachine()
         root.addView(if (selectedSliceMachine != null) action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
             showSlicerSettings()
@@ -958,7 +957,7 @@ class MainActivity : Activity() {
         root.addView(action("Analyser un fichier G-code", false) {
             pickGcodeForAnalysis()
         })
-        root.addView(action("Visualiser un G-code couche par couche", false) {
+        root.addView(action(GcodePreviewLabels.button(GcodePreviewLabels.Origin.IMPORTED, appLanguage == "en"), false) {
             pickGcodeForPreview()
         })
         root.addView(action("Bibliothèque locale STL / 3MF / G-code", false) {
@@ -1204,7 +1203,9 @@ class MainActivity : Activity() {
                                     .putString("host", backup.optString("host"))
                                     .putString("token", backup.optString("token"))
                                     .putString("slicer_url", backup.optString("slicer_url"))
-                                                        host = backup.optString("host", host)
+                                if (backup.has("slicer_url_explicit")) edit.putBoolean("slicer_url_explicit", backup.optBoolean("slicer_url_explicit"))
+                                else edit.remove("slicer_url_explicit")
+                                host = backup.optString("host", host)
                             }
                             if (selected[1]) edit.putString("filament_inventory", inventory.toString())
                             if (selected[2]) {
@@ -1254,11 +1255,12 @@ class MainActivity : Activity() {
                 message("Adresse refusée ou jeton HA manquant. Utilise une adresse privée/Tailscale valide.")
                 return@setOnClickListener
             }
+            val previousHaHost = host
             host = newHost
             hostInput.setText(newHost)
             tokenInput.setText(newToken)
             prefs.edit().putString("host", newHost).putString("token", newToken).putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString()).apply()
-            syncActivePrinterProfileConnection(newHost, newToken)
+            syncActivePrinterProfileConnection(newHost, newToken, previousHaHost)
             dialog.dismiss()
             refresh()
             message("Configuration Home Assistant enregistrée et profil actif synchronisé.")
@@ -1280,7 +1282,7 @@ class MainActivity : Activity() {
             .setItems(arrayOf("Configurer Home Assistant", "Configurer le slicer", "Gérer les imprimantes", "Gérer le stock filament", "Activer / désactiver la surveillance")) { _, choice ->
                 when (choice) {
                     0 -> showHomeAssistantConfigDialog()
-                    1 -> showSlicerSettings()
+                    1 -> showSlicerConnectionDialog()
                     2 -> showPrinterProfiles()
                     3 -> showFilamentInventory()
                     4 -> toggleMonitoring()
@@ -1320,11 +1322,8 @@ class MainActivity : Activity() {
         thread {
             val statusHttp = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
             val details = try {
-                val req = Request.Builder().url("$base/health").get().build()
-                val json = statusHttp.newCall(req).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP " + response.code)
-                    JSONObject(response.body?.string().orEmpty())
-                }
+                val json = SlicerHandshake.json(statusHttp, SlicerHandshake.request(base, null, "/health"))
+                if (json.optString("engine") != "OrcaSlicer") throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE)
                 val health = "\nSlicer : " + (if (json.optBoolean("ok")) "service accessible" else "service dégradé") +
                     "\nMoteur : " + json.optString("engine", "inconnu") +
                     "\nVersion add-on : " + json.optString("addon_version", "inconnue") +
@@ -1339,20 +1338,17 @@ class MainActivity : Activity() {
                 } else try {
                     if (currentRefreshConnection() != connection || slicerBase() != base || isOfflineMode())
                         throw IOException("Connexion modifiée.")
-                    val profiles = statusHttp.newCall(slicerRequestFor(base, connection.token, SlicerMachineProfiles.profilesPath(machine))).execute().use { response ->
-                        if (!response.isSuccessful) throw IOException("HTTP " + response.code)
-                        SlicerMachineProfiles.parse(machine, JSONObject(response.body?.string().orEmpty()))
-                    }
+                    val profiles = loadSlicerProfiles(SlicerSession(machine, base, connection))
                     "\nAuthentification : confirmée" +
                         "\nMachine active : " + profiles.machine +
                         "\nProfils qualité : " + profiles.processes.size +
                         "\nProfils filament : " + profiles.filaments.size +
                         "\nTranchage : opérationnel pour cette machine"
                 } catch (e: Exception) {
-                    "\nMachine active : $machine\nTranchage : non confirmé (" + (e.message ?: "erreur réseau") + ")"
+                    "\nMachine active : $machine\nTranchage : non confirmé (" + slicerError(e) + ")"
                 }
                 health + profileStatus
-            } catch (e: Exception) { "\nSlicer : configuré, indisponible (" + (e.message ?: "erreur réseau") + ")" }
+            } catch (e: Exception) { "\nSlicer : configuré, indisponible (" + slicerError(e) + ")" }
             runOnUiThread {
                 if (isFinishing || isDestroyed || currentRefreshConnection() != connection || slicerBase() != base || expectedSlicerMachine() != machine) return@runOnUiThread
                 android.app.AlertDialog.Builder(this).setTitle(title)
@@ -3508,6 +3504,7 @@ class MainActivity : Activity() {
             return
         }
 
+        val previousHaHost = host
         host = newHost
         prefs.edit()
             .putString("host", newHost)
@@ -3516,7 +3513,7 @@ class MainActivity : Activity() {
             .apply()
 
         tokenInput.setText(token)
-        syncActivePrinterProfileConnection(host, token)
+        syncActivePrinterProfileConnection(host, token, previousHaHost)
 
         buildUi()
         refresh()
@@ -3529,7 +3526,10 @@ class MainActivity : Activity() {
      * connection. This prevents a later profile activation from restoring an
      * outdated HA token and breaking Slicer SSO.
      */
-    private fun syncActivePrinterProfileConnection(newHost: String, newToken: String) {
+    private fun syncActivePrinterProfileConnection(newHost: String, newToken: String, previousHaHost: String) {
+        val savedSlicer = SlicerConnection.afterHaChange(prefs.getString("slicer_url", ""), previousHaHost, newHost,
+            slicerOverrideMode())
+        prefs.edit().putString("slicer_url", savedSlicer).apply()
         val activeName = prefs.getString("active_printer_profile", "")?.trim().orEmpty()
         if (activeName.isBlank()) return
 
@@ -3541,6 +3541,8 @@ class MainActivity : Activity() {
             if (profile.optString("name").equals(activeName, ignoreCase = true)) {
                 if (profile.optString("ha_host").trimEnd('/') != newHost.trimEnd('/')) {
                     profile.remove("entities"); profile.remove("ha_device_id"); profile.put("isolated_entities", true)
+                    profile.put("slicer_url", SlicerConnection.afterHaChange(profile.optString("slicer_url"),
+                        profile.optString("ha_host"), newHost, profileSlicerOverrideMode(profile)))
                 }
                 profile.put("ha_host", newHost)
                 profile.put("ha_token", newToken)
@@ -4618,6 +4620,7 @@ class MainActivity : Activity() {
                             .put("host", prefs.getString("host", ""))
                             .put("token", prefs.getString("token", ""))
                             .put("slicer_url", prefs.getString("slicer_url", ""))
+                            .put("slicer_url_explicit", slicerOverrideMode())
                             .put("filament_inventory", JSONArray(prefs.getString("filament_inventory", "[]") ?: "[]"))
                             .put("app_data", appData)
                             .put("transform_history", JSONArray(transformHistory))
@@ -5172,9 +5175,8 @@ class MainActivity : Activity() {
         val selectedHost = profile.optString("ha_host").trim().trimEnd('/')
         val selectedToken = profile.optString("ha_token")
         val selectedSlicerUrl = profile.optString("slicer_url").trim().trimEnd('/')
-        if (selectedName.isBlank() || !isAllowedHomeAssistantUrl(selectedHost) || selectedToken.isBlank() ||
-            (selectedSlicerUrl.isNotBlank() && !isAllowedSlicerUrl(selectedSlicerUrl))) {
-            val error = "Profil incomplet ou invalide : vérifie Home Assistant et le slicer dans la gestion des imprimantes."
+        if (selectedName.isBlank() || !isAllowedHomeAssistantUrl(selectedHost) || selectedToken.isBlank()) {
+            val error = "Profil Home Assistant incomplet ou invalide. L’adresse du slicer se configure séparément."
             message(error)
             if (fromTile) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
             return false
@@ -5192,6 +5194,9 @@ class MainActivity : Activity() {
             .putString("host", selectedHost)
             .putString("token", selectedToken)
             .putString("slicer_url", selectedSlicerUrl)
+            .apply {
+                profileSlicerOverrideMode(profile)?.let { putBoolean("slicer_url_explicit", it) } ?: remove("slicer_url_explicit")
+            }
             .remove("slicer_token")
             .putString("active_printer_profile", selectedName)
             .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
@@ -5681,13 +5686,14 @@ class MainActivity : Activity() {
                     if (next != null) {
                         activatePrinterProfile(next)
                     } else {
-                        host = "http://100.119.86.121:80"
+                        host = ""
                         prefs.edit()
                             .remove("active_printer_profile")
                             .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
                             .putString("host", host)
                             .putString("token", "")
                             .putString("slicer_url", "")
+                            .remove("slicer_url_explicit")
                             .putString("slicer_token", "")
                             .putBoolean("monitor_enabled", false)
                             .apply()
@@ -5862,6 +5868,7 @@ class MainActivity : Activity() {
                     .put("ha_host", newHost)
                     .put("ha_token", newToken)
                     .put("slicer_url", selectedSlicerUrl)
+                    .put("slicer_url_explicit", if (model.id == "kobra_x") slicerOverrideMode() else false)
                     .put("isolated_entities", true)
                 current.put(profile)
                 prefs.edit().putString("printer_profiles", current.toString()).apply()
@@ -5942,6 +5949,7 @@ class MainActivity : Activity() {
                 .put("ha_host", currentHost)
                 .put("ha_token", currentHaToken)
                 .put("slicer_url", currentSlicerUrl)
+                .put("slicer_url_explicit", slicerOverrideMode())
                 .put("isolated_entities", true)
         }
 
@@ -6024,7 +6032,8 @@ class MainActivity : Activity() {
                         .putString("host", profile.optString("ha_host"))
                         .putString("token", profile.optString("ha_token"))
                         .putString("slicer_url", profile.optString("slicer_url"))
-                                    .putString("active_printer_profile", profile.optString("name"))
+                        .apply { profileSlicerOverrideMode(profile)?.let { putBoolean("slicer_url_explicit", it) } ?: remove("slicer_url_explicit") }
+                        .putString("active_printer_profile", profile.optString("name"))
                         .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
                         .apply()
                     addDialog.dismiss()
@@ -6159,16 +6168,145 @@ class MainActivity : Activity() {
 
     private fun loadSlicerProfiles(session: SlicerSession): SlicerMachineProfiles.Remote {
         if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
-        if (!isAllowedSlicerUrl(session.base) || session.connection.token.isBlank())
-            throw IOException("Connecte-toi à Home Assistant et vérifie l’adresse du slicer.")
-        return http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
-            .newCall(slicerRequestFor(session.base, session.connection.token, SlicerMachineProfiles.profilesPath(session.machine))).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw IOException("Profils de cette machine indisponibles (HTTP ${response.code}). Mets à jour le module slicer.")
-                val profiles = SlicerMachineProfiles.parse(session.machine, JSONObject(body))
-                if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
-                profiles
+        val req = SlicerHandshake.request(session.base, session.connection.token, SlicerMachineProfiles.profilesPath(session.machine))
+        val data = SlicerHandshake.json(http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build(), req, profiles = true)
+        val profiles = try { SlicerMachineProfiles.parse(session.machine, data) }
+            catch (_: Exception) { throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE) }
+        if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+        return profiles
+    }
+
+    private fun slicerError(error: Throwable): String =
+        if (error is SlicerHandshake.Failure) SlicerHandshake.caption(error.problem, error.status, appLanguage == "en")
+        else maintenanceText("Connexion ou profil non confirmé. Vérifie la configuration du slicer.",
+            "Connection or profile unverified. Check the slicer configuration.")
+
+    private fun showSlicerConnectionDialog() {
+        val connection = currentRefreshConnection()
+        val selectedProfile = activePrinterProfile()
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        val automatic = SlicerConnection.automatic(connection.host)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "Le module standard est accessible directement sur le port 8098 (HTTP privé/Tailscale), indépendamment de l’interface web Home Assistant.",
+            "The standard add-on is reachable directly on port 8098 (private/Tailscale HTTP), independently of the Home Assistant web interface."), secondary = true)
+        SlicerSettingsViews.title(panel, maintenanceText("Adresse automatique : ", "Automatic address: ") +
+            automatic.ifBlank { maintenanceText("indisponible", "unavailable") }, secondary = true)
+        val address = EditText(context).apply {
+            hint = "http://adresse-IP-locale:8098"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            val stored = prefs.getString("slicer_url", "").orEmpty()
+            setText(stored)
+        }
+        panel.addView(address)
+        SlicerSettingsViews.title(panel, maintenanceText("Laisse vide pour l’adresse automatique. Le jeton Home Assistant actif est réutilisé : aucun second jeton.",
+            "Leave blank for the automatic address. The active Home Assistant token is reused: no second token."), secondary = true)
+        val dialog = builder.setTitle(maintenanceText("Connexion au slicer", "Slicer connection"))
+            .setView(ScrollView(context).apply { addView(panel) })
+            .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+            .setNeutralButton(maintenanceText("Tester sans modifier", "Test without changing")) { _, _ ->
+                if (currentRefreshConnection() == connection) showSlicerConnectionDiagnostic()
             }
+            .setPositiveButton(maintenanceText("Enregistrer et tester", "Save and test"), null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = address.text.toString().trim().trimEnd('/')
+                val explicit = value.isNotBlank()
+                if (explicit && !SlicerConnection.allowed(value)) {
+                    address.error = maintenanceText("IPv4 privée/Tailscale sur le port 8098 uniquement.", "Private/Tailscale IPv4 on port 8098 only.")
+                    return@setOnClickListener
+                }
+                if (currentRefreshConnection() != connection || !sameProfile(activePrinterProfile(), selectedProfile)) {
+                    message(maintenanceText("Profil modifié. Recommence.", "Profile changed. Try again.")); dialog.dismiss(); return@setOnClickListener
+                }
+                val all = readPrinterProfiles()
+                val editor = prefs.edit().putString("slicer_url", value).putBoolean("slicer_url_explicit", explicit).remove("slicer_token")
+                if (selectedProfile != null) {
+                    var matched = false
+                    for (i in 0 until all.length()) {
+                        val item = all.optJSONObject(i) ?: continue
+                        if (sameProfile(item, selectedProfile)) {
+                            item.put("slicer_url", value).put("slicer_url_explicit", explicit)
+                            matched = true
+                        }
+                    }
+                    if (!matched) { message(maintenanceText("Profil modifié. Recommence.", "Profile changed. Try again.")); return@setOnClickListener }
+                    editor.putString("printer_profiles", all.toString())
+                }
+                editor.apply()
+                dialog.dismiss()
+                showSlicerConnectionDiagnostic()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showSlicerConnectionDiagnostic() {
+        if (isOfflineMode()) { message(maintenanceText("Désactive le mode hors ligne pour tester la connexion.", "Disable offline mode to test the connection.")); return }
+        val connection = currentRefreshConnection()
+        val base = slicerBase()
+        val machine = expectedSlicerMachine()
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Vérification de Home Assistant et du slicer…", "Checking Home Assistant and slicer…"))
+            setCancelable(false); show()
+        }
+        fun stillCurrent() = !isFinishing && !isDestroyed && !isOfflineMode() &&
+            currentRefreshConnection() == connection && slicerBase() == base && expectedSlicerMachine() == machine
+        thread {
+            val client = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            val lines = mutableListOf<String>()
+            val ha = try {
+                if (!stillCurrent() || !isAllowedHomeAssistantUrl(connection.host) || !SlicerHandshake.tokenValid(connection.token))
+                    maintenanceText("configuration invalide", "invalid configuration")
+                else client.newCall(Request.Builder().url(connection.host + "/api/").header("Authorization", "Bearer ${connection.token}")
+                    .header("Accept", "application/json").get().build()).execute().use {
+                    if (it.isSuccessful && SlicerHandshake.haApiConfirmed(it.body?.string().orEmpty()))
+                        maintenanceText("authentification confirmée", "authentication verified")
+                    else if (it.isSuccessful) maintenanceText("réponse HA non reconnue", "unrecognized HA response")
+                    else maintenanceText("refus ou API indisponible", "rejected or API unavailable") + " (HTTP ${it.code})"
+                }
+            } catch (_: Exception) { maintenanceText("connexion non confirmée", "connection unverified") }
+            lines += "Home Assistant : $ha"
+            var healthOk = false
+            try {
+                if (!stillCurrent()) throw IOException("Profile changed")
+                val health = SlicerHandshake.json(client, SlicerHandshake.request(base, null, "/health"))
+                val version = health.optString("addon_version").takeIf { it.matches(Regex("^[a-zA-Z0-9._-]{1,32}$")) }.orEmpty()
+                if (health.optString("engine") != "OrcaSlicer") throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE)
+                healthOk = true
+                lines += maintenanceText("Module direct : accessible", "Direct add-on: reachable") + if (version.isNotBlank()) " · $version" else ""
+                if (!health.optBoolean("ok")) lines += maintenanceText("Moteur ou profils par défaut dégradés.", "Default engine or profiles degraded.")
+            } catch (e: Exception) { lines += maintenanceText("Module direct : ", "Direct add-on: ") + slicerError(e) }
+            if (healthOk && stillCurrent()) {
+                try {
+                    // Verify the exact selected machine if one exists, otherwise verify the authenticated inventory only.
+                    if (machine != null) {
+                        val result = loadSlicerProfiles(SlicerSession(machine, base, connection))
+                        lines += maintenanceText("Authentification slicer : confirmée", "Slicer authentication: verified")
+                        lines += "${result.machine} · ${result.processes.size} " + maintenanceText("qualités", "qualities") +
+                            " · ${result.filaments.size} " + maintenanceText("filaments", "filaments")
+                    } else {
+                        val inventory = SlicerHandshake.json(client, SlicerHandshake.request(base, connection.token, "/api/machines"))
+                        if (!inventory.optBoolean("machine_selection") || inventory.optJSONArray("machines") == null)
+                            throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE)
+                        lines += maintenanceText("Authentification slicer : confirmée", "Slicer authentication: verified")
+                        lines += maintenanceText("Aucun profil FDM exact pour l’imprimante active.", "No exact FDM profile for the active printer.")
+                    }
+                } catch (e: Exception) { lines += maintenanceText("API authentifiée : ", "Authenticated API: ") + slicerError(e) }
+            }
+            runOnUiThread {
+                waiting.dismiss()
+                if (!stillCurrent()) return@runOnUiThread
+                val result = android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Diagnostic slicer", "Slicer diagnostics"))
+                    .setMessage(lines.joinToString("\n\n"))
+                    .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+                    .setNeutralButton(maintenanceText("Configurer", "Configure")) { _, _ -> showSlicerConnectionDialog() }
+                    .setPositiveButton(maintenanceText("Réessayer", "Retry")) { _, _ -> showSlicerConnectionDiagnostic() }
+                result.show()
+            }
+        }
     }
 
     /** Choose only an exact profile reported by the authenticated server; no inferred substitute diameter. */
@@ -6185,10 +6323,8 @@ class MainActivity : Activity() {
         thread {
             val result = runCatching {
                 val remote = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
-                    .newCall(slicerRequestFor(session.base, session.connection.token, "/api/machines")).execute().use { response ->
-                        if (!response.isSuccessful) throw IOException("Inventaire indisponible (HTTP ${response.code}). Mets à jour le module slicer.")
-                        SlicerMachineProfiles.parseAvailable(model, JSONObject(response.body?.string().orEmpty()))
-                    }
+                    .let { client -> SlicerMachineProfiles.parseAvailable(model,
+                        SlicerHandshake.json(client, SlicerHandshake.request(session.base, session.connection.token, "/api/machines"))) }
                 if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
                 remote
             }
@@ -6219,7 +6355,8 @@ class MainActivity : Activity() {
                     dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = selected >= 0
                 }, onFailure = {
                     android.app.AlertDialog.Builder(this).setTitle("Buses indisponibles")
-                        .setMessage(it.message ?: "Inventaire non vérifié.").setPositiveButton("Fermer", null).show()
+                        .setMessage(slicerError(it)).setNeutralButton(maintenanceText("Connexion", "Connection")) { _, _ -> showSlicerConnectionDialog() }
+                        .setPositiveButton("Fermer", null).show()
                 })
             }
         }
@@ -6246,9 +6383,9 @@ class MainActivity : Activity() {
                     onFailure = {
                         android.app.AlertDialog.Builder(this)
                             .setTitle("Slicer · ${session.machine}")
-                            .setMessage(it.message ?: "Profils slicer indisponibles.")
+                            .setMessage(slicerError(it))
                             .setNegativeButton("Fermer", null)
-                            .setNeutralButton("Choisir la buse") { _, _ -> showSlicerNozzlePicker(openSettings = true) }
+                            .setNeutralButton(maintenanceText("Connexion", "Connection")) { _, _ -> showSlicerConnectionDialog() }
                             .setPositiveButton("Réessayer") { _, _ -> showSlicerSettings() }.show()
                     })
             }
@@ -6312,6 +6449,9 @@ class MainActivity : Activity() {
         }
         panel.addView(slicerConnectionStatus)
         hint("Authentification Home Assistant automatique")
+        panel.addView(action(maintenanceText("Configurer / tester la connexion", "Configure / test connection"), false) {
+            settingsDialog?.dismiss(); showSlicerConnectionDialog()
+        })
         val processNames = initialProfiles.processes.toMutableList()
         val processAdapter = ArrayAdapter(dialogContext, android.R.layout.simple_spinner_dropdown_item, processNames)
         val process = Spinner(dialogContext).apply {
@@ -6362,7 +6502,9 @@ class MainActivity : Activity() {
                         slicerConnectionStatus.text = "Non vérifié"
                         slicerConnectionStatus.setTextColor(Color.RED)
                         android.app.AlertDialog.Builder(this).setTitle("Profils indisponibles")
-                            .setMessage(it.message ?: "Impossible d’actualiser les profils.").setPositiveButton("OK", null).show()
+                            .setMessage(slicerError(it)).setNeutralButton(maintenanceText("Connexion", "Connection")) { _, _ ->
+                                settingsDialog?.dismiss(); showSlicerConnectionDialog()
+                            }.setPositiveButton("OK", null).show()
                     })
                 }
             }
@@ -6556,7 +6698,7 @@ class MainActivity : Activity() {
                     message("Prix du filament invalide. Indique une valeur entre 0 et 1000 €/kg.")
                     return@setPositiveButton
                 }
-                prefs.edit().putString("slicer_url", base).remove("slicer_token")
+                prefs.edit().remove("slicer_token")
                     .putString(key("slicer_process"), process.selectedItem.toString())
                     .putString(key("slicer_filament"), filament.selectedItem.toString())
                     .putString(key("slicer_nozzle_temperature"), nozzleTemperature.selectedItem.toString())
@@ -6629,7 +6771,13 @@ class MainActivity : Activity() {
 
     private fun isAllowedSlicerUrl(value: String): Boolean = SlicerConnection.allowed(value)
 
-    private fun slicerBase(): String = SlicerConnection.base(prefs.getString("slicer_url", ""), host)
+    private fun slicerOverrideMode(): Boolean? =
+        if (prefs.contains("slicer_url_explicit")) prefs.getBoolean("slicer_url_explicit", false) else null
+
+    private fun profileSlicerOverrideMode(profile: JSONObject): Boolean? =
+        if (profile.has("slicer_url_explicit")) profile.optBoolean("slicer_url_explicit") else null
+
+    private fun slicerBase(): String = SlicerConnection.base(prefs.getString("slicer_url", ""), host, slicerOverrideMode())
 
     private fun slicerRequest(path: String, method: String = "GET", body: RequestBody? = null): Request =
         slicerRequestFor(slicerBase(), prefs.getString("token", "").orEmpty(), path, method, body)
@@ -6639,6 +6787,7 @@ class MainActivity : Activity() {
         if (!isAllowedSlicerUrl(base)) {
             throw IOException("URL du slicer non autorisée : réseau privé/Tailscale requis sur le port 8098.")
         }
+        if (!SlicerHandshake.tokenValid(token)) throw SlicerHandshake.Failure(SlicerHandshake.Problem.INVALID_TOKEN)
         return Request.Builder().url(base + path).header("Authorization", "Bearer $token")
             .header("Accept", "application/json").method(method, body).build()
     }
@@ -6975,7 +7124,7 @@ class MainActivity : Activity() {
                     }
                     sendButton.isEnabled = sameConnection() && printerIsConnected && verifiedRefreshConnection == sliceConnection && isKobraXPrinterSelected()
                     resultPanel.addView(sendButton)
-                    val previewButton = action("Aperçu du G-code", false) {
+                    val previewButton = action(GcodePreviewLabels.button(GcodePreviewLabels.Origin.SLICED, appLanguage == "en"), false) {
                         if (!switchingPlate) previewLocalGcode(gcodeFile)
                     }
                     val saveButton = action("Enregistrer", false) {
@@ -7089,10 +7238,10 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     if (preview.segments.isEmpty()) message("Aucun déplacement exploitable dans ce G-code.")
-                    else GcodePreviewDialog(this, preview).show()
+                    else GcodePreviewDialog(this, preview, GcodePreviewLabels.Origin.SLICED, appLanguage == "en").show()
                 }
             } catch (e: Exception) {
-                runOnUiThread { message("Aperçu impossible : ${e.message}") }
+                runOnUiThread { message(maintenanceText("Visualisation du modèle tranché impossible : ", "Unable to visualize sliced model: ") + e.message) }
             }
         }
     }
@@ -7391,7 +7540,7 @@ class MainActivity : Activity() {
             android.app.AlertDialog.Builder(this)
                 .setTitle(item.optString("model", "G-code"))
                 .setMessage("Machine : ${item.optString("machine").ifBlank { "non enregistrée" }}\nPlateau $plate · ${file.length() / 1024} Ko\nG-code disponible. Aucune commande ne sera envoyée à l’imprimante." + (archivePath?.let { "\nArchive : $it" } ?: ""))
-                .setNeutralButton("Aperçu") { _, _ -> previewLocalGcode(file) }
+                .setNeutralButton(GcodePreviewLabels.button(GcodePreviewLabels.Origin.SLICED, appLanguage == "en")) { _, _ -> previewLocalGcode(file) }
                 .setPositiveButton("Enregistrer") { _, _ -> saveGcodeToDevice(file) }
                 .setNegativeButton("Fermer", null).show()
         }
@@ -7454,7 +7603,7 @@ class MainActivity : Activity() {
                     if (preview.segments.isEmpty()) {
                         message("Aucun déplacement exploitable trouvé dans ce G-code.")
                     } else {
-                        GcodePreviewDialog(this, preview).show()
+                        GcodePreviewDialog(this, preview, GcodePreviewLabels.Origin.IMPORTED, appLanguage == "en").show()
                         message("Aperçu G-code chargé : ${preview.layerCount} couches.")
                     }
                 }
@@ -7679,9 +7828,9 @@ class MainActivity : Activity() {
         if (isOfflineMode()) { message("Mode hors ligne : configuration IA consultable, mais aucun test réseau n'est lancé."); }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 8) }
         val url = EditText(this).apply {
-            hint = "http://192.168.1.30:11434"
+            hint = "http://adresse-IP-locale:11434"
             setSingleLine(true)
-            setText(prefs.getString("local_ai_url", "http://192.168.1.30:11434"))
+            setText(prefs.getString("local_ai_url", ""))
         }
         val model = EditText(this).apply {
             hint = "Nom exact du modèle Ollama installé (vision pour caméra)"
@@ -7712,7 +7861,7 @@ class MainActivity : Activity() {
 
     fun requestLocalAiAdvice(metrics: JSONObject, onResult: (String) -> Unit) {
         if (isOfflineMode()) { onResult("Mode hors ligne : l'assistant IA local n'a pas été contacté."); return }
-        val base = (prefs.getString("local_ai_url", "http://192.168.1.30:11434") ?: "").trim().trimEnd('/')
+        val base = (prefs.getString("local_ai_url", "") ?: "").trim().trimEnd('/')
         val model = (prefs.getString("local_ai_model", "") ?: "").trim()
         if (!isAllowedLocalAiUrl(base)) {
             onResult("Adresse Ollama refusée : le serveur doit être sur une IP privée, localhost, un nom .local ou Tailscale.")
@@ -8086,7 +8235,7 @@ class MainActivity : Activity() {
                         val uri = android.net.Uri.fromFile(file)
                         android.app.AlertDialog.Builder(this@MainActivity)
                             .setTitle(file.name)
-                            .setItems(arrayOf("Analyser", "Visualiser couche par couche")) { _, choice ->
+                            .setItems(arrayOf(maintenanceText("Analyser", "Analyze"), GcodePreviewLabels.button(GcodePreviewLabels.Origin.IMPORTED, appLanguage == "en"))) { _, choice ->
                                 if (choice == 0) analyzeGcode(uri) else previewGcode(uri)
                             }
                             .setNegativeButton("Annuler", null)
@@ -8338,7 +8487,7 @@ class MainActivity : Activity() {
         val target = selectedCameraTarget() ?: run { message("Caméra non associée."); return }
         if (!requirePrinterConnection()) return
         if (isOfflineMode()) { message("Mode hors ligne activé : analyse caméra indisponible."); return }
-        val base = (prefs.getString("local_ai_url", "http://192.168.1.30:11434") ?: "").trim().trimEnd('/')
+        val base = (prefs.getString("local_ai_url", "") ?: "").trim().trimEnd('/')
         val model = (prefs.getString("local_ai_model", "") ?: "").trim()
         if (!isAllowedLocalAiUrl(base)) {
             message("Adresse Ollama refusée : un serveur strictement local ou Tailscale est requis.")

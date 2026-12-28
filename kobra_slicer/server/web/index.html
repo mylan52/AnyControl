@@ -5,6 +5,8 @@
   <base href="__INGRESS_BASE__">
   <title>Any Control · Atelier</title>
   <link rel="stylesheet" href="web/style.css">
+  <script defer src="web/transfer.js"></script>
+  <script defer src="web/model-preview.js"></script>
   <script defer src="web/app.js"></script>
 </head>
 <body>
@@ -20,12 +22,21 @@
       <article><span>Stockage disponible</span><strong id="storage">—</strong><small id="capacity">Sur le serveur</small></article>
     </section>
     <nav class="tabs" aria-label="Navigation">
+      <button type="button" class="tab" data-page="printers">Imprimantes <span id="printers-tab-count"></span></button>
       <button type="button" class="tab selected" data-page="slice" aria-current="page">Trancher</button>
       <button type="button" class="tab" data-page="jobs">Historique</button>
       <button type="button" class="tab" data-page="archives">Archives G-code</button>
       <button type="button" class="tab" data-page="profiles">Profils</button>
     </nav>
     <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
+    <section id="printers" class="page" hidden>
+      <article class="card">
+        <div class="section-head"><div><h2>Mes imprimantes</h2><p>Appareils Anycubic détectés automatiquement dans Home Assistant. Consultation uniquement.</p></div><button id="reload-printers" class="secondary" type="button">↻ Actualiser</button></div>
+        <p id="printers-status" role="status" aria-live="polite" class="muted">Recherche des imprimantes…</p>
+        <div id="printers-list" class="printers-grid"></div>
+        <p class="muted printers-note">Données de l’intégration Home Assistant, actualisées toutes les 15 secondes sur cet onglet. Un état indisponible ne prouve pas que la machine est éteinte. Les profils de tranchage n’indiquent pas la buse physiquement installée.</p>
+      </article>
+    </section>
     <section id="slice" class="page">
       <div class="grid">
         <article class="card">
@@ -38,6 +49,20 @@
           <div id="file-info" class="file-info">Aucun modèle sélectionné</div>
           <button type="button" id="upload" disabled>Importer</button>
           <div id="import-status" class="muted" aria-live="polite"></div>
+          <section id="model-preview" class="preview" hidden aria-label="Visualisateur 3D">
+            <h3>Aperçu interactif 3D</h3>
+            <p id="preview-status" class="muted" role="status">Importez un modèle pour l’afficher.</p>
+            <canvas id="model-preview-canvas" tabindex="0" aria-label="Modèle 3D : glisser ou utiliser les flèches pour tourner, molette ou pincement pour zoomer"></canvas>
+            <small>Glissez pour tourner, utilisez la molette ou pincez pour zoomer.</small>
+            <div class="preview-controls">
+              <button id="preview-zoom-out" type="button" class="secondary" aria-label="Zoom arrière">−</button>
+              <button id="preview-zoom-in" type="button" class="secondary" aria-label="Zoom avant">+</button>
+              <button id="preview-top" type="button" class="secondary">Dessus</button>
+              <button id="preview-reset" type="button" class="secondary">Recentrer</button>
+            </div>
+            <label>Afficher un plateau<select id="preview-plate" disabled><option value="0">Projet complet</option></select></label>
+            <p id="preview-info" class="preview-info"></p><small id="preview-notes"></small>
+          </section>
         </article>
         <article class="card">
           <div class="section-head"><div class="step">02</div><div><h2>Réglages d’impression</h2><p>Seuls les profils compatibles avec la machine sont proposés.</p></div></div>
@@ -82,6 +107,28 @@
       <article class="card"><div class="section-head"><div><h2>Catalogue des profils FDM</h2><p>Inventaire réellement installé sur ce serveur.</p></div></div><label>Rechercher un modèle<input type="search" id="search" placeholder="Ex. Kobra X, 0.6"></label><div id="profiles-list" class="list"></div></article>
     </section>
   </main>
+  <dialog id="transfer-dialog" aria-labelledby="transfer-title">
+    <article class="transfer-panel">
+      <div class="section-head"><div><h2 id="transfer-title">Envoyer à une imprimante</h2><p id="transfer-info">Contrôle du fichier…</p></div><button id="transfer-close" type="button" class="secondary">Fermer</button></div>
+      <div id="transfer-status" role="status" aria-live="polite" class="notice"></div>
+      <section id="transfer-network" hidden>
+        <p>Transfert seul, sans démarrage. Active « Allow slicer uploads » dans les options Anycubic de l’imprimante cible.</p>
+        <label>Jeton administrateur Home Assistant (utilisé uniquement dans cette fenêtre)
+          <input id="transfer-token" type="password" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Jeton Home Assistant"></label>
+        <button id="transfer-discover" type="button" class="secondary">Détecter les imprimantes compatibles</button>
+        <label>Imprimante détectée<select id="transfer-device"><option value="">-- Choisir --</option></select></label>
+        <details><summary>Renseigner le numéro de série manuellement</summary><label>Numéro de série Anycubic<input id="transfer-serial" type="text" autocomplete="off" maxlength="64"></label></details>
+        <button id="transfer-check" type="button" class="secondary">Vérifier la cible</button>
+        <label class="check"><input id="transfer-confirm" type="checkbox" disabled> Je confirme le modèle, le diamètre de buse physique, le filament et la destination. Ne pas démarrer l’impression.</label>
+        <button id="transfer-send" type="button" disabled>Transférer uniquement</button>
+        <p class="muted">Ne réessaie pas automatiquement si le résultat est ambigu. Vérifie le fichier sur l’écran de l’imprimante.</p>
+      </section>
+      <section id="transfer-fallback">
+        <h3>Autre méthode</h3><p id="transfer-export-info"></p><div id="transfer-links" class="actions"></div>
+        <p class="muted">Vérifie le G-code avant impression. Pour un modèle non pris en charge par Home Assistant, utilise le fichier original dans Anycubic Slicer Next et le mode LAN officiel, ou une clé USB selon le manuel.</p>
+      </section>
+    </article>
+  </dialog>
   <footer>Any Control · Accès sécurisé par Home Assistant · Aucun ordre envoyé à l’imprimante</footer>
 </body>
 </html>
