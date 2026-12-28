@@ -13,6 +13,29 @@ try{
  await page.goto(base);
  await eventually(async()=>await page.locator("#machine-count").innerText()==="45");
  await eventually(async()=>await page.locator("#quality option").count()>0);
+ await page.click('[data-page="printers"]');
+ await eventually(async()=>await page.locator(".printer-tile").count()===3);
+ const kx=page.locator(".printer-tile").filter({hasText:"Kobra X de démonstration"});
+ const k4=page.locator(".printer-tile").filter({hasText:"Kobra 4 de démonstration"});
+ assert((await kx.innerText()).includes("42 %") && (await kx.innerText()).includes("215 °C"));
+ assert((await k4.innerText()).includes("Hors ligne") && !(await k4.innerText()).includes("215 °C"));
+ assert(await page.locator(".printer-tile img").count()===3);
+ await eventually(async()=>await page.locator(".printer-tile img").evaluateAll(images=>images.every(i=>i.complete&&i.naturalWidth>0)));
+ await kx.locator("select").selectOption("Anycubic Kobra X 0.6 nozzle");
+ await page.click("#reload-printers");await eventually(async()=>await page.locator("#reload-printers").isEnabled());
+ assert.equal(await kx.locator("select").inputValue(),"Anycubic Kobra X 0.6 nozzle");
+ await page.screenshot({path:path.join(out,"printers-desktop.png"),fullPage:true});
+ await kx.getByRole("button",{name:"Trancher pour ce modèle"}).click();
+ await eventually(async()=>await page.locator("#machine").inputValue()==="Anycubic Kobra X 0.6 nozzle" && await page.locator("#quality option").count()>0);
+ // Fail closed on loss of connection, without presenting old states as live.
+ await page.route("**/web-api/printers",r=>r.fulfill({status:503,contentType:"application/json",body:JSON.stringify({detail:"Test indisponible"})}));
+ await page.click('[data-page="printers"]');
+ await eventually(async()=> (await page.locator("#printers-status").innerText()).includes("Détection indisponible"));
+ assert.equal(await page.locator(".printer-tile").count(),0);
+ await page.unroute("**/web-api/printers");
+ await page.click("#reload-printers");
+ await eventually(async()=>await page.locator(".printer-tile").count()===3);
+ await page.click('[data-page="slice"]');
  await page.selectOption("#machine","Anycubic Kobra X 0.4 nozzle");
  await eventually(async()=>await page.locator("#quality option").count()>0);
  await page.screenshot({path:path.join(out,"atelier-desktop.png"),fullPage:true});
@@ -92,12 +115,17 @@ try{
  await mobile.goto(base);await eventually(async()=>await mobile.locator("#machine-count").innerText()==="45");
  await eventually(async()=>await mobile.locator("#quality option").count()>0);
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await mobile.click('[data-page="printers"]');
+ await eventually(async()=>await mobile.locator(".printer-tile").count()===3);
+ assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await mobile.screenshot({path:path.join(out,"printers-mobile.png"),fullPage:true});
+ await mobile.click('[data-page="slice"]');
  await mobile.locator("#model").setInputFiles(path.join(input,"orca-test.stl"));
  await mobile.click("#upload");await eventually(async()=> (await mobile.locator("#preview-status").innerText()).includes("aperçu original"));
  await mobile.click("#preview-zoom-in");
 
  await mobile.screenshot({path:path.join(out,"atelier-mobile.png"),fullPage:true});
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({profilePairs:45,desktop:true,mobileDark:true,stlGcodeBytes:gcode.length,archivedBytesIdentical:true,multiPlate3mf:true,historyRecovery:true,transferMockConfirmed:true,unsupportedKobraXFallback:true,originalExport:true,interactivePreview:true,multiPlatePreview:true,pageErrors:errors}));
+ console.log(JSON.stringify({profilePairs:45,printersOverview:true,printerSelection:true,printerConnectionLoss:true,desktop:true,mobileDark:true,stlGcodeBytes:gcode.length,archivedBytesIdentical:true,multiPlate3mf:true,historyRecovery:true,transferMockConfirmed:true,unsupportedKobraXFallback:true,originalExport:true,interactivePreview:true,multiPlatePreview:true,pageErrors:errors}));
 }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);});
