@@ -1,3 +1,6 @@
+## 1.7.43-alpha
+- Affiche les températures de la buse et du plateau en °C dans État et progression, sur tous les profils. Conversion des unités déclarées °F/K et valeurs indisponibles sans unité. Données brutes et historique inchangés.
+
 ## 1.7.42-alpha
 - État et progression : le statut est affiché une seule fois, traduit dans la langue de l’application (« Au repos », « Impression en cours », « En pause »…).
 - Au repos, les données de l’ancienne impression (fichier, temps restant, progression, filament consommé) et la barre de progression sont masquées ; les températures et ventilateurs restent visibles.

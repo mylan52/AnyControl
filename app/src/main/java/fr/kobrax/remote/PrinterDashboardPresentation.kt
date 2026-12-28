@@ -45,7 +45,20 @@ internal object PrinterDashboardPresentation {
         return if (english) pair.second else pair.first
     }
 
-    fun render(values: Map<String, String>, english: Boolean = false): View {
+    private fun temperatureLabel(raw: String, unit: String?): String {
+        val value = raw.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: return "—"
+        // Anycubic native temperatures use Celsius; when HA declares another
+        // temperature unit, convert only the display, never the raw telemetry.
+        return when (unit.orEmpty().trim()) {
+            "", "°C", "℃" -> "${raw.trim()} °C"
+            "°F", "℉" -> String.format(Locale.ROOT, "%.1f °C", (value - 32.0) / 1.8)
+            "K" -> String.format(Locale.ROOT, "%.1f °C", value - 273.15)
+            else -> "—"
+        }
+    }
+
+    fun render(values: Map<String, String>, english: Boolean = false,
+               temperatureUnits: Map<String, String> = emptyMap()): View {
         val isResting = normalized(values["État"]) in resting
         val rows = mutableListOf<String>()
         fun label(key: String) = if (english) namesEn[key] ?: key else key
@@ -55,7 +68,11 @@ internal object PrinterDashboardPresentation {
         for ((key, raw) in values) {
             if (key == "État" || (isResting && key in jobFields)) continue
             val keyValue = normalized(raw)
-            val presented = if (keyValue in missing || (key != "Fichier" && keyValue in resting)) "—" else raw.trim()
+            val presented = when {
+                keyValue in missing || (key != "Fichier" && keyValue in resting) -> "—"
+                key == "Buse" || key == "Plateau" -> temperatureLabel(raw, temperatureUnits[key])
+                else -> raw.trim()
+            }
             rows.add("${label(key)} : $presented")
         }
         val reportedProgress = values["Progression"]?.trim()?.toDoubleOrNull()

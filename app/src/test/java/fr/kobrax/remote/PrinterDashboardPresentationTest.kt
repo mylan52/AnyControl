@@ -9,7 +9,7 @@ class PrinterDashboardPresentationTest {
             "Plateau" to "21.0", "Temps restant" to "0", "Fichier" to "previous.gcode",
             "Fin estimée" to "—", "Filament consommé" to "0.4")
         val presentation = PrinterDashboardPresentation.render(raw)
-        assertEquals("État : Au repos\nBuse : 25.0\nPlateau : 21.0", presentation.text)
+        assertEquals("État : Au repos\nBuse : 25.0 °C\nPlateau : 21.0 °C", presentation.text)
         assertFalse(presentation.showProgress)
         assertEquals("previous.gcode", raw["Fichier"])
         assertEquals("idle", raw["État"])
@@ -19,7 +19,7 @@ class PrinterDashboardPresentationTest {
         val raw = linkedMapOf("État" to " IDLE ", "Progression" to "unknown",
             "Buse" to "23", "Plateau" to "22", "Temps restant" to "unknown",
             "Fichier" to "unknown", "Filament consommé" to "unknown", "Ventilateur pièce" to "0")
-        assertEquals("État : Au repos\nBuse : 23\nPlateau : 22\nVentilateur pièce : 0",
+        assertEquals("État : Au repos\nBuse : 23 °C\nPlateau : 22 °C\nVentilateur pièce : 0",
             PrinterDashboardPresentation.render(raw).text)
         assertFalse(PrinterDashboardPresentation.render(raw).showProgress)
     }
@@ -32,6 +32,7 @@ class PrinterDashboardPresentationTest {
         assertTrue(active.text.contains("Impression en cours"))
         assertTrue(active.text.contains("Fichier : actual.gcode"))
         assertTrue(active.text.contains("Progression : 42"))
+        assertTrue(active.text.contains("Buse : 220 °C"))
         raw["État"] = "paused"
         val paused = PrinterDashboardPresentation.render(raw)
         assertTrue(paused.showProgress)
@@ -48,6 +49,25 @@ class PrinterDashboardPresentationTest {
         assertFalse(view.text.contains("idle"))
     }
 
+    @Test fun declaredTemperatureUnitsAreRespectedAndConvertedToCelsius() {
+        val raw = linkedMapOf("Buse" to "212", "Plateau" to "293.15")
+        val view = PrinterDashboardPresentation.render(raw, temperatureUnits = mapOf("Buse" to "°F", "Plateau" to "K"))
+        assertEquals("Buse : 100.0 °C\nPlateau : 20.0 °C", view.text)
+        assertEquals("212", raw["Buse"])
+        assertEquals("293.15", raw["Plateau"])
+        assertEquals("Buse : 25.5 °C", PrinterDashboardPresentation.render(mapOf("Buse" to "25.5"),
+            temperatureUnits = mapOf("Buse" to "℃")).text)
+    }
+
+    @Test fun invalidTemperaturesHaveNoMisleadingUnit() {
+        for (invalid in listOf("unknown", "unavailable", "NaN", "Infinity", "", "idle")) {
+            assertEquals("Buse : —", PrinterDashboardPresentation.render(mapOf("Buse" to invalid)).text)
+        }
+        assertEquals("Plateau : —", PrinterDashboardPresentation.render(mapOf("Plateau" to "70"),
+            temperatureUnits = mapOf("Plateau" to "%")).text)
+        assertEquals("Plateau : 0 °C", PrinterDashboardPresentation.render(mapOf("Plateau" to "0")).text)
+    }
+
     @Test fun unknownAndFaultStateRemainExplicit() {
         assertEquals("Erreur", PrinterDashboardPresentation.stateLabel("error"))
         assertEquals("Non vérifié", PrinterDashboardPresentation.stateLabel("unknown"))
@@ -57,7 +77,7 @@ class PrinterDashboardPresentationTest {
 
     @Test fun englishLocaleKeepsSingleIdleLabelAndFinishedIsNotIdle() {
         val idle = PrinterDashboardPresentation.render(linkedMapOf("État" to "idle", "Buse" to "23", "Fichier" to "old.gcode"), true)
-        assertEquals("Status : Idle\nNozzle : 23", idle.text)
+        assertEquals("Status : Idle\nNozzle : 23 °C", idle.text)
         assertFalse(idle.showProgress)
         val finished = PrinterDashboardPresentation.render(mapOf("État" to "finished", "Progression" to "100"))
         assertTrue(finished.showProgress)

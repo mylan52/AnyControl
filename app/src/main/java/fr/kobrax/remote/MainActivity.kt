@@ -3898,6 +3898,7 @@ class MainActivity : Activity() {
                     val entities = JSONObject(connection.entitiesJson)
                     val values = linkedMapOf<String, String>()
                     val temperatureValues = linkedMapOf<String, Float>()
+                    val temperatureUnits = linkedMapOf<String, String>()
                     val fields = linkedMapOf(
                         "État" to "status",
                         "Progression" to "progress",
@@ -3917,8 +3918,12 @@ class MainActivity : Activity() {
                                 if (response.isSuccessful) {
                                     val obj = JSONObject(response.body?.string().orEmpty())
                                     values[label] = obj.optString("state", "—")
-                                    if (key in setOf("nozzle", "bed") && obj.optJSONObject("attributes")?.optString("unit_of_measurement") in setOf("°C", "℃"))
-                                        obj.optString("state").toFloatOrNull()?.takeIf { it.isFinite() }?.let { temperatureValues[key] = it }
+                                    if (key == "nozzle" || key == "bed") {
+                                        val unit = obj.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
+                                        temperatureUnits[label] = unit
+                                        if (unit in setOf("°C", "℃"))
+                                            obj.optString("state").toFloatOrNull()?.takeIf { it.isFinite() }?.let { temperatureValues[key] = it }
+                                    }
                                 }
                             }
                         } catch (_: Exception) {}
@@ -3936,7 +3941,7 @@ class MainActivity : Activity() {
                         showPrinterUnavailableVisual(!available)
                         statusText.setTextColor(Color.WHITE)
                         progress.progress = values["Progression"]?.toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: 0
-                        val presentation = PrinterDashboardPresentation.render(values, english = appLanguage == "en")
+                        val presentation = PrinterDashboardPresentation.render(values, english = appLanguage == "en", temperatureUnits = temperatureUnits)
                         statusText.text = if (values.isEmpty()) "Aucune entité de télémétrie configurée. Appuie sur « Configurer les entités Home Assistant »." else presentation.text
                         progress.visibility = if (available && presentation.showProgress) View.VISIBLE else View.GONE
                         if (available) {
@@ -3979,6 +3984,7 @@ class MainActivity : Activity() {
                 if (!apiResponse.isSuccessful) throw IOException("API Home Assistant " + apiResponse.code + " : " + apiBody)
                 haReachable = true
                 val result = linkedMapOf<String, String>()
+                val temperatureUnits = linkedMapOf<String, String>()
 
                 for ((name, entity) in ids) {
                     val response = http.newCall(
@@ -3991,7 +3997,11 @@ class MainActivity : Activity() {
                         throw IOException("HA ${response.code} : $raw")
                     }
 
-                    result[name] = JSONObject(raw).optString("state", "—")
+                    val stateObject = JSONObject(raw)
+                    result[name] = stateObject.optString("state", "—")
+                    if (name == "Buse" || name == "Plateau") {
+                        temperatureUnits[name] = stateObject.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
+                    }
                 }
                 if (!refreshStillCurrent(refreshId, connection)) throw IOException("Profil modifié.")
                 val maintenanceState = (result["État"] ?: "").trim().lowercase(java.util.Locale.ROOT)
@@ -4088,7 +4098,7 @@ class MainActivity : Activity() {
                     printerConnectionText.setTextColor(if (printerAvailable) Color.rgb(46, 190, 110) else Color.rgb(235, 166, 55))
                     updatePrinterConnection(printerAvailable)
                     showPrinterUnavailableVisual(!printerAvailable)
-                    val presentation = PrinterDashboardPresentation.render(result, english = appLanguage == "en")
+                    val presentation = PrinterDashboardPresentation.render(result, english = appLanguage == "en", temperatureUnits = temperatureUnits)
                     statusText.text = presentation.text
                     progress.visibility = if (printerAvailable && presentation.showProgress) View.VISIBLE else View.GONE
                     if (::completedPrintCountText.isInitialized) {
