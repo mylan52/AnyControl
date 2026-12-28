@@ -20,7 +20,7 @@
 
 [![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
 
-> **Latest alpha pair:** [Any Control 1.7.54-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.54-alpha) and **Any Slicer 0.6.20-alpha**. Install the APK from Releases or check for updates inside the app. The repository has been renamed to AnyControl; its identity, releases and history are unchanged. Existing Home Assistant store installations should keep their current repository entry (the original Git URL redirects); use the new URL for fresh installs. The release tag identifies the Android source; the add-on is distributed from the repository's main branch.
+> **Latest alpha pair:** [Any Control 1.7.54-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.54-alpha) and **Any Slicer 0.6.17-alpha**. Install the APK from Releases or check for updates inside the app. The repository has been renamed to AnyControl; its identity, releases and history are unchanged. Existing Home Assistant store installations should keep their current repository entry (the original Git URL redirects); use the new URL for fresh installs. The release tag identifies the Android source; the add-on is distributed from the repository's main branch.
 >
 > **Current scope:** one Home Assistant connection for all printers, local OrcaSlicer slicing, browser-based workshop, model and G-code previews, and supported printer workflows. Direct Anycubic LAN telemetry remains disabled. Upload and printing capabilities depend on the verified printer and integration; not all models support transfer.
 
@@ -78,7 +78,7 @@ The repository contains the Android application and the `kobra_slicer/` add-on. 
 - Provides printer status widgets, dark/light themes, tablet layout and optional background notifications.
 - Automatic printer camera and camera-light discovery using the exact Home Assistant device association; ambiguous candidates require confirmation.
 - Supports configurable Home Assistant camera previews, snapshots, local GIF timelapses and a local gallery.
-- Live camera streaming via Home Assistant when the verified printer camera supports it (HLS or multipart MJPEG). Open Camera → Live; HLS may have a short delay, and playback stops when leaving the viewer. Snapshots remain separately identified. Phone playback still needs real-device validation.
+- Live camera streaming via Home Assistant when the verified printer camera supports it (HLS or multipart MJPEG); playback stops when leaving the viewer. Snapshots remain separately identified.
 - Can optionally use a locally hosted Ollama vision model for informational camera analysis; AI output never controls the printer.
 - Keeps local print-event history, temperature samples, estimates and JSON export.
 - Includes filament inventory, a local G-code queue, notification preferences, quiet hours and optional PIN protection for sensitive controls.
@@ -88,11 +88,7 @@ The repository contains the Android application and the `kobra_slicer/` add-on. 
 
 - Runs OrcaSlicer 2.5.4 locally, with 45 validated machine/nozzle combinations across 22 FDM families.
 - Web workshop through Home Assistant Ingress: detected-printer list, printer selection, STL/3MF 3D preview, slicing settings, job history and download.
-- After slicing: interactive 3D G-code toolpath preview by exact plate and layer, including supports (show/hide), walls, infill, travel and verified tool colors. Also available in history and archives; large previews may be sampled. Read-only visualization, not a physical print validation.
 - Original 3MF multi-slot slicing for Kobra X 0.4 mm only: explicit common-material confirmation, retained colors/assignments and purge tower. Real OrcaSlicer tests covered 7 and 19 slots; no mixed-material inference or automatic multi-slot transfer.
-- Since 0.6.19-alpha, the web workshop explicitly asks whether to keep the deposited 3MF colors or slice in monochrome with the selected filament. Conversion uses a temporary copy and preserves the original and exact plate selection; unusual material assignments, custom color-change G-code and unsupported formats are refused. OrcaSlicer validated monochrome conversion with 2, 7 and 19 slots, including Kobra X and Kobra 4 0.4 mm.
-- 0.6.20-alpha also handles recognized Bambu Studio 2.9.1.70 project settings for single-color slicing, including the P2S three-slot schema. Known foreign hardware/process/filament settings are replaced by the selected Anycubic presets or the pinned OrcaSlicer default. Actual OrcaSlicer Kobra X and Kobra 4 tests used a synthetic three-slot project; ambiguous fields, custom tool changes and post-processing scripts are rejected. The original model is not modified.
-- If OrcaSlicer rejects sequential (by-object) printing due to insufficient clearance, choose **Print order → By layer** and slice again. The default preserves the project; the explicit option modifies only the necessary temporary plate metadata, verifies the G-code order and never disables collision checks. Actual printer compatibility still requires physical review.
 - Optional persistent G-code archive under `/share/kobra_slicer/archives`; ordinary inactive jobs expire after 14 days.
 - Existing installations keep the slug `kobra_x_slicer`, port and data when the displayed name changes to Any Slicer.
 - Imports STL and 3MF files and exposes available process and filament profiles.
