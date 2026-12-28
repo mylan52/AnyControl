@@ -19,7 +19,20 @@ jobs:
           github-token: ${{ github.token }}
           path: browser-inputs
       - name: Build identical add-on sources for native browser integration tests
-        run: docker build --build-arg BUILD_ARCH=amd64 --build-arg ORCA_VERSION=2.5.4 -t kobra-x-slicer:test ./kobra_slicer
+        # Native test only: the x86 AppImage contains an earlier 'hsqs' byte sequence;
+        # use its official self-extraction instead. Production ARM64 sources remain unchanged.
+        run: |
+          python3 - <<'PYCODE'
+          import os
+          from pathlib import Path
+          source = Path("kobra_slicer/Dockerfile").read_text()
+          start = source.index("    SQUASHFS_OFFSET=")
+          end = source.index("\n\n# AppImage layouts", start)
+          replacement = '    chmod +x /tmp/orca.AppImage && cd /tmp && ./orca.AppImage --appimage-extract > /tmp/extraction.log && mv squashfs-root /opt/orca && rm /tmp/orca.AppImage'
+          result = source[:start] + replacement + source[end:]
+          Path(os.environ["RUNNER_TEMP"], "Dockerfile.web-test").write_text(result)
+          PYCODE
+          docker build -f "$RUNNER_TEMP/Dockerfile.web-test" --build-arg BUILD_ARCH=amd64 --build-arg ORCA_VERSION=2.5.4 -t kobra-x-slicer:test ./kobra_slicer
       - name: Install supported Chromium runtime
         run: |
           npm install --prefix "$RUNNER_TEMP/web-playwright" playwright@1.52.0
