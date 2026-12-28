@@ -4,6 +4,7 @@ import os
 import re
 import stat
 import threading
+import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -34,8 +35,16 @@ def metadata(z, info):
     return data
 
 
+def safe_profile_name(value):
+    # Display text only, not a local path, command, credential or control code.
+    value=unicodedata.normalize("NFC", value).strip()
+    if not value or len(value)>120 or any(unicodedata.category(c).startswith("C") or c in "/\\<>" for c in value):
+        return None
+    return value
+
+
 def inspect(path):
-    if path.suffix.lower() == ".stl": return {"count": 1, "colors": []}
+    if path.suffix.lower() == ".stl": return {"count": 1, "colors": [], "source_profiles":[None],"source_colors":[None]}
     if not INSPECTION_LOCK.acquire(timeout=3):
         fail("Vérification des filaments occupée ; réessayez dans quelques secondes.")
     try:
@@ -59,7 +68,7 @@ def _inspect(path):
                         fail("Archive 3MF ambiguë ou non prise en charge.")
                     entries[name] = item
                 config = entries.get("Metadata/project_settings.config")
-                slots, colors = 1, []
+                slots, colors, profiles, source_colors = 1, [], [None], [None]
                 if config:
                     raw = metadata(z, config)
                     def no_duplicate(pairs):
@@ -79,10 +88,15 @@ def _inspect(path):
                         if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_SLOTS or any(not isinstance(x,str) or not x or len(x)>256 for x in ids):
                             fail("Nombre ou identité des emplacements 3MF non confirmés (maximum 19).")
                         slots = len(ids)
+                        profiles = [safe_profile_name(x) for x in ids]
+                        source_colors = [None]*slots
                     for key in ("filament_colour","filament_ids","filament_type"):
                         value = settings.get(key)
                         if value is not None and (not isinstance(value,list) or len(value)!=slots):
                             fail("Les métadonnées des emplacements filament 3MF ne concordent pas.")
+                    declared_colors=settings.get("filament_colour")
+                    if isinstance(declared_colors,list) and len(declared_colors)==slots:
+                        source_colors=[c.upper() if isinstance(c,str) and COLOR.fullmatch(c) else None for c in declared_colors]
                     if slots > 1:
                         colors = settings.get("filament_colour")
                         if not isinstance(colors,list) or len(colors)!=slots or any(not isinstance(c,str) or not COLOR.fullmatch(c) for c in colors):
@@ -122,7 +136,7 @@ def _inspect(path):
                                 if len(detected_colors)>1 or re.search(rb"<(?:[A-Za-z_][\w.-]*:)?(?:texture2dgroup|texture2d|compositematerials|multiproperties)\b",data,re.I):
                                     fail("Couleurs ou textures 3MF sans emplacements filament confirmés. Ouvrez le projet dans OrcaSlicer pour définir les emplacements ou exporter un modèle monocouleur.")
                                 tail=data[-96:]
-                return {"count":slots,"colors":colors}
+                return {"count":slots,"colors":colors,"source_profiles":profiles,"source_colors":source_colors}
     except ProjectError:
         raise
     except (PreviewError, ValueError, UnicodeError, ET.ParseError, OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, RecursionError):

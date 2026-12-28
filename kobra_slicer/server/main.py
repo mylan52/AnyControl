@@ -7,6 +7,7 @@ import math
 import re
 import shutil
 import socket
+import signal
 import ssl
 import stat
 import subprocess
@@ -29,6 +30,7 @@ import project_filaments
 import project_sequence
 import project_color
 import gcode_archive
+import plate_metrics
 
 ROOT = Path(os.environ.get("KOBRA_DATA_DIR", "/share/kobra_slicer"))
 JOBS = ROOT / "jobs"
@@ -55,6 +57,8 @@ MAX_CERT_REQUEST_BYTES = 1024 * 1024
 SLICE_LOCK = threading.Lock()
 ACTIVE_JOBS_LOCK = threading.Lock()
 ACTIVE_JOBS = set()
+MAX_ACTIVE_SLICE_JOBS = 8
+CANCEL_EVENTS = {}
 JOB_RETENTION_SECONDS = 14 * 24 * 60 * 60
 
 MACHINE = slicer_profiles.LEGACY_MACHINE
@@ -169,19 +173,119 @@ def job_folder(job_id: str) -> Path:
 def release_slice_job(job_id: str):
     with ACTIVE_JOBS_LOCK:
         ACTIVE_JOBS.discard(job_id)
+        CANCEL_EVENTS.pop(job_id, None)
+
+
+class SliceCancelled(Exception):
+    pass
+
+
+def cancellation_checkpoint(event):
+    if event.is_set():
+        raise SliceCancelled()
+
+
+@contextmanager
+def cancellable_engine_lock(event):
+    while not SLICE_LOCK.acquire(timeout=0.1):
+        cancellation_checkpoint(event)
+    try:
+        cancellation_checkpoint(event)
+        yield
+    finally:
+        SLICE_LOCK.release()
+
+
+def run_slice_process(command, event, timeout=1800):
+    """Own only this invocation's new session; never signal a persisted PID."""
+    cancellation_checkpoint(event)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True)
+    deadline=time.monotonic()+timeout
+    try:
+        while True:
+            cancellation_checkpoint(event)
+            remaining=deadline-time.monotonic()
+            if remaining<=0:
+                raise subprocess.TimeoutExpired(command, timeout)
+            try:
+                stdout,stderr=process.communicate(timeout=min(remaining,0.2))
+                return subprocess.CompletedProcess(command,process.returncode,stdout,stderr)
+            except subprocess.TimeoutExpired:
+                continue
+    except BaseException:
+        # The child has not been reaped while communicate was timed out. Its
+        # process-group identity belongs to this invocation (including Xvfb).
+        try:
+            if process.returncode is None:
+                os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.communicate()
+        raise
+
+
+def cancelled_metadata(meta, job_id, status):
+    # No stale download or archive references. Permanent older archives stand.
+    return {k:v for k,v in meta.items() if k not in (
+        "gcode","gcodes","size","plate_count","statistics","archive","print_sequence_confirmed",
+        "monochrome_confirmed","error","error_detail","filename")} | {
+        "id":job_id,"status":status,"model_filename":meta.get("model_filename") or meta.get("filename")}
 
 
 @contextmanager
 def slice_guard(job_id: str):
-    """Reserve a job through metadata finalization, including every error path."""
+    """Reserve this job through output/metadata finalization."""
     with ACTIVE_JOBS_LOCK:
         if job_id in ACTIVE_JOBS:
             raise HTTPException(409, "Cette tâche est déjà en cours de tranchage.")
+        if len(ACTIVE_JOBS)>=MAX_ACTIVE_SLICE_JOBS:
+            raise HTTPException(429,"File de tranchage pleine (8 tâches). Réessayez après une fin ou une annulation.")
+        event=threading.Event()
         ACTIVE_JOBS.add(job_id)
+        CANCEL_EVENTS[job_id]=event
     try:
-        yield
+        yield event
     finally:
-        release_slice_job(job_id)
+        with ACTIVE_JOBS_LOCK:
+            try:
+                if event.is_set():
+                    folder=job_folder(job_id)
+                    meta=read_job_metadata(folder)
+                    # Hide partial files even when filesystem cleanup fails;
+                    # downloads are independently gated by the metadata status.
+                    output=folder/"output"
+                    if output.is_dir() and not output.is_symlink():
+                        shutil.rmtree(output,ignore_errors=True)
+                    write_job_metadata(folder,cancelled_metadata(meta,job_id,"cancelled"))
+                    raise HTTPException(409,"Tranchage annulé.")
+            finally:
+                ACTIVE_JOBS.discard(job_id)
+                CANCEL_EVENTS.pop(job_id,None)
+
+
+def cancel_data(job_id):
+    folder=job_folder(job_id)
+    with ACTIVE_JOBS_LOCK:
+        meta=read_job_metadata(folder)
+        event=CANCEL_EVENTS.get(job_id)
+        if event is not None and meta.get("status") in ("slicing","cancel_requested"):
+            if not event.is_set():
+                write_job_metadata(folder,cancelled_metadata(meta,job_id,"cancel_requested"))
+                event.set()
+            return {"id":job_id,"status":"cancel_requested"}
+        if meta.get("status")=="cancelled":
+            return {"id":job_id,"status":"cancelled"}
+        if event is None and meta.get("status")=="cancel_requested":
+            write_job_metadata(folder,cancelled_metadata(meta,job_id,"cancelled"))
+            return {"id":job_id,"status":"cancelled"}
+        raise HTTPException(409,"Cette tâche n’est pas en cours de tranchage.")
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id:str, authorization:Optional[str]=Header(None)):
+    authorize(authorization)
+    return cancel_data(job_id)
 
 
 def write_job_metadata(folder: Path, metadata: dict):
@@ -271,7 +375,7 @@ def health():
         "updated_at": None,
         "machine_profile": MACHINE,
         "profile_status": status,
-        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True, "confirm_same_filament_all_slots": True, "print_sequence_override": True, "color_mode": True},
+        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True, "confirm_same_filament_all_slots": True, "print_sequence_override": True, "color_mode": True, "slice_cancellation": True, "source_filament_profiles": True, "plate_metrics": True, "filament_preheat_profiles": True},
     }
 
 
@@ -539,7 +643,8 @@ def profiles_data(machine):
         "gcode_archive": True,
         "confirm_same_filament_all_slots": True,
         "print_sequence_override": True,
-        "color_mode": True,
+        "color_mode": True, "slice_cancellation": True, "source_filament_profiles": True, "plate_metrics": True,
+        "filament_preheat_profiles": slicer_profiles.filament_preheat_profiles(presets),
         "processes": list(presets.processes),
         "filaments": list(presets.filaments),
         "default_process": presets.default_process,
@@ -768,7 +873,7 @@ def slice_data(job_id, options):
         if machine != slicer_profiles.LEGACY_MACHINE:
             raise HTTPException(400, "Le tranchage multi-emplacements est actuellement validé uniquement pour Kobra X avec buse 0,4 mm. Aucun G-code approximatif n’est généré.")
 
-    with slice_guard(job_id):
+    with slice_guard(job_id) as cancel_event:
         # Preserve the original upload name across retries for readable archive names.
         try:
             previous = read_job_metadata(folder)
@@ -788,8 +893,11 @@ def slice_data(job_id, options):
             "color_mode":color_mode,"source_filament_slot_count":source_slot_count,"source_filament_colors":source_colors,
         }
         def record_error(code, explanation):
-            write_job_metadata(folder, {**identity_metadata, "status":"error", "error":code, "error_detail":explanation})
-        write_job_metadata(folder, {**identity_metadata, "status":"slicing"})
+            with ACTIVE_JOBS_LOCK:
+                if not cancel_event.is_set():
+                    write_job_metadata(folder, {**identity_metadata, "status":"error", "error":code, "error_detail":explanation})
+        with ACTIVE_JOBS_LOCK:
+            write_job_metadata(folder, {**identity_metadata, "status":"slicing"})
         # Freeze the official settings, resolving inherited defaults locally.
         # Extra per-job overrides never mutate the shared profile bundle.
         machine_file = folder / "slice-machine.json"
@@ -825,7 +933,7 @@ def slice_data(job_id, options):
             "--export-statistics",
         ]
         try:
-            with SLICE_LOCK:
+            with cancellable_engine_lock(cancel_event):
                 try:
                     output_dir = prepare_slice_output(folder)
                     machine_settings = slicer_profiles.prepared_machine(presets.machine_file)
@@ -887,10 +995,12 @@ def slice_data(job_id, options):
                     with project_sequence.prepare(models[0],sequence_plan,plate,print_sequence,folder) as (sequence_input,rewritten_plates):
                         with project_color.prepare(sequence_input,source_slot_count,color_mode,filament_settings,folder,machine_settings,process_settings) as slice_input:
                             command[3]=str(slice_input)
-                            result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+                            result = run_slice_process(command,event=cancel_event)
                 finally:
                     for temporary in (machine_file, process_file, filament_file):
                         temporary.unlink(missing_ok=True)
+        except SliceCancelled:
+            raise HTTPException(409,"Tranchage annulé.") from None
         except subprocess.TimeoutExpired:
             record_error("timeout", "Tranchage interrompu après 30 minutes.")
             raise HTTPException(504, "Tranchage interrompu après 30 minutes.")
@@ -903,6 +1013,7 @@ def slice_data(job_id, options):
         except (OSError, ValueError) as exc:
             record_error("engine_preparation", "Impossible de préparer ou démarrer OrcaSlicer.")
             raise HTTPException(503, "Impossible de préparer ou démarrer OrcaSlicer.") from None
+        cancellation_checkpoint(cancel_event)
         log = (result.stdout + "\n" + result.stderr)[-16000:]
         (folder / "slice.log").write_text(log)
 
@@ -943,6 +1054,7 @@ def slice_data(job_id, options):
                 "plate": plate_number,
                 "filename": gcode_file.name,
                 "size": gcode_file.stat().st_size,
+                **plate_metrics.read_metrics(gcode_file),
             })
         if plate and seen_plates != {plate}:
             record_error("unexpected_plate", "OrcaSlicer n’a pas produit exclusivement le plateau demandé.")
@@ -1015,13 +1127,17 @@ def slice_data(job_id, options):
             "support_on_build_plate_only": support_on_bed,
             "support_base_pattern_spacing": support_spacing, "statistics": stats,
         }
-        if archive_gcode:
-            with gcode_archive.archive(ROOT, output_dir, job_id, Path(model_name).stem, gcodes) as archive_result:
-                meta["archive"] = archive_result
+        # Final publication and the archive transaction are linearized with
+        # cancellation: after successful commit, cancel returns terminal conflict.
+        with ACTIVE_JOBS_LOCK:
+            cancellation_checkpoint(cancel_event)
+            if archive_gcode:
+                with gcode_archive.archive(ROOT, output_dir, job_id, Path(model_name).stem, gcodes) as archive_result:
+                    meta["archive"] = archive_result
+                    write_job_metadata(folder, meta)
+            else:
+                meta["archive"] = gcode_archive.result("disabled")
                 write_job_metadata(folder, meta)
-        else:
-            meta["archive"] = gcode_archive.result("disabled")
-            write_job_metadata(folder, meta)
         return meta
 
 
@@ -1046,7 +1162,16 @@ def get_job(job_id: str, authorization: Optional[str] = Header(None)):
 
 
 def job_data(job_id):
-    return read_job_metadata(job_folder(job_id))
+    folder=job_folder(job_id)
+    with ACTIVE_JOBS_LOCK:
+        meta=read_job_metadata(folder)
+        if job_id not in ACTIVE_JOBS:
+            if meta.get("status")=="cancel_requested":
+                meta=cancelled_metadata(meta,job_id,"cancelled")
+                write_job_metadata(folder,meta)
+            elif meta.get("status")=="slicing":
+                return {**meta,"status":"interrupted"}
+        return meta
 
 
 @app.get("/api/jobs/{job_id}/gcode")
