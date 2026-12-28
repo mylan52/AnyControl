@@ -18,20 +18,11 @@ internal object ProfileCapabilities {
         }
     }
 
-    fun monitorTarget(profiles: JSONArray, name: String, host: String, token: String): MonitorTarget {
-        if (profiles.length() == 0) return MonitorTarget(legacy = true)
+    fun monitorTarget(profiles: JSONArray, name: String, epoch: String): MonitorTarget {
         val matches = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
             .filter { it.optString("name").equals(name, true) }
         val p = matches.singleOrNull() ?: return MonitorTarget()
-        val profileHost = HomeAssistantConnection.normalizeBase(p.optString("ha_host")) ?: p.optString("ha_host").trimEnd('/')
-        val monitorHost = HomeAssistantConnection.normalizeBase(host) ?: host.trimEnd('/')
-        if (!(profileHost == monitorHost || HomeAssistantConnection.sameOrigin(profileHost, monitorHost)) ||
-            p.optString("ha_token").trim() != token.trim()) return MonitorTarget()
-        val legacy = (p.optString("model_id") == "kobra_x" ||
-            (p.optString("model_id").isBlank() && p.optString("name").trim().lowercase(Locale.ROOT) in setOf("kobra x", "anycubic kobra x"))) &&
-            !p.optBoolean("isolated_entities") && p.optJSONObject("entities") == null && p.optString("ha_device_id").isBlank()
-        if (legacy) return MonitorTarget(legacy = true)
-        if (p.optString("ha_device_id").isBlank()) return MonitorTarget()
+        if (!CentralHaProfiles.bound(p, epoch)) return MonitorTarget()
         val entities = PrinterEntityDiscovery.roles.keys.mapNotNull { key -> mappedEntity(p, key)?.let { key to it } }.toMap()
         if (entities.values.size != entities.values.toSet().size) return MonitorTarget()
         return MonitorTarget(deviceId = p.optString("ha_device_id"), entities = entities)

@@ -3,7 +3,7 @@
 **Configuration automatique des entités :** voir [le guide Kobra X / Kobra 4](docs/auto-printer-entities.md).
 
 <p align="center">
-  <strong>Application Android et service de tranchage Home Assistant pour l'Anycubic Kobra X</strong><br>
+  <strong>Any Control pour Android et Any Slicer pour Home Assistant · Imprimantes FDM Anycubic</strong><br>
   Préparez vos modèles 3D, tranchez-les localement avec OrcaSlicer et utilisez les fonctions d'impression prises en charge via Home Assistant.
 </p>
 
@@ -18,9 +18,11 @@
   <img src="https://img.shields.io/badge/licence-PolyForm%20Noncommercial-blue" alt="PolyForm Noncommercial">
 </p>
 
-[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
+[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
 
-> **Fonctionnement actuel :** le service de tranchage peut importer des modèles STL/3MF, les trancher avec OrcaSlicer et fournir le G-code à télécharger. L'application Android peut envoyer un G-code déjà tranché via l'API OctoPrint exposée par l'intégration Anycubic de Home Assistant, après confirmation explicite. L'add-on slicer ne commande **pas** directement l'imprimante par le protocole LAN Anycubic.
+> **Dernières versions alpha :** [Any Control 1.7.52-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.52-alpha) et **Any Slicer 0.6.17-alpha**. Installer l’APK depuis les Releases ou vérifier les mises à jour dans l’application. Dépôt renommé en AnyControl, avec le même identifiant et le même historique. Conserver l’entrée actuelle de la boutique Home Assistant pour les installations existantes (ancienne URL Git redirigée) ; utiliser la nouvelle URL pour une nouvelle installation. Le tag de publication identifie le code Android ; l’add-on est distribué depuis la branche main du dépôt.
+>
+> **Fonctionnement actuel :** connexion Home Assistant unique pour toutes les imprimantes, tranchage local OrcaSlicer, atelier web, aperçus 3D et G-code et fonctions d’impression compatibles. La télémétrie LAN directe Anycubic reste désactivée. Le transfert dépend de l’imprimante et de l’intégration vérifiées.
 
 ## Sommaire
 
@@ -42,7 +44,7 @@
 
 ## Présentation
 
-**Any Control** associe une application Android à un add-on Home Assistant OS. L'add-on exécute OrcaSlicer localement, avec les profils officiels Anycubic, afin de préparer et trancher les modèles depuis un Raspberry Pi ou un autre hôte Home Assistant OS compatible.
+**Any Control** associe une application Android à **Any Slicer**, un add-on Home Assistant OS. L'add-on exécute OrcaSlicer localement, avec les profils officiels Anycubic, afin de préparer et trancher les modèles depuis un Raspberry Pi ou un autre hôte Home Assistant OS compatible.
 
 Le dépôt contient l'application Android et l'add-on situé dans `kobra_slicer/`. Son guide d'installation, ses options de configuration et la référence de son API sont détaillés dans [kobra_slicer/README.md](kobra_slicer/README.md).
 
@@ -51,8 +53,8 @@ Le dépôt contient l'application Android et l'add-on situé dans `kobra_slicer/
 | Composant | Rôle |
 |---|---|
 | Application Android | Connexion Home Assistant, profils imprimante, préparation des modèles, interface slicer, bibliothèque locale, aperçu G-code et fonctions d'impression prises en charge. |
-| Add-on Home Assistant OS (`kobra_slicer/`) | API HTTP privée sur le port TCP `8098`, OrcaSlicer 2.5.4 et profils Anycubic, dont Kobra X avec buse de 0,4 mm. |
-| Intégration Home Assistant | Fournit la route d'envoi compatible OctoPrint utilisée par l'application après confirmation de l'utilisateur. |
+| Any Slicer (`kobra_slicer/`) | API HTTP privée sur le port TCP `8098`, OrcaSlicer 2.5.4 et profils Anycubic, dont Kobra X avec buse de 0,4 mm. |
+| Intégration Home Assistant | Fournit les appareils enregistrés, leurs entités et commandes compatibles ; les transferts nécessitent une compatibilité vérifiée. |
 | Réseau privé | L'API du slicer est destinée au réseau local de confiance ou à Tailscale. Ne pas exposer directement le port `8098` sur Internet. |
 
 ## Fonctionnalités
@@ -60,7 +62,11 @@ Le dépôt contient l'application Android et l'add-on situé dans `kobra_slicer/
 ### Application Android
 
 - Connexion à Home Assistant et au service de tranchage configuré.
-- Jusqu'à 12 profils de connexion chiffrés pour plusieurs imprimantes et instances slicer.
+- Une URL et un jeton Home Assistant chiffrés, indépendants de l’imprimante sélectionnée. Changer de tuile change les données imprimante, pas le serveur Home Assistant.
+- Jusqu’à 12 profils imprimante, détection automatique des entités, choix du modèle et de la buse, association vérifiée des appareils. Migration des anciens profils sans conserver de connexion HA par imprimante ; les associations ambiguës nécessitent une vérification.
+- Appui sur la tuile pour sélectionner l’imprimante, roue dentée pour modifier, détecter ou supprimer ; personnalisation des widgets du tableau de bord.
+- Préchauffage intelligent, températures buse/plateau séparées et maintenance assistée selon les entités Home Assistant vérifiées.
+- Retrait d’une pièce oubliée : chauffe facultative du plateau seul selon le PLA, PLA+, PETG, TPU ou ABS, avec confirmation explicite, surveillance et bouton d’arrêt séparé. Imprimante vérifiée au repos, froide et consignes à zéro avant chauffe. Retirer seulement après arrêt et refroidissement complet.
 - Bibliothèque locale privée de modèles STL/3MF avec recherche, filtres, miniatures et historique.
 - Inspection des modèles, mesures, statistiques de maillage et outils de préparation.
 - Redimensionnement uniforme ou par axe, dimensions en millimètres, rotations, décalages XYZ, symétries, duplication, mise à plat et pose d'une face sur le plateau.
@@ -68,7 +74,7 @@ Le dépôt contient l'application Android et l'add-on situé dans `kobra_slicer/
 - Réglages slicer : qualité, filament, températures, hauteur de couche, remplissage, parois, couches supérieures/inférieures et supports.
 - Affichage des tâches de tranchage, statistiques et fichiers G-code multi-plateaux.
 - Lecteur G-code passif avec navigation par couche, simulation et affichage séparé des supports.
-- Envoi d'un fichier `.gcode` ou `.gco` déjà tranché via l'intégration Anycubic de Home Assistant, après confirmation explicite.
+- Export G-code et transfert conditionnel via une intégration compatible vérifiée, après confirmation explicite ; les destinations non vérifiées restent bloquées.
 - Widgets de statut imprimante, thèmes clair/sombre, disposition tablette et notifications facultatives en arrière-plan.
 - Aperçu des caméras Home Assistant, instantanés, timelapse GIF local et galerie.
 - Analyse caméra informative facultative avec un modèle de vision Ollama hébergé localement ; l'IA ne commande jamais l'imprimante.
@@ -76,15 +82,19 @@ Le dépôt contient l'application Android et l'add-on situé dans `kobra_slicer/
 - Stock de filament, file d'attente G-code locale, préférences de notification, plage silencieuse et verrouillage PIN facultatif des commandes sensibles.
 - Export et restauration chiffrés des profils de connexion et paramètres.
 
-### Add-on de tranchage Home Assistant
+### Add-on Any Slicer
 
-- Exécute OrcaSlicer 2.5.4 localement.
+- Exécute OrcaSlicer 2.5.4 localement, avec 45 couples machine/buse validés dans 22 familles FDM.
+- Atelier web via Ingress Home Assistant : liste des imprimantes détectées, sélection, aperçu 3D STL/3MF, réglages, historique et téléchargement.
+- Tranchage multi-emplacements d’un 3MF original pour Kobra X 0,4 mm uniquement : confirmation explicite du matériau commun, couleurs/affectations et tour de purge conservées. Tests OrcaSlicer réels à 7 et 19 emplacements ; aucun mélange de matériaux implicite ni transfert automatique multi-emplacements.
+- Archivage G-code persistant facultatif dans `/share/kobra_slicer/archives` ; expiration des tâches ordinaires après 14 jours d’inactivité.
+- Le changement de nom vers Any Slicer conserve le slug `kobra_x_slicer`, le port et les données des installations existantes.
 - Importe les fichiers STL et 3MF et expose les profils de processus et de filament disponibles.
 - Tranche les projets et renvoie l'état des tâches, les statistiques et les fichiers G-code.
 - Prend en charge les projets 3MF multi-plateaux ; chaque plateau reste un fichier G-code distinct.
 - Protège les routes API en validant le jeton Bearer Home Assistant auprès de l’API Core.
 - Conserve les tâches et fichiers persistants dans `/share/kobra_slicer`.
-- Intègre un mécanisme facultatif de mise à jour depuis le dépôt GitHub public.
+- Les mises à jour sont gérées par Home Assistant Supervisor ; l’ancien updater n’est pas démarré.
 
 ## Aperçu de l’interface
 
@@ -123,11 +133,12 @@ Les visuels ci-dessous sont des **reconstitutions illustratives** réalisées à
 1. Ouvrir la boutique des add-ons de Home Assistant.
 2. Ouvrir le menu en haut à droite, puis **Dépôts**.
 3. Ajouter l'adresse :
-   `https://github.com/mylan52/KobraXRemote`
-4. Recharger la boutique, rechercher **Kobra X Remote - Slicer**, puis l'installer.
-5. Démarrer l’add-on et configurer l’application Android avec un jeton longue durée Home Assistant valide.
+   `https://github.com/mylan52/AnyControl`
+4. Recharger la boutique, rechercher **Any Slicer**, puis l'installer.
+5. Démarrer Any Slicer et ouvrir son interface web depuis la barre latérale Home Assistant (activer l’entrée si nécessaire).
+6. Dans les réglages Any Control, configurer Home Assistant une seule fois avec son URL accessible et un jeton longue durée valide. Ajouter les imprimantes par détection d’entités. Si nécessaire, renseigner séparément l’URL privée Any Slicer ; le jeton Home Assistant est réutilisé.
 
-[Ajouter ce dépôt à Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
+[Ajouter ce dépôt à Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
 
 ### Installer comme add-on local
 
@@ -136,7 +147,7 @@ Pour une installation locale, copier le dossier complet `kobra_slicer/` dans le 
 Ensuite :
 
 1. Ouvrir **Paramètres → Add-ons → Boutique des add-ons**, puis recharger la boutique.
-2. Rechercher l'add-on local **Kobra X Remote - Slicer**.
+2. Rechercher l'add-on local **Any Slicer**.
 3. Configurer les options de l’add-on.
 4. Installer et démarrer l'add-on.
 5. Renseigner dans l’application Android l’URL du slicer et le jeton longue durée Home Assistant.
@@ -148,7 +159,7 @@ Consulter le [guide complet de l'add-on](kobra_slicer/README.md) pour les option
 - L'API du slicer écoute par défaut sur le port TCP `8098`.
 - `GET /health` est le point de santé accessible sans authentification.
 - Toutes les routes `/api/*` exigent `Authorization: Bearer <jeton_home_assistant>`. L’add-on valide ce jeton auprès de Home Assistant sans suivre les redirections.
-- Renseigner l’option `ha_api_url` de l’add-on avec l’URL Core de confiance de votre Home Assistant (racine ou `/api/`) ; les installations existantes conservent leur ancienne valeur par défaut. Ne pas inclure d’identifiants dans cette URL.
+- Renseigner l’option `ha_api_url` de l’add-on avec l’URL Core de confiance de votre Home Assistant (racine ou `/api/`) ; renseigner explicitement une URL Core accessible lorsque la valeur par défaut ne convient pas. Ne pas inclure d’identifiants dans cette URL.
 - Utiliser un jeton d’accès longue durée Home Assistant (au moins 32 caractères), pas un mot de passe généré pour l’add-on. Ne jamais le committer ni le partager dans des captures d’écran, journaux ou tickets.
 - Garder le point d'accès HTTP du slicer sur un réseau local ou Tailscale de confiance. **Ne pas créer de redirection de port Internet et ne pas exposer publiquement le port 8098.**
 - Les données persistantes de l'add-on sont conservées dans `/share/kobra_slicer`.
@@ -159,7 +170,7 @@ L'application bloque également les URL HTTP publiques pour Home Assistant et d�
 
 ## Préparation des modèles
 
-L'aperçu Android vérifie le volume d'impression de la Kobra X (X/Y ±130 mm, Z 0–260 mm), y compris les décalages des objets. Les opérations disponibles comprennent :
+L'aperçu Android vérifie le volume d'impression de l’imprimante sélectionnée, y compris les décalages des objets. Les opérations disponibles comprennent :
 
 - Redimensionnement uniforme ou par axe et dimensions exactes en millimètres.
 - Rotation, translation XYZ, symétrie et duplication.
@@ -176,7 +187,7 @@ Le modèle source est conservé tant que l'utilisateur n'exporte pas une version
 
 L'add-on slicer prépare uniquement le G-code. Il ne démarre, ne met en pause, ne reprend, n'arrête, ne chauffe et ne déplace pas l'imprimante via le protocole LAN Anycubic.
 
-Le flux d'envoi pris en charge dans l'application Android utilise l'API compatible OctoPrint exposée par l'intégration Anycubic dans Home Assistant. Pour l'autoriser, activer **Allow slicer uploads** dans la configuration de cette intégration. Seuls les fichiers `.gcode` et `.gco` sont acceptés. Le fichier doit avoir été tranché pour la Kobra X cible.
+Le transfert n’est proposé que pour une destination compatible vérifiée. L’envoi web est limité aux tâches mono-filament Kobra S1/S1 Max lorsque l’intégration installée fournit la fonction nécessaire ; il dépose le fichier sans sélectionner ni lancer l’impression. Le transfert Kobra X et Kobra 4 n’est pas validé par cette route : exporter le G-code et utiliser la méthode officielle compatible avec l’imprimante. Les G-code multi-emplacements sont uniquement téléchargeables. L’application Android bloque également les destinations non vérifiées et exige une confirmation explicite.
 
 Avant de confirmer un transfert ou une impression :
 
@@ -238,7 +249,7 @@ L'utilisation commerciale n'est pas accordée par cette licence. Consulter le fi
 
 Copyright (c) 2026 mylan52.
 
-### Projets 3MF et historique des G-code (candidat de développement)
+### Projets 3MF et historique des G-code
 
 - L’aperçu local résout les assemblages imbriqués et les références vers les fichiers de modèle internes du 3MF. Les transformations et les unités du fichier sont prises en compte. Il s’agit d’un aperçu géométrique de l’ensemble du build, pas d’une simulation de supports, de couleur ou de volumes négatifs.
 - Le bouton **Trancher le projet 3MF original** transmet le fichier sans export intermédiaire. Choisis la disposition originale (sans réorganisation forcée), ou l’arrangement automatique, puis tous les plateaux ou un numéro précis ; les plateaux Orca détectés dans les métadonnées sont proposés avec leur nom et nombre d’instances. Les réglages de tranchage Any Control restent appliqués. La conservation de disposition et la sélection ciblée nécessitent un add-on qui expose les nouvelles capacités dans `/health`.

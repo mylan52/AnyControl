@@ -2,7 +2,6 @@ package fr.kobrax.remote
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.DialogInterface
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -91,14 +90,10 @@ internal object DashboardCustomizationDialog {
         val dialog = builder
             .setTitle(wording("Personnaliser le tableau de bord", "Customize dashboard"))
             .setView(scroll)
-            .setNeutralButton(wording("Tout afficher", "Show all"), null)
             .setNegativeButton(wording("Annuler", "Cancel"), null)
             .setPositiveButton(wording("Enregistrer", "Save")) { _, _ -> onSave(draft) }
             .create()
         dialog.show()
-        // The button exists immediately after show(); don't depend on a queued
-        // OnShow listener before it becomes usable.
-        dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener { draft = draft.showAll(); render() }
         return dialog
     }
 }

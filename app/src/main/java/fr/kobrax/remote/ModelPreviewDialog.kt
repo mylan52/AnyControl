@@ -42,11 +42,11 @@ import kotlin.math.roundToLong
  * Aperçu local STL/3MF : aucune donnée du modèle n'est envoyée au Pi avant
  * que l'utilisateur appuie explicitement sur « Trancher ce modèle ».
  */
-internal data class SliceProjectOptions(val arrange: Boolean = true, val plate: Int = 0)
-
 internal class ModelPreviewDialog(
     private val activity: Activity,
     private val uri: Uri,
+    private val english: Boolean = false,
+    private val sameFilamentSupported: Boolean = false,
     private val onSlice: (File?, SliceProjectOptions) -> Unit
 ) {
     private var dialog: Dialog? = null
@@ -1881,6 +1881,17 @@ internal class ModelPreviewDialog(
             text = "Sans réorganisation, OrcaSlicer reçoit le fichier 3MF original sans disposition forcée. La réorganisation peut déplacer des pièces. Les profils Any Control restent appliqués."
             textSize = 13f
         })
+        val sameFilament = CheckBox(activity).apply {
+            text = SliceProjectOptions.confirmationLabel(english)
+            isChecked = false
+        }
+        if (sameFilamentSupported) panel.addView(sameFilament)
+        panel.addView(TextView(activity).apply {
+            text = if (sameFilamentSupported) SliceProjectOptions.confirmationHint(english)
+                else if (english) "Multi-slot slicing is validated only for Kobra X 0.4 mm."
+                else "Tranchage multi-bobines validé uniquement pour Kobra X 0,4 mm."
+            textSize = 12f
+        })
         val plate = EditText(activity).apply {
             hint = "N° du plateau (vide = tous)"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -1913,7 +1924,7 @@ internal class ModelPreviewDialog(
         })
         val optionsDialog = AlertDialog.Builder(activity)
             .setTitle("Trancher le projet 3MF original")
-            .setView(panel)
+            .setView(android.widget.ScrollView(activity).apply { addView(panel) })
             .setNegativeButton("Annuler", null)
             .setPositiveButton("Trancher", null)
             .create()
@@ -1934,7 +1945,7 @@ internal class ModelPreviewDialog(
                 }
                 optionsDialog.dismiss()
                 dialog?.dismiss()
-                onSlice(null, SliceProjectOptions(arrange.isChecked, number))
+                onSlice(null, SliceProjectOptions(arrange.isChecked, number, sameFilament.isChecked))
             }
         }
         optionsDialog.show()

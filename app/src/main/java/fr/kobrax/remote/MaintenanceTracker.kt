@@ -60,8 +60,8 @@ object MaintenanceTracker {
 
     private fun legacyValueAllowed(prefs: SharedPreferences): Boolean {
         val profiles = try { JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]") } catch (_: Exception) { return false }
-        return ProfileCapabilities.monitorTarget(profiles, profileName(prefs), prefs.getString("host", "").orEmpty(),
-            prefs.getString("token", "").orEmpty()).legacy
+        return ProfileCapabilities.monitorTarget(profiles, profileName(prefs),
+            prefs.getString(CentralHaProfiles.REGISTRY_EPOCH, "").orEmpty()).legacy
     }
 
     fun currentHours(prefs: SharedPreferences): Double {

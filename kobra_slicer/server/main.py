@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from printer_lan import PrinterLanError, monitor
 import slicer_profiles
+import project_filaments
 import gcode_archive
 
 ROOT = Path(os.environ.get("KOBRA_DATA_DIR", "/share/kobra_slicer"))
@@ -268,7 +269,7 @@ def health():
         "updated_at": None,
         "machine_profile": MACHINE,
         "profile_status": status,
-        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True},
+        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True, "confirm_same_filament_all_slots": True},
     }
 
 
@@ -534,6 +535,7 @@ def profiles_data(machine):
         "bed_temperature_max": slicer_profiles.bed_temperature_max(presets.model),
         "machine_selection": True,
         "gcode_archive": True,
+        "confirm_same_filament_all_slots": True,
         "processes": list(presets.processes),
         "filaments": list(presets.filaments),
         "default_process": presets.default_process,
@@ -603,6 +605,25 @@ async def upload_data(file):
 def slice_model(job_id: str, options: dict, authorization: Optional[str] = Header(None)):
     authorize(authorization)
     return slice_data(job_id, options)
+
+
+def filament_slots_data(job_id):
+    folder = job_folder(job_id)
+    candidates = [p for p in folder.iterdir() if p.suffix.lower() in (".stl", ".3mf")]
+    if len(candidates) != 1 or candidates[0].is_symlink() or not candidates[0].is_file():
+        raise HTTPException(400, "Modèle absent ou ambigu.")
+    try:
+        return project_filaments.inspect(candidates[0])
+    except project_filaments.ProjectError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except OSError:
+        raise HTTPException(422, "Impossible de lire les emplacements filament.") from None
+
+
+@app.get("/api/jobs/{job_id}/filament-slots")
+def filament_slots(job_id: str, authorization: Optional[str] = Header(None)):
+    authorize(authorization)
+    return filament_slots_data(job_id)
 
 
 def slice_data(job_id, options):
@@ -695,6 +716,23 @@ def slice_data(job_id, options):
     if models[0].stat().st_size == 0:
         raise HTTPException(422, "Le fichier modèle est vide.")
 
+    confirmation = options.get("confirm_same_filament_all_slots", False)
+    if not isinstance(confirmation, bool):
+        raise HTTPException(400, "La confirmation des emplacements filament doit être booléenne.")
+    try:
+        project = project_filaments.inspect(models[0])
+    except (OSError, project_filaments.ProjectError) as exc:
+        message = str(exc) if isinstance(exc, project_filaments.ProjectError) else "Impossible de lire les emplacements filament."
+        raise HTTPException(422, message) from None
+    slot_count, colors = project["count"], project["colors"]
+    if slot_count > 1:
+        if not confirmation:
+            raise HTTPException(400, f"Ce projet 3MF contient {slot_count} emplacements filament. Confirmez dans le module web l’application du profil choisi à tous les emplacements, couleurs conservées.")
+        # Multi-slot output is presently validated for Kobra X only; no inferred
+        # physical capacity or printer compatibility for other models.
+        if machine != slicer_profiles.LEGACY_MACHINE:
+            raise HTTPException(400, "Le tranchage multi-emplacements est actuellement validé uniquement pour Kobra X avec buse 0,4 mm. Aucun G-code approximatif n’est généré.")
+
     with slice_guard(job_id):
         # Preserve the original upload name across retries for readable archive names.
         try:
@@ -707,14 +745,20 @@ def slice_data(job_id, options):
         except HTTPException:
             model_name = models[0].name
         output_dir = folder / "output"
-        write_job_metadata(folder, {
-            "id": job_id, "status": "slicing", "model_filename": model_name, "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
-            "process": process_name, "filament": filament_name
-        })
+        identity_metadata = {
+            "id": job_id, "model_filename": model_name, "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
+            "process": process_name, "filament": filament_name,
+            "filament_slot_count": slot_count, "filament_colors": colors,
+        }
+        def record_error(code, explanation):
+            write_job_metadata(folder, {**identity_metadata, "status":"error", "error":code, "error_detail":explanation})
+        write_job_metadata(folder, {**identity_metadata, "status":"slicing"})
         # Freeze the official settings, resolving inherited defaults locally.
         # Extra per-job overrides never mutate the shared profile bundle.
         machine_file = folder / "slice-machine.json"
         process_file = folder / "slice-process.json"
+        # Every slot explicitly receives the exact preset; a repeated filename
+        # is deliberately listed once per slot, never empty/default or Generic PLA.
         filament_file = folder / "slice-filament.json"
         data_dir = CONFIG / "orca-user"
         process_settings = {}
@@ -726,7 +770,8 @@ def slice_data(job_id, options):
             "--outputdir", str(output_dir),
             "--datadir", str(data_dir),
             "--load-settings", ";".join((str(process_file), str(machine_file))),
-            "--load-filaments", str(filament_file),
+            "--load-filaments", ";".join([str(filament_file)] * slot_count),
+            *([f"--filament-colour={';'.join(colors)}"] if slot_count > 1 else []),
             "--load-defaultfila",
             "--allow-newer-file",
             "--arrange", "1" if arrange else "0",
@@ -796,17 +841,17 @@ def slice_data(job_id, options):
                     for temporary in (machine_file, process_file, filament_file):
                         temporary.unlink(missing_ok=True)
         except subprocess.TimeoutExpired:
-            write_job_metadata(folder, {"id": job_id, "status": "error", "error": "timeout"})
+            record_error("timeout", "Tranchage interrompu après 30 minutes.")
             raise HTTPException(504, "Tranchage interrompu après 30 minutes.")
         except (OSError, ValueError) as exc:
-            write_job_metadata(folder, {"id": job_id, "status": "error", "error": str(exc)[:500]})
-            raise HTTPException(503, f"Impossible de préparer ou démarrer OrcaSlicer : {exc}")
+            record_error("engine_preparation", "Impossible de préparer ou démarrer OrcaSlicer.")
+            raise HTTPException(503, "Impossible de préparer ou démarrer OrcaSlicer.") from None
         log = (result.stdout + "\n" + result.stderr)[-16000:]
         (folder / "slice.log").write_text(log)
 
         if result.returncode != 0:
-            write_job_metadata(folder, {"id": job_id, "status": "error", "log": log})
-            raise HTTPException(500, "OrcaSlicer a échoué : " + log[-2500:])
+            record_error("engine_failed", "OrcaSlicer a échoué. Consultez le journal local du module.")
+            raise HTTPException(500, "OrcaSlicer a échoué. Consultez le journal local du module.")
 
         gcode_files = sorted(
             output_dir.glob("*.gcode"),
@@ -817,7 +862,7 @@ def slice_data(job_id, options):
             ),
         )
         if not gcode_files:
-            write_job_metadata(folder, {"id": job_id, "status": "error", "error": "no_gcode"})
+            record_error("no_gcode", "OrcaSlicer n’a généré aucun G-code.")
             raise HTTPException(500, "OrcaSlicer n'a généré aucun G-code. Consultez le journal.")
         gcodes = []
         seen_plates = set()
@@ -827,7 +872,7 @@ def slice_data(job_id, options):
             if (gcode_file.is_symlink() or not gcode_file.is_file()
                     or gcode_file.stat().st_size == 0 or not 1 <= plate_number <= 99
                     or plate_number in seen_plates):
-                write_job_metadata(folder, {"id": job_id, "status": "error", "error": "invalid_gcode"})
+                record_error("invalid_gcode", "G-code vide, invalide ou numéro de plateau ambigu.")
                 raise HTTPException(500, "G-code vide, invalide ou numéro de plateau ambigu.")
             seen_plates.add(plate_number)
             gcodes.append({
@@ -836,13 +881,13 @@ def slice_data(job_id, options):
                 "size": gcode_file.stat().st_size,
             })
         if plate and seen_plates != {plate}:
-            write_job_metadata(folder, {"id": job_id, "status": "error", "error": "unexpected_plate"})
+            record_error("unexpected_plate", "OrcaSlicer n’a pas produit exclusivement le plateau demandé.")
             raise HTTPException(500, "OrcaSlicer n’a pas produit exclusivement le plateau demandé.")
         if any(not slicer_profiles.gcode_matches_selection(
-                path, machine, presets.model, process_settings["name"], filament_settings["name"])
+                path, machine, presets.model, process_settings["name"], [filament_settings["name"]] * slot_count, colors if slot_count > 1 else None)
                 for path in gcode_files):
-            write_job_metadata(folder, {"id": job_id, "status": "error", "error": "profile_mismatch"})
-            raise HTTPException(500, "Le G-code ne confirme pas le modèle, la buse ou les profils demandés. Un projet 3MF multicolore peut intégrer des réglages différents.")
+            record_error("profile_mismatch", "Le G-code ne confirme pas exactement la machine, la buse, la qualité, chaque filament ou ses couleurs.")
+            raise HTTPException(500, "Le G-code ne confirme pas exactement la machine, la buse, la qualité, chaque filament ou ses couleurs.")
         gcode = gcode_files[0]
         stats = {}
         stats_file = next(iter(output_dir.glob("*statistics*.json")), None)
@@ -859,6 +904,8 @@ def slice_data(job_id, options):
             "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
             "process": process_name, "filament": filament_name,
             "process_preset": process_settings["name"], "filament_preset": filament_settings["name"],
+            "filament_slot_count": slot_count, "filament_presets": [filament_settings["name"]] * slot_count,
+            "filament_colors": colors,
             "infill": infill, "layer_height": layer_height, "infill_pattern": infill_pattern,
             "wall_loops": wall_loops, "top_shell_layers": top_layers, "bottom_shell_layers": bottom_layers,
             "speed_percent": speed_percent,

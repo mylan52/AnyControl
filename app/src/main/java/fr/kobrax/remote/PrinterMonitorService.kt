@@ -115,7 +115,7 @@ class PrinterMonitorService : Service() {
         val profiles = try { org.json.JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]") }
             catch (_: Exception) { org.json.JSONArray().put(JSONObject()) }
         return MonitorScope(host, token, name, prefs.getString("monitor_connection_epoch", "").orEmpty(),
-            ProfileCapabilities.monitorTarget(profiles, name, host, token))
+            ProfileCapabilities.monitorTarget(profiles, name, prefs.getString(CentralHaProfiles.REGISTRY_EPOCH, "").orEmpty()))
     }
 
     private fun monitorPreference(key: String, scope: MonitorScope): Boolean =

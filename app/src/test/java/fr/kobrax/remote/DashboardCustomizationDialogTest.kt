@@ -51,13 +51,15 @@ class DashboardCustomizationDialogTest {
         assertEquals(View.GONE, cardViews.getValue("lan").visibility)
     }
 
-    @Test fun showAllAndDefaultOrderUpdateDraftButCancelDoesNotSave() {
+    @Test fun noShowAllButtonAndManualTogglesAndDefaultOrderRemain() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val initial = DashboardLayout.from(listOf("profile"), setOf("tools", "status"))
         var saved: DashboardLayout? = null
         val dialog = DashboardCustomizationDialog.show(activity, initial, true, false) { saved = it }
         assertFalse(find<CheckBox>(dialog, "dashboard-visible-tools").isChecked)
-        dialog.getButton(DialogInterface.BUTTON_NEUTRAL).performClick()
+        val neutral = dialog.getButton(DialogInterface.BUTTON_NEUTRAL)
+        assertTrue(neutral == null || neutral.visibility != View.VISIBLE)
+        find<CheckBox>(dialog, "dashboard-visible-tools").performClick()
         assertTrue(dialog.isShowing)
         assertTrue(find<CheckBox>(dialog, "dashboard-visible-tools").isChecked)
         find<Button>(dialog, "dashboard-reset-order").performClick()

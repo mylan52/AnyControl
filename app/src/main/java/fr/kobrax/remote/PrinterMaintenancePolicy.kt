@@ -15,6 +15,32 @@ internal object PrinterMaintenancePolicy {
         Material("ABS", 220..240, 230)
     )
 
+    /** Normal bed temperature references from Anycubic's filament guide.
+     * Choose the low end only; these are not guaranteed detachment temperatures.
+     * Removal remains manual and only after full cooling. */
+    data class BedMaterial(val name: String, val normalRange: IntRange, val suggested: Int)
+    val bedMaterials = listOf(
+        BedMaterial("PLA", 60..80, 60),
+        BedMaterial("PLA+", 55..65, 55),
+        BedMaterial("PETG", 70..85, 70),
+        BedMaterial("TPU", 40..60, 40),
+        BedMaterial("ABS", 90..110, 90)
+    )
+
+    /** Only the exact selected material reference, never a custom high-temperature
+     * request. The bed and nozzle must both be cool and their setpoints zero. */
+    fun releaseHeatingReady(material: BedMaterial, selected: Int, heater: SmartPreheatPolicy.Target,
+                            cooling: CoolingTarget, readState: (String) -> JSONObject, stillCurrent: () -> Boolean): Boolean {
+        if (material !in bedMaterials || selected != material.suggested || selected !in material.normalRange ||
+            cooling.device != heater.device || cooling.entities["status"] != heater.status ||
+            cooling.entities["printing"] != heater.printing || cooling.entities["bed_target"] != heater.bed ||
+            cooling.entities["nozzle_target"] != heater.nozzle || !stillCurrent()) return false
+        if (coolingStatus(cooling, readState, stillCurrent).status != CoolingStatus.COOL) return false
+        val bedState = readState(heater.bed)
+        return temperature("bed_target", bedState) == 0.0 &&
+            SmartPreheatPolicy.validTarget("bed_target", bedState, selected) && stillCurrent()
+    }
+
     fun applicable(modelId: String?): Boolean = SmartPreheatPolicy.modelName(modelId) != null
 
     data class CoolingTarget(val device: String, val entities: Map<String, String>)
