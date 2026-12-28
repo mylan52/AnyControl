@@ -1,14 +1,17 @@
 package fr.kobrax.remote
 
+import java.util.Locale
+
 /**
  * Modèles Anycubic disponibles dans l'assistant d'ajout.
  *
- * Chaque modèle embarque une illustration locale détourée sur fond transparent
+ * Les modèles avec une illustration exacte embarquent une vue détourée sur fond transparent
  * (ressources `res/drawable-nodpi/printer_*.webp`) afin de fonctionner hors ligne,
  * sans dépendre d'un CDN externe ni de bannières commerciales.
  * Les illustrations montrent la machine avec le plateau vide ; les sources des
  * vues retouchées sont référencées dans docs/printer-image-sources.md.
- * La liste peut être étendue sans modifier le système de tuiles.
+ * Les modèles sans vue exacte validée utilisent une silhouette neutre par technologie.
+ * Voir aussi docs/printer-catalog-audit.md.
  */
 data class AnycubicPrinterModel(
     val id: String,
@@ -66,9 +69,11 @@ object AnycubicPrinterCatalog {
         AnycubicPrinterModel("kobra_3_combo", "Anycubic Kobra 3 Combo", "fdm",
             "https://store.anycubic.com/cdn/shop/files/K3C-Graybackground2.png?v=1746012088&width=1946",
             R.drawable.printer_kobra_3_combo),
+        AnycubicPrinterModel("kobra_3_v2", "Anycubic Kobra 3 V2", "fdm", "", R.drawable.printer_kobra_3_v2_bare),
         AnycubicPrinterModel("kobra_3_v2_combo", "Anycubic Kobra 3 V2 Combo", "fdm",
             "https://store.anycubic.com/cdn/shop/files/Kobra3V2-8colors_f756a550-c33f-492f-bd34-2b9af6073535.jpg?v=1757078798&width=1500",
             R.drawable.printer_kobra_3_v2_combo),
+        AnycubicPrinterModel("kobra_3_max", "Anycubic Kobra 3 Max", "fdm", "", R.drawable.printer_kobra_3_max_bare),
         AnycubicPrinterModel("kobra_3_max_combo", "Anycubic Kobra 3 Max Combo", "fdm",
             "https://de.anycubic.com/cdn/shop/files/Kobra3Max4colorswithpla.png?v=1766731825&width=1000",
             R.drawable.printer_kobra_3_max_combo),
@@ -105,6 +110,35 @@ object AnycubicPrinterCatalog {
         AnycubicPrinterModel("vyper", "Anycubic Vyper", "fdm",
             "https://cdn.shopify.com/s/files/1/0245/5519/2380/files/Vyper.png?v=1712649635&width=640",
             R.drawable.printer_vyper),
+
+        // FDM — anciennes générations (aucune substitution photographique)
+        AnycubicPrinterModel("4max_pro", "Anycubic 4Max Pro", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/4MAX_PRO_14.jpg?v=1558417974", R.drawable.printer_4max_pro),
+        AnycubicPrinterModel("4max_pro_2", "Anycubic 4Max Pro 2.0", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/4MaxPro2.0_5.jpg?v=1638072545", R.drawable.printer_4max_pro_2),
+        legacy("4max_metal", "4Max Metal", "fdm"),
+        legacy("4max", "4Max", "fdm"),
+        AnycubicPrinterModel("chiron", "Anycubic Chiron", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/Chiron_1_02b0c109-e795-47ce-9b7b-585e5c9c0bab.jpg?v=1770001967", R.drawable.printer_chiron),
+        AnycubicPrinterModel("mega_x", "Anycubic Mega X", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/02_a61d20a1-1be3-43c0-bcd4-f205bd6dfc2c.jpg?v=1654067392", R.drawable.printer_mega_x),
+        AnycubicPrinterModel("mega_pro", "Anycubic Mega Pro", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/MegaPro_4.jpg?v=1654067661", R.drawable.printer_mega_pro),
+        AnycubicPrinterModel("mega_zero_2", "Anycubic Mega Zero 2.0", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/MegaZero2_1.jpg?v=1638072764", R.drawable.printer_mega_zero_2),
+        AnycubicPrinterModel("mega_zero", "Anycubic Mega Zero", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/01_2c17504f-5954-4f7c-a230-060f528aa333.jpg?v=1581935544", R.drawable.printer_mega_zero),
+        AnycubicPrinterModel("mega_se", "Anycubic Mega SE", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/MegaSE_6.jpg?v=1635318223", R.drawable.printer_mega_se),
+        AnycubicPrinterModel("i3_mega_s", "Anycubic i3 Mega S", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/MegaS_4.jpg?v=1659687587", R.drawable.printer_i3_mega_s),
+        AnycubicPrinterModel("i3_mega", "Anycubic i3 Mega", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/Mega_8.jpg?v=1558405691", R.drawable.printer_i3_mega),
+        AnycubicPrinterModel("predator", "Anycubic Predator", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/Predator_1.jpg?v=1562731178", R.drawable.printer_predator),
+        legacy("kossel", "Kossel", "fdm"),
+        AnycubicPrinterModel("kossel_plus", "Anycubic Kossel Plus", "fdm",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/Kossel_Plus_1.jpg?v=1558420052", R.drawable.printer_kossel_plus),
 
         // Résine — Photon
         AnycubicPrinterModel("photon_p1", "Anycubic Photon P1", "resin",
@@ -157,8 +191,26 @@ object AnycubicPrinterCatalog {
             R.drawable.printer_photon_mono_4k),
         AnycubicPrinterModel("photon_m3_premium", "Anycubic Photon M3 Premium", "resin",
             "https://store.anycubic.com/cdn/shop/products/PhotonM3Premium_1.jpg?v=1682831424&width=640",
-            R.drawable.printer_photon_m3_premium)
+            R.drawable.printer_photon_m3_premium),
+        AnycubicPrinterModel("photon_mono_m5", "Anycubic Photon Mono M5", "resin",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/files/PhotonM5_1.jpg?v=1770001480", R.drawable.printer_photon_mono_m5),
+        legacy("photon_original", "Photon", "resin"),
+        legacy("photon_s", "Photon S", "resin"),
+        legacy("photon_zero", "Photon Zero", "resin"),
+        legacy("photon_x", "Photon X", "resin"),
+        legacy("photon_mono", "Photon Mono", "resin"),
+        legacy("photon_mono_se", "Photon Mono SE", "resin"),
+        legacy("photon_mono_sq", "Photon Mono SQ", "resin"),
+        legacy("photon_ultra", "Photon Ultra", "resin"),
+        AnycubicPrinterModel("photon_d2", "Anycubic Photon D2", "resin",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/7_c000494c-957f-44e8-912e-de91282f31ab.jpg?v=1735197027", R.drawable.printer_photon_d2),
+        legacy("photon_mono_x_6k", "Photon Mono X 6K", "resin"),
+        AnycubicPrinterModel("photon_m3", "Anycubic Photon M3", "resin",
+            "https://cdn.shopify.com/s/files/1/0245/5519/2380/products/AnycubicPhotonM3_6.jpg?v=1682831214", R.drawable.printer_photon_m3)
     )
+
+    private fun legacy(id: String, name: String, technology: String): AnycubicPrinterModel =
+        AnycubicPrinterModel(id, "Anycubic $name", technology, "", fallbackDrawableRes(technology))
 
     fun fallbackDrawableRes(technology: String?): Int =
         if (technology.equals("resin", ignoreCase = true)) {
@@ -172,64 +224,55 @@ object AnycubicPrinterCatalog {
     fun standaloneDrawable(model: AnycubicPrinterModel?, technology: String?): Int {
         if (model == null) return fallbackDrawableRes(technology)
         val bareId = AceAccessoryDiscovery.standaloneModelId(model.id)
-        return when (bareId) {
-            "kobra_3_max" -> R.drawable.printer_kobra_3_max_bare
-            "kobra_3_v2" -> R.drawable.printer_kobra_3_v2_bare
-            else -> find(bareId)?.drawableRes ?: fallbackDrawableRes(technology)
-        }
+        return find(bareId)?.drawableRes ?: fallbackDrawableRes(technology)
     }
 
     fun find(id: String): AnycubicPrinterModel? =
         models.firstOrNull { it.id.equals(id.trim(), ignoreCase = true) }
 
+    /** Exact canonical model names, ids and explicit same-machine commercial aliases only.
+     * A custom profile name or future/unknown model must be selected explicitly. */
+    private fun modelKey(value: String): String =
+        value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "").removePrefix("anycubic")
+
+    private val aliases: Map<String, String> = mapOf(
+        "4maxpro2" to "4max_pro_2",
+        "megazero2" to "mega_zero_2",
+        "megas" to "i3_mega_s",
+        "kobraoriginal" to "kobra_original",
+        "kobras1ace2pro" to "kobra_s1_ace_2_pro_combo",
+        // Explicit shorthand used by Anycubic for the Photon families.
+        "monom7pro" to "photon_mono_m7_pro",
+        "monom7max" to "photon_mono_m7_max",
+        "monom7" to "photon_mono_m7",
+        "monom5spro" to "photon_mono_m5s_pro",
+        "monom5s" to "photon_mono_m5s",
+        "monom5" to "photon_mono_m5",
+        "mono4ultra" to "photon_mono_4_ultra",
+        "mono4k" to "photon_mono_4k",
+        "mono4" to "photon_mono_4",
+        "monox6ks" to "photon_mono_x_6ks",
+        "monox6k" to "photon_mono_x_6k",
+        "monox2" to "photon_mono_x2",
+        "monox" to "photon_mono_x",
+        "mono2" to "photon_mono_2",
+        "monose" to "photon_mono_se",
+        "monosq" to "photon_mono_sq",
+        "m3premium" to "photon_m3_premium",
+        "m3plus" to "photon_m3_plus",
+        "m3max" to "photon_m3_max",
+        "m3" to "photon_m3",
+        "photonmonox6klimitededition" to "photon_mono_x_6k",
+        "photonp1withdualcolormaterialprintingplatform" to "photon_p1",
+        "photonp1withdualcolorandmaterialprintingplatform" to "photon_p1"
+    )
+
     fun infer(profileName: String): AnycubicPrinterModel? {
-        val value = profileName.lowercase()
-        return when {
-            "kobra x combo" in value -> find("kobra_x_combo")
-            "kobra x" in value -> find("kobra_x")
-            "kobra s1 ace 2 pro combo" in value -> find("kobra_s1_ace_2_pro_combo")
-            "kobra s1 max combo" in value -> find("kobra_s1_max_combo")
-            "kobra s1 combo" in value -> find("kobra_s1_combo")
-            "kobra s1 max" in value -> find("kobra_s1_max")
-            "kobra s1" in value -> find("kobra_s1")
-            "kobra 4 combo" in value -> find("kobra_4_combo")
-            "kobra 4" in value -> find("kobra_4")
-            "kobra 3 max v2 combo" in value -> find("kobra_3_max_v2_combo")
-            "kobra 3 max v2" in value -> find("kobra_3_max_v2")
-            "kobra 3 max combo" in value -> find("kobra_3_max_combo")
-            "kobra 3 v2 combo" in value -> find("kobra_3_v2_combo")
-            "kobra 3 combo" in value -> find("kobra_3_combo")
-            "kobra 3 max" in value -> find("kobra_3_max_v2")
-            "kobra 3" in value -> find("kobra_3")
-            "kobra 2 neo" in value -> find("kobra_2_neo")
-            "kobra 2 pro" in value -> find("kobra_2_pro")
-            "kobra 2 plus" in value -> find("kobra_2_plus")
-            "kobra 2 max" in value -> find("kobra_2_max")
-            "kobra 2" in value -> find("kobra_2")
-            "kobra max" in value -> find("kobra_max")
-            "kobra plus" in value -> find("kobra_plus")
-            "kobra go" in value -> find("kobra_go")
-            "kobra neo" in value -> find("kobra_neo")
-            "vyper" in value -> find("vyper")
-            value.contains("kobra") -> find("kobra_original")
-            "photon p1 max" in value -> find("photon_p1_max")
-            "photon p1" in value -> find("photon_p1")
-            "mono m7 pro" in value -> find("photon_mono_m7_pro")
-            "mono m7 max" in value -> find("photon_mono_m7_max")
-            "mono m7" in value -> find("photon_mono_m7")
-            "mono m5s pro" in value -> find("photon_mono_m5s_pro")
-            "mono m5s" in value -> find("photon_mono_m5s")
-            "mono 4 ultra" in value -> find("photon_mono_4_ultra")
-            "mono 4k" in value -> find("photon_mono_4k")
-            "mono x 6ks" in value -> find("photon_mono_x_6ks")
-            "mono x2" in value -> find("photon_mono_x2")
-            "mono x" in value -> find("photon_mono_x")
-            "mono 2" in value -> find("photon_mono_2")
-            "m3 premium" in value -> find("photon_m3_premium")
-            "m3 plus" in value -> find("photon_m3_plus")
-            "m3 max" in value -> find("photon_m3_max")
-            "mono 4" in value -> find("photon_mono_4")
-            else -> null
+        val key = modelKey(profileName)
+        if (key.isEmpty()) return null
+        aliases[key]?.let { return find(it) }
+        return models.firstOrNull {
+            key == modelKey(it.id) || key == modelKey(it.name)
         }
     }
 }

@@ -345,6 +345,52 @@ jobs:
           test "$BAD_K4_HTTP" = "400" || { cat /tmp/orca-test-output/k4-wrong-profile.json; exit 1; }
           echo "Kobra 4 exact profiles, ARM64 slice and rejection of cross-model process validated."
 
+          # No archive should exist when none of the earlier jobs requested it.
+          test ! -e /share/kobra_slicer/archives
+          # All exact diameters must actually be present in the ARM64 image.
+          AUTH='Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+          curl -fsS -H "$AUTH" http://127.0.0.1:8098/api/machines > /tmp/orca-test-output/all-machine-profiles.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("/tmp/orca-test-output/all-machine-profiles.json"))
+          machines = d["machines"]
+          assert len(machines) == 45, len(machines)
+          assert len({m["model"] for m in machines}) == 22
+          assert sum(m["process_count"] for m in machines) == 191
+          assert sum(m["filament_count"] for m in machines) == 415
+          for model in ("Anycubic Kobra X", "Anycubic Kobra 4", "Anycubic Kobra S1", "Anycubic Kobra S1 Max"):
+              assert {m["nozzle"] for m in machines if m["model"] == model} == {"0.25", "0.4", "0.6", "0.8"}
+          PY
+          for machine in "Anycubic Kobra X 0.25 nozzle" "Anycubic Kobra 4 0.6 nozzle" "Anycubic Kobra S1 0.8 nozzle"; do
+            suffix="$(echo "$machine" | tr ' ' '_')"
+            curl -fsS -G -H "$AUTH" --data-urlencode "machine=$machine" http://127.0.0.1:8098/api/profiles > "/tmp/orca-test-output/profiles-$suffix.json"
+            payload="$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(json.dumps({"machine":p["machine"],"nozzle":p["nozzle"],"process":p["default_process"],"filament":p["default_filament"],"plate":0,"archive_gcode":p["nozzle"]=="0.25"}))' "/tmp/orca-test-output/profiles-$suffix.json")"
+            upload="$(curl -fsS -H "$AUTH" -F 'file=@/tmp/orca-test.stl;filename=non-stock.stl' http://127.0.0.1:8098/api/models)"
+            job="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])' <<< "$upload")"
+            bad="$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); p["nozzle"]="0.4"; print(json.dumps(p))' "$payload")"
+            test "$(curl -sS -o "/tmp/orca-test-output/rejected-$suffix.json" -w '%{http_code}' -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$bad" "http://127.0.0.1:8098/api/jobs/$job/slice")" = 400
+            curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$payload" "http://127.0.0.1:8098/api/jobs/$job/slice" > "/tmp/orca-test-output/result-$suffix.json"
+            python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); r=json.load(open(sys.argv[2])); assert r["status"]=="sliced" and r["machine"]==p["machine"] and r["nozzle"]==p["nozzle"], r' "/tmp/orca-test-output/profiles-$suffix.json" "/tmp/orca-test-output/result-$suffix.json"
+            curl -fsS -H "$AUTH" "http://127.0.0.1:8098/api/jobs/$job/gcode" -o "/tmp/orca-test-output/$suffix.gcode"
+            test -s "/tmp/orca-test-output/$suffix.gcode"
+            grep -Fxq "; printer_settings_id = $machine" "/tmp/orca-test-output/$suffix.gcode"
+            python3 - "$suffix" <<'PY'
+          import json, pathlib, sys
+          suffix=sys.argv[1]
+          output=pathlib.Path("/tmp/orca-test-output")
+          result=json.load(open(output / f"result-{suffix}.json"))
+          archive=result["archive"]
+          if result["nozzle"]=="0.25":
+              assert archive["status"]=="saved" and len(archive["plates"])==1, archive
+              directory=pathlib.Path("/share/kobra_slicer") / archive["path"]
+              assert directory.is_dir() and directory.parent==pathlib.Path("/share/kobra_slicer/archives")
+              assert (directory / archive["plates"][0]["filename"]).read_bytes()==(output / f"{suffix}.gcode").read_bytes()
+          else:
+              assert archive["status"]=="disabled", archive
+          PY
+          done
+          echo "All 45 ARM64 profile pairs installed; non-stock nozzle smoke tests succeeded."
+
           SH
           chmod +x "${GITHUB_WORKSPACE}/orca-api-smoke.sh"
       - name: Run API, authentication, upload, real ARM64 slice and G-code download

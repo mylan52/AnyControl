@@ -30,6 +30,63 @@ class SlicerMachineProfilesTest {
         assertNull(SlicerMachineProfiles.machineFor(null))
     }
 
+    @Test fun inventoryShowsOnlyExactModelAndInstalledDiameters() {
+        fun item(model: String, diameter: String, quality: Int = 4, filament: Int = 8): JSONObject =
+            JSONObject().put("model", model).put("machine", "$model $diameter nozzle").put("nozzle", diameter)
+                .put("process_count", quality).put("filament_count", filament)
+        val inventory = JSONObject().put("machine_selection", true).put("machines", JSONArray(listOf(
+            item("Anycubic Kobra 4", "0.8"), item("Anycubic Kobra X", "0.6"), item("Anycubic Kobra 4", "0.25"),
+            item("Anycubic Kobra 4", "0.4"), item("Anycubic Chiron", "0.4"))))
+        assertEquals(listOf("0.25", "0.4", "0.8"), SlicerMachineProfiles.parseAvailable("Anycubic Kobra 4", inventory).map { it.identity.nozzle })
+        assertEquals(listOf("0.6"), SlicerMachineProfiles.parseAvailable("Anycubic Kobra X", inventory).map { it.identity.nozzle })
+        assertTrue(SlicerMachineProfiles.parseAvailable("Anycubic Vyper", inventory).isEmpty())
+        val bad = JSONObject(inventory.toString()).put("machines", JSONArray(listOf(item("Anycubic Kobra 4", "0.25").put("nozzle", "0.4"))))
+        assertThrows(IOException::class.java) { SlicerMachineProfiles.parseAvailable("Anycubic Kobra 4", bad) }
+        val duplicate = JSONObject(inventory.toString()).put("machines", JSONArray(listOf(item("Anycubic Kobra 4", "0.4"), item("Anycubic Kobra 4", "0.4"))))
+        assertThrows(IOException::class.java) { SlicerMachineProfiles.parseAvailable("Anycubic Kobra 4", duplicate) }
+    }
+
+    @Test fun otherDiameterRequiresExactNozzleAndLayerLimits() {
+        val machine = SlicerMachineProfiles.machineFor("kobra_4", "0.25")!!
+        assertEquals("Anycubic Kobra 4 0.25 nozzle", machine)
+        val data = response(machine).put("machine_model", "Anycubic Kobra 4").put("nozzle", "0.25")
+            .put("layer_height_min", 0.06).put("layer_height_max", 0.20)
+        val profiles = SlicerMachineProfiles.parse(machine, data)
+        assertEquals("0.25", profiles.nozzle)
+        profiles.requireResult(data)
+        assertTrue(SlicerMachineProfiles.layerChoices(profiles.layerHeightMin, profiles.layerHeightMax).all { it.toDouble() in 0.06..0.2 })
+        assertThrows(IOException::class.java) { profiles.requireResult(response(k4)) }
+        assertThrows(IOException::class.java) { profiles.requireResult(JSONObject(data.toString()).put("nozzle", "0.4")) }
+        assertThrows(IOException::class.java) { SlicerMachineProfiles.parse(machine, JSONObject(data.toString()).put("layer_height_max", 0.32)) }
+        assertThrows(IOException::class.java) { SlicerMachineProfiles.parse(machine, JSONObject(data.toString()).apply { remove("layer_height_min") }) }
+        assertNull(SlicerMachineProfiles.machineFor("kobra_4", "0.7"))
+        assertNull(SlicerMachineProfiles.machineFor("photon_mono_m7", "0.4"))
+    }
+
+    @Test fun nozzleChoicesAndPreferencesAreSeparateForEachPrinter() {
+        assertNotEquals(SlicerMachineProfiles.nozzleKey("kobra_x", "A"), SlicerMachineProfiles.nozzleKey("kobra_x", "B"))
+        assertNotEquals(SlicerMachineProfiles.nozzleKey("kobra_x", "A"), SlicerMachineProfiles.nozzleKey("kobra_4", "A"))
+        assertNotEquals(SlicerMachineProfiles.preferenceKey("slicer_process", k4),
+            SlicerMachineProfiles.preferenceKey("slicer_process", "Anycubic Kobra 4 0.6 nozzle"))
+        assertEquals("Anycubic 4Max Pro 2 0.4 nozzle", SlicerMachineProfiles.machineFor("4max_pro_2"))
+        assertEquals("Anycubic i3 Mega S 0.4 nozzle", SlicerMachineProfiles.machineFor("i3_mega_s"))
+    }
+
+    @Test fun realApiInventoryCanBeParsedWithoutDroppingAnyExactPair() {
+        val raw = javaClass.getResourceAsStream("/exact_machine_catalog.json")?.bufferedReader()?.use { it.readText() }
+            ?: listOf(java.io.File("src/test/resources/exact_machine_catalog.json"), java.io.File("app/src/test/resources/exact_machine_catalog.json")).first { it.isFile }.readText()
+        val inventory = JSONObject(raw)
+        val array = inventory.getJSONArray("machines")
+        val models = (0 until array.length()).map { array.getJSONObject(it).getString("model") }.distinct()
+        val pairs = models.flatMap { SlicerMachineProfiles.parseAvailable(it, inventory) }
+        assertEquals(22, models.size)
+        assertEquals(45, pairs.size)
+        assertEquals(191, pairs.sumOf { it.qualities })
+        assertEquals(415, pairs.sumOf { it.filaments })
+        assertEquals(listOf("0.25", "0.4", "0.6", "0.8"), SlicerMachineProfiles.parseAvailable("Anycubic Kobra X", inventory).map { it.identity.nozzle })
+        assertEquals(listOf("0.25", "0.4", "0.6", "0.8"), SlicerMachineProfiles.parseAvailable("Anycubic Kobra 4", inventory).map { it.identity.nozzle })
+    }
+
     @Test fun oldServerIsValidOnlyForExplicitKobraX() {
         val old = response(kx, false).apply { remove("machine_model"); remove("nozzle") }
         val remote = SlicerMachineProfiles.parse(kx, old)
@@ -51,6 +108,12 @@ class SlicerMachineProfilesTest {
         remote.requireResult(validSelection, "0.20mm Standard", "Anycubic PLA")
         assertThrows(IOException::class.java) { remote.requireResult(validSelection, "0.12mm Standard", "Anycubic PLA") }
         assertThrows(IOException::class.java) { SlicerMachineProfiles.parse(k4, response(k4).put("machine_model", "Anycubic Kobra X")) }
+    }
+
+    @Test fun archivesRequireExplicitServerCapability() {
+        assertFalse(SlicerMachineProfiles.parse(k4, response(k4)).archiveSupported)
+        assertTrue(SlicerMachineProfiles.parse(k4, response(k4).put("gcode_archive", true)).archiveSupported)
+        assertTrue(SlicerMachineProfiles.parse(k4, response(k4).put("capabilities", JSONObject().put("gcode_archive", true))).archiveSupported)
     }
 
     @Test fun qualityAndFilamentListsAreExactAndMissingSelectionUsesOnlyRemoteDefaults() {

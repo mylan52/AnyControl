@@ -1,4 +1,8 @@
 ## 1.7.47-alpha
+- Archivage optionnel des G-code validés sur Home Assistant : dossier /share/kobra_slicer/archives distinct des tâches temporaires, choix avant tranchage, reçu et chemin vérifiés dans le résultat et l’historique ; désactivé par défaut.
+- Catalogue Anycubic étendu à 72 références exactes (43 FDM et 29 Photon), variantes simples/Combo distinguées et 15 illustrations spécifiques ajoutées.
+- Slicer FDM : 31 références du catalogue (22 familles physiques), 45 couples machine/buse exacts, 191 associations qualité et 415 filament ; sélecteur de buse par imprimante, limites de couche déclarées par le serveur, séparation des préférences et validation stricte du G-code. Module 0.6.13-alpha requis pour les nouveaux diamètres ; 561/561 tranchages individuels et 8/8 scénarios 3MF réels en local. Pas de repli sur un modèle ou une buse différent.
+- Résine : 360 références constructeur de réglages pour 26 modèles Photon disponibles dans l’application, en lecture seule et copiables vers Photon Workshop. Le moteur OrcaSlicer ne tranche pas les fichiers résine. Sources constructeur accessibles pour les modèles sans preset exact.
 - Préchauffage intelligent : les profils FDM exacts peuvent préparer les températures du prochain tranchage. S1/S1 Max : préchauffage au repos avec entités Anycubic vérifiées, limites lues et confirmation explicite. Autres modèles FDM identifiés (Kobra X, Kobra 4, etc.) : commande normale Home Assistant uniquement si l’utilisateur confirme avoir déjà vérifié le chauffage réel à l’arrêt sur la machine sélectionnée. Aucun contournement du refus Home Assistant, aucun essai automatique.
 
 ## 1.7.46-alpha

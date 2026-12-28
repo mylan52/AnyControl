@@ -15,9 +15,11 @@ internal object SmartPreheatPolicy {
         "kobra_s1_max", "kobra_s1_max_combo")
 
     fun supportsIdle(modelId: String?): Boolean = modelId in idleModels
+    private val additionalFdm = mapOf("kobra_go" to "Kobra Go", "4max_pro_2" to "4Max Pro 2.0", "4max_metal" to "4Max Metal",
+        "mega_x" to "Mega X", "mega_pro" to "Mega Pro", "mega_zero_2" to "Mega Zero 2.0", "mega_zero" to "Mega Zero",
+        "mega_se" to "Mega SE", "i3_mega" to "i3 Mega", "predator" to "Predator", "kossel" to "Kossel", "kossel_plus" to "Kossel Plus", "4max" to "4Max")
     private fun modelName(modelId: String?): String? =
-        SlicerMachineProfiles.machineFor(modelId)?.removeSuffix(" 0.4 nozzle")
-            ?: if (modelId == "kobra_go") "Anycubic Kobra Go" else null
+        additionalFdm[modelId]?.let { "Anycubic $it" } ?: SlicerMachineProfiles.modelFor(modelId)
     fun canConfirmManual(modelId: String?): Boolean = !supportsIdle(modelId) && modelName(modelId) != null
     fun canUseIdle(modelId: String?, manualConfirmed: Boolean): Boolean =
         supportsIdle(modelId) || (manualConfirmed && canConfirmManual(modelId))

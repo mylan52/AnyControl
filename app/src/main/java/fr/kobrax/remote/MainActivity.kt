@@ -920,7 +920,31 @@ class MainActivity : Activity() {
         root.addView(if (selectedSliceMachine != null) action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
             showSlicerSettings()
         } else unavailable("✂ Trancher un STL / 3MF sur le Raspberry Pi"))
-        root.addView(label(if (selectedSliceMachine != null) "Profil machine : $selectedSliceMachine. Le slicer vérifie la disponibilité des qualités et filaments exacts avant le tranchage. Buse 0,4 mm uniquement ; ne pas utiliser avec une autre buse." else if (!fdm) "Les imprimantes résine nécessitent Photon Workshop. La bibliothèque et les outils locaux restent accessibles." else "Aucun profil OrcaSlicer exact validé pour ce modèle. La bibliothèque et les outils locaux restent accessibles.", 12f, Color.LTGRAY))
+        if (selectedSliceMachine != null) root.addView(action("Choisir la buse installée", false) { showSlicerNozzlePicker() })
+        root.addView(label(if (selectedSliceMachine != null) "Profil machine : $selectedSliceMachine. Seuls les profils exacts disponibles pour la buse installée sont proposés ; confirme son diamètre avant de trancher." else if (!fdm) "Les imprimantes résine nécessitent Photon Workshop. La bibliothèque et les outils locaux restent accessibles." else "Aucun profil OrcaSlicer exact validé pour ce modèle. La bibliothèque et les outils locaux restent accessibles.", 12f, paletteMuted()))
+        if (!fdm) root.addView(action("Profils résine constructeur (référence)", false) { showResinReferenceProfiles() })
+        if (fdm && selectedSliceMachine == null && selectedModel != null) {
+            root.addView(action("Profils et documentation constructeur", false) {
+                val modelId = selectedModel.id
+                val source = when (modelId) {
+                    "kobra_go" -> "https://wiki.anycubic.com/en/fdm-3d-printer/kobra-go"
+                    "i3_mega" -> "https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-i3-mega"
+                    "mega_x" -> "https://store.anycubic.com/blogs/news/all-you-need-to-know-about-mega-x"
+                    "mega_pro" -> "https://store.anycubic.com/products/mega-pro"
+                    "predator" -> "https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-predator"
+                    "kossel" -> "https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-kossel"
+                    "kossel_plus" -> "https://store.anycubic.com/products/anycubic-kossel-3d-printer"
+                    else -> "https://wiki.anycubic.com/en/fdm-3d-printer/older-model"
+                }
+                android.app.AlertDialog.Builder(this).setTitle("Profils constructeur · ${selectedModel.name}")
+                    .setMessage("Aucun profil OrcaSlicer exact validé pour ce modèle. Consulte les ressources constructeur pour le slicer d’origine (Cura le cas échéant). Aucun profil d’une autre machine ne sera utilisé.")
+                    .setNegativeButton("Fermer", null)
+                    .setPositiveButton("Ouvrir la documentation") { _, _ ->
+                        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source))) }
+                        catch (_: Exception) { message("Impossible d’ouvrir la page du fabricant.") }
+                    }.show()
+            })
+        }
         root.addView(action("Historique des tranchages", false) {
             showSliceHistory()
         })
@@ -1014,6 +1038,41 @@ class MainActivity : Activity() {
         // Also runs at initial construction, and after profile edits. Same profiles
         // reuse the previous batch when the user changes tiles or rebuilds the UI.
         refreshAllLanStatuses()
+    }
+
+    private fun showResinReferenceProfiles() {
+        val model = selectedPrinterModel() ?: return
+        if (model.technology != "resin") return
+        fun openSource(link: String) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+            catch (_: Exception) { message("Impossible d’ouvrir la page du fabricant.") }
+        }
+        val profiles = try {
+            resources.openRawResource(R.raw.resin_reference_profiles).bufferedReader().use {
+                ResinReferenceProfiles.read(model.id, JSONObject(it.readText()))
+            }
+        } catch (_: Exception) { emptyList() }
+        if (profiles.isEmpty()) {
+            android.app.AlertDialog.Builder(this).setTitle("Profils résine · ${model.name}")
+                .setMessage("Aucune table de référence exacte n’a été publiée pour ce modèle sur la page du fabricant. Les réglages d’une autre imprimante ne sont pas utilisés. Consulte Photon Workshop ou la documentation du constructeur.")
+                .setPositiveButton("Source Anycubic") { _, _ -> openSource(ResinReferenceProfiles.SOURCE) }
+                .setNegativeButton("Fermer", null).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this).setTitle("${model.name} · ${profiles.size} références résine")
+            .setItems(profiles.map { it.label }.toTypedArray()) { _, index ->
+                if (selectedPrinterModel()?.id != model.id) return@setItems
+                val preset = profiles[index]
+                val details = ResinReferenceProfiles.details(preset)
+                android.app.AlertDialog.Builder(this).setTitle(preset.label)
+                    .setMessage(details + "\n\nValeurs constructeur indicatives, pour le modèle et la résine sélectionnés. Vérifie le film, la température ambiante, les unités et les valeurs dans Photon Workshop. Aucun fichier imprimable n’est généré ni envoyé.")
+                    .setNeutralButton("Source") { _, _ -> openSource(preset.source) }
+                    .setPositiveButton("Copier") { _, _ ->
+                        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(preset.label, "${model.name} · ${preset.label}\n$details"))
+                        message("Réglages de référence copiés.")
+                    }.setNegativeButton("Fermer", null).show()
+            }.setNegativeButton("Fermer", null).show()
     }
 
     private fun showCustomProfileComparison() {
@@ -6066,11 +6125,19 @@ class MainActivity : Activity() {
     }
 
     /** Slicing is independent of legacy printer-control permissions or power state. */
-    private fun expectedSlicerMachine(): String? {
+    private fun slicerModelId(): String? {
         val profile = activePrinterProfile()
-        val modelId = profile?.optString("model_id")?.takeIf { it.isNotBlank() }
+        return profile?.optString("model_id")?.takeIf { it.isNotBlank() }
             ?: if (isLegacyKobraX(profile)) "kobra_x" else null
-        return SlicerMachineProfiles.machineFor(modelId)
+    }
+
+    private fun slicerNozzlePreference(modelId: String): String =
+        SlicerMachineProfiles.nozzleKey(modelId, prefs.getString("active_printer_profile", "").orEmpty())
+
+    private fun expectedSlicerMachine(): String? {
+        val modelId = slicerModelId() ?: return null
+        val nozzle = prefs.getString(slicerNozzlePreference(modelId), "0.4") ?: "0.4"
+        return SlicerMachineProfiles.machineFor(modelId, nozzle)
     }
 
     private data class SlicerSession(val machine: String, val base: String, val connection: RefreshConnection)
@@ -6099,6 +6166,60 @@ class MainActivity : Activity() {
             }
     }
 
+    /** Choose only an exact profile reported by the authenticated server; no inferred substitute diameter. */
+    private fun showSlicerNozzlePicker(openSettings: Boolean = false) {
+        val session = currentSlicerSession() ?: return message("Aucun profil machine exact pour ce modèle.")
+        val modelId = slicerModelId() ?: return
+        val model = SlicerMachineProfiles.modelFor(modelId) ?: return
+        if (isOfflineMode()) return message("Mode hors ligne : les buses disponibles ne peuvent pas être vérifiées.")
+        if (slicerSettingsLoading) return
+        slicerSettingsLoading = true
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage("Recherche des buses de $model…"); setCancelable(false); show()
+        }
+        thread {
+            val result = runCatching {
+                val remote = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+                    .newCall(slicerRequestFor(session.base, session.connection.token, "/api/machines")).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException("Inventaire indisponible (HTTP ${response.code}). Mets à jour le module slicer.")
+                        SlicerMachineProfiles.parseAvailable(model, JSONObject(response.body?.string().orEmpty()))
+                    }
+                if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+                remote
+            }
+            runOnUiThread {
+                slicerSettingsLoading = false; waiting.dismiss()
+                if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
+                result.fold(onSuccess = { available ->
+                    if (available.isEmpty()) { message("Aucune buse exacte installée pour $model."); return@fold }
+                    val entries = available.map { item ->
+                        "Buse ${item.identity.nozzle.replace('.', ',')} mm · ${item.qualities} qualités · ${item.filaments} filaments"
+                    }.toTypedArray()
+                    var selected = available.indexOfFirst { it.identity.machine == session.machine }
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Buse réellement installée · $model")
+                        .setSingleChoiceItems(entries, selected) { d, index ->
+                            selected = index
+                            (d as android.app.AlertDialog).getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        }
+                        .setNegativeButton("Annuler", null)
+                        .setPositiveButton("Confirmer cette buse") { _, _ ->
+                            val choice = available.getOrNull(selected) ?: return@setPositiveButton
+                            if (!sameSlicerSession(session) || slicerModelId() != modelId) { message("Imprimante modifiée."); return@setPositiveButton }
+                            prefs.edit().putString(slicerNozzlePreference(modelId), choice.identity.nozzle).apply()
+                            message("Buse ${choice.identity.nozzle.replace('.', ',')} mm enregistrée pour l’imprimante active.")
+                            buildUi(animateTransitions = false, requestedPage = "Slicer")
+                            if (openSettings) showSlicerSettings()
+                        }.create()
+                    dialog.show()
+                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = selected >= 0
+                }, onFailure = {
+                    android.app.AlertDialog.Builder(this).setTitle("Buses indisponibles")
+                        .setMessage(it.message ?: "Inventaire non vérifié.").setPositiveButton("Fermer", null).show()
+                })
+            }
+        }
+    }
+
     private fun showSlicerSettings() {
         val session = currentSlicerSession()
         if (session == null) { message("Profil de tranchage FDM exact non validé pour cette imprimante."); return }
@@ -6122,6 +6243,7 @@ class MainActivity : Activity() {
                             .setTitle("Slicer · ${session.machine}")
                             .setMessage(it.message ?: "Profils slicer indisponibles.")
                             .setNegativeButton("Fermer", null)
+                            .setNeutralButton("Choisir la buse") { _, _ -> showSlicerNozzlePicker(openSettings = true) }
                             .setPositiveButton("Réessayer") { _, _ -> showSlicerSettings() }.show()
                     })
             }
@@ -6156,7 +6278,15 @@ class MainActivity : Activity() {
         fun slider(title: String, control: SeekBar, value: (Int) -> String) =
             SlicerSettingsViews.slider(panel, tr(title), control, value)
         val slicerConnected = true // authenticated machine-specific handshake just succeeded
-        heading(session.machine + " · buse 0,4 mm")
+        var settingsDialog: android.app.AlertDialog? = null
+        heading(initialProfiles.model)
+        heading("Buse installée : ${initialProfiles.nozzle.replace('.', ',')} mm")
+        panel.addView(action("Changer la buse installée", false) {
+            if (sameSlicerSession(session)) {
+                settingsDialog?.dismiss()
+                showSlicerNozzlePicker(openSettings = true)
+            }
+        })
         heading("Connexion au slicer")
         val slicerConnectionStatus = label(
             if (slicerConnected) "Connecté" else "Non connecté",
@@ -6208,6 +6338,11 @@ class MainActivity : Activity() {
                     profileRefreshProgress.visibility = View.GONE
                     if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
                     result.fold(onSuccess = { updated ->
+                        if (updated.layerHeightMin != remoteProfiles.layerHeightMin || updated.layerHeightMax != remoteProfiles.layerHeightMax || updated.bedTemperatureMax != remoteProfiles.bedTemperatureMax || updated.archiveSupported != remoteProfiles.archiveSupported) {
+                            settingsDialog?.dismiss()
+                            showSlicerSettings()
+                            return@fold
+                        }
                         val oldProcess = process.selectedItem?.toString()
                         val oldFilament = filament.selectedItem?.toString()
                         remoteProfiles = updated
@@ -6234,7 +6369,7 @@ class MainActivity : Activity() {
         }
         heading("Température de buse (°C)", nozzleTemperature)
         panel.addView(nozzleTemperature)
-        val bedLimit = if (session.machine in setOf("Anycubic Kobra X 0.4 nozzle", "Anycubic Kobra 4 0.4 nozzle")) 100 else 110
+        val bedLimit = minOf(110, initialProfiles.bedTemperatureMax)
         val bedTemperatureOptions = listOf("Auto – température définie par le filament") + (0..bedLimit step 5).map { it.toString() }
         val bedTemperature = Spinner(dialogContext).apply {
             adapter = SlicerSettingsViews.choices(dialogContext, bedTemperatureOptions) { slicerOptionLabel("bedTemperatureOptions", it) }
@@ -6245,7 +6380,7 @@ class MainActivity : Activity() {
         hint("Les valeurs remplacent temporairement celles du filament pour ce tranchage uniquement.")
         val infill = SeekBar(dialogContext).apply { max = 100; progress = prefs.getInt(key("slicer_infill"), 15) }
         slider("Densité de remplissage", infill) { "$it %" }
-        val layerHeights = listOf("Auto – épaisseur définie par le profil de qualité", "0.08", "0.12", "0.16", "0.20", "0.24", "0.28", "0.32")
+        val layerHeights = listOf("Auto – épaisseur définie par le profil de qualité") + SlicerMachineProfiles.layerChoices(initialProfiles.layerHeightMin, initialProfiles.layerHeightMax)
         val layerHeight = Spinner(dialogContext).apply {
             adapter = SlicerSettingsViews.choices(dialogContext, layerHeights) { slicerOptionLabel("layerHeights", it) }
             setSelection(layerHeights.indexOf(prefs.getString(key("slicer_layer_height"), "Profil par défaut")).coerceAtLeast(0))
@@ -6304,6 +6439,16 @@ class MainActivity : Activity() {
         }
         heading("Prix du filament (€/kg)", filamentPrice)
         panel.addView(filamentPrice)
+        heading("Archivage sur Home Assistant")
+        val archiveGcode = CheckBox(dialogContext).apply {
+            text = "Sauvegarder les G-code tranchés sur le serveur"
+            isEnabled = initialProfiles.archiveSupported
+            isChecked = initialProfiles.archiveSupported && prefs.getBoolean(key("slicer_archive_gcode"), false)
+        }
+        panel.addView(archiveGcode)
+        hint(if (initialProfiles.archiveSupported)
+            "Les fichiers validés des plateaux tranchés seront copiés dans /share/kobra_slicer/archives. Le nettoyage des tâches temporaires ne les supprime pas. Les comparaisons de remplissage ne sont pas archivées."
+            else "Archivage facultatif indisponible sur ce module. Mets le module à jour pour l’activer.")
         heading("Profils personnalisés")
         var customProfiles = try { org.json.JSONArray(prefs.getString(key("custom_slicer_profiles"), "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
         val profileNames = mutableListOf<String>()
@@ -6388,7 +6533,7 @@ class MainActivity : Activity() {
             pendingComparePicker = session
             startActivityForResult(intent, 47)
         })
-        dialogBuilder.setTitle("Slicer · ${session.machine}")
+        settingsDialog = dialogBuilder.setTitle("Slicer · ${session.machine}")
             .setView(ScrollView(dialogContext).apply { addView(panel) }).setNegativeButton("Annuler", null)
             .setPositiveButton("Choisir le modèle") { _, _ ->
                 if (!sameSlicerSession(session) || profileRefreshRunning ||
@@ -6424,6 +6569,7 @@ class MainActivity : Activity() {
                     .putBoolean(key("slicer_support_on_bed"), supportOnBed.isChecked)
                     .putInt(key("slicer_support_spacing_tenths"), supportSpacing.progress + 5)
                     .putInt(key("slicer_speed_percent"), speedPercent.progress + 50)
+                    .putBoolean(key("slicer_archive_gcode"), remoteProfiles.archiveSupported && archiveGcode.isChecked)
                     .putFloat("filament_price_per_kg", pricePerKg).apply()
                 // Certains fournisseurs Android n'indexent pas les fichiers 3MF
                 // sous les MIME types habituels. Le filtre MIME les masquait donc.
@@ -6435,7 +6581,8 @@ class MainActivity : Activity() {
                 }
                 pendingSlicerPicker = currentSlicerSession()
                 startActivityForResult(intent, 42)
-            }.show()
+            }.create()
+        settingsDialog?.show()
     }
 
     private fun isAllowedHomeAssistantUrl(value: String): Boolean {
@@ -6530,7 +6677,7 @@ class MainActivity : Activity() {
                     val uploadText = uploadResponse.body?.string().orEmpty()
                     if (!uploadResponse.isSuccessful) throw IOException("Import refusé (${uploadResponse.code}) : $uploadText")
                     val jobId = JSONObject(uploadText).getString("job_id")
-                    val options = JSONObject().put("machine", session.machine).put("process", processName).put("filament", filamentName)
+                    val options = JSONObject().put("machine", session.machine).put("nozzle", profiles.nozzle).put("process", processName).put("filament", filamentName)
                         .put("infill", infill).put("plate", 0)
                     val body = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                     val sliceResponse = slicerHttp.newCall(request("/api/jobs/$jobId/slice", "POST", body)).execute()
@@ -6575,6 +6722,7 @@ class MainActivity : Activity() {
         val sliceConnection = session.connection
         val sliceBase = session.base
         fun key(name: String) = SlicerMachineProfiles.preferenceKey(name, session.machine)
+        val archiveRequested = prefs.getBoolean(key("slicer_archive_gcode"), false)
         fun sameConnection(): Boolean = sameSlicerSession(session)
         fun jobRequest(path: String, method: String = "GET", body: RequestBody? = null): Request {
             if (!sameConnection()) throw IOException("Connexion ou profil modifié pendant le tranchage. Relance depuis le profil souhaité.")
@@ -6606,6 +6754,7 @@ class MainActivity : Activity() {
             var temp: File? = null
             try {
                 val profiles = loadSlicerProfiles(session)
+                if (archiveRequested && !profiles.archiveSupported) throw IOException("Archivage demandé mais module incompatible. Mets à jour le module ou désactive cette option.")
                 val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                     if (cursor.moveToFirst() && idx >= 0) cursor.getString(idx) else null
@@ -6662,9 +6811,10 @@ class MainActivity : Activity() {
                 val supportAngleValue = prefs.getInt(key("slicer_support_angle"), 30)
                 val supportOnBedValue = prefs.getBoolean(key("slicer_support_on_bed"), false)
                 val supportSpacingValue = prefs.getInt(key("slicer_support_spacing_tenths"), 25) / 10.0
-                val options = JSONObject().put("machine", session.machine).put("process", processName).put("filament", filamentName)
+                val options = JSONObject().put("machine", session.machine).put("nozzle", profiles.nozzle).put("process", processName).put("filament", filamentName)
                     .put("infill", infillValue).put("plate", projectOptions.plate)
                     .put("arrange", projectOptions.arrange)
+                    .put("archive_gcode", archiveRequested)
                     .put("nozzle_temperature", if (nozzleTemperatureValue == "Profil par défaut" || nozzleTemperatureValue == "Auto – température définie par le filament") JSONObject.NULL else nozzleTemperatureValue.toInt())
                     .put("bed_temperature", if (bedTemperatureValue == "Profil par défaut" || bedTemperatureValue == "Auto – température définie par le filament") JSONObject.NULL else bedTemperatureValue.toInt())
                     .put("layer_height", if (layerHeightValue == "Profil par défaut" || layerHeightValue == "Auto – épaisseur définie par le profil de qualité") JSONObject.NULL else layerHeightValue.toDouble())
@@ -6681,7 +6831,7 @@ class MainActivity : Activity() {
                 val sliceBody = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 // Persist the job before the long request. If Android closes or the connection
                 // drops, history can query the existing job rather than launching a duplicate.
-                rememberSliceJob(name, processName, filamentName, infillValue, jobId, sliceBase, session.machine)
+                rememberSliceJob(name, processName, filamentName, infillValue, jobId, sliceBase, session.machine, archiveRequested)
                 runOnUiThread { progressText.text = "Tranchage en cours… Cette opération peut prendre plusieurs minutes." }
                 val result = slicerHttp.newCall(jobRequest("/api/jobs/$jobId/slice", "POST", sliceBody)).execute().use { response ->
                     val sliceText = response.body?.string().orEmpty()
@@ -6689,6 +6839,10 @@ class MainActivity : Activity() {
                     JSONObject(sliceText)
                 }
                 profiles.requireResult(result, processName, filamentName)
+                val archiveReceipt = SlicerArchive.parse(result, archiveRequested)
+                if (archiveRequested || archiveReceipt.status != "disabled") runOnUiThread {
+                    message(archiveReceipt.message())
+                }
                 if (!sameConnection()) throw IOException("Profil ou connexion modifié pendant le tranchage.")
                 if (!projectOptions.arrange && result.opt("arrange") != false)
                     throw IOException("Le slicer n’a pas confirmé la conservation de la disposition.")
@@ -6710,7 +6864,7 @@ class MainActivity : Activity() {
                         for (entry in plateEntries.asReversed()) {
                             val size = entry.optLong("size", -1L)
                             if (size in 1..SliceFileStore.MAX_GCODE_BYTES) {
-                                if (!saveSliceHistory(name, processName, filamentName, infillValue, jobId, entry.optInt("plate"), sliceBase, size, session.machine))
+                                if (!saveSliceHistory(name, processName, filamentName, infillValue, jobId, entry.optInt("plate"), sliceBase, size, session.machine, archiveReceipt))
                                     allRecorded = false
                             } else allRecorded = false
                         }
@@ -6767,7 +6921,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (progressDialog.isShowing) progressDialog.dismiss()
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate, sliceBase, gcodeFile.length(), session.machine)
+                    saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate, sliceBase, gcodeFile.length(), session.machine, archiveReceipt)
                     val supportSummary = if (supportEnabled) {
                         "Supports : activés · $supportTypeValue · $supportStyleValue · angle $supportAngleValue°" +
                             (if (supportOnBedValue) " · plateau uniquement" else "") +
@@ -6775,7 +6929,7 @@ class MainActivity : Activity() {
                     } else "Supports : désactivés\n"
                     val plateSummary = if (plateEntries.isNotEmpty()) "Plateau sélectionné : $selectedPlate (${plateEntries.size} disponible(s))\n" else ""
                     val info = "Tranchage terminé.\nMachine : ${session.machine}\n${plateSummary}Profil : $processName\nFilament : $filamentName\nRemplissage : $infillValue %\n" +
-                        metricsSummary(currentMetrics) + supportSummary +
+                        metricsSummary(currentMetrics) + supportSummary + archiveReceipt.message() + "\n" +
                         "Fichier G-code : ${gcodeFile.length() / 1024} Ko\n\nLe coût est calculé avec le prix au kilo enregistré dans les réglages slicer. L'électricité et l'usure ne sont pas incluses."
                     val resultPanel = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
@@ -6861,9 +7015,9 @@ class MainActivity : Activity() {
                                                 gcodeFile = nextFile
                                                 currentMetrics = nextMetrics
                                                 selectedPlate = nextPlate
-                                                saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate, sliceBase, gcodeFile.length(), session.machine)
+                                                saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate, sliceBase, gcodeFile.length(), session.machine, archiveReceipt)
                                                 infoView.text = "Tranchage terminé.\nMachine : ${session.machine}\nPlateau sélectionné : $selectedPlate (${plateEntries.size} disponible(s))\nProfil : $processName\nFilament : $filamentName\nRemplissage : $infillValue %\n" +
-                                                    metricsSummary(currentMetrics) + supportSummary + "Fichier G-code : ${gcodeFile.length() / 1024} Ko\n\nLe coût est calculé avec le prix au kilo enregistré dans les réglages slicer. L'électricité et l'usure ne sont pas incluses."
+                                                    metricsSummary(currentMetrics) + supportSummary + archiveReceipt.message() + "\n" + "Fichier G-code : ${gcodeFile.length() / 1024} Ko\n\nLe coût est calculé avec le prix au kilo enregistré dans les réglages slicer. L'électricité et l'usure ne sont pas incluses."
                                                 setSwitching(false)
                                                 message("G-code du plateau $selectedPlate prêt.")
                                             }
@@ -6994,11 +7148,11 @@ class MainActivity : Activity() {
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     } catch (_: Exception) { emptyList() }
 
-    @Synchronized private fun rememberSliceJob(name: String, process: String, filament: String, infill: Int, jobId: String, base: String, machine: String) {
+    @Synchronized private fun rememberSliceJob(name: String, process: String, filament: String, infill: Int, jobId: String, base: String, machine: String, archiveRequested: Boolean = false) {
         try {
             val updated = org.json.JSONArray().put(JSONObject()
                 .put("machine", machine).put("model", name.take(160)).put("process", process.take(80)).put("filament", filament.take(80))
-                .put("infill", infill).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis()))
+                .put("infill", infill).put("archive_requested", archiveRequested).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis()))
             readPendingSliceJobs().filterNot { it.optString("job_id") == jobId && it.optString("slicer_base") == base }
                 .take(11).forEach { updated.put(it) }
             // Commit before starting the long request so process death doesn't lose the reference.
@@ -7054,6 +7208,7 @@ class MainActivity : Activity() {
                         message("Connexion modifiée : ouvre de nouveau l’historique."); return@runOnUiThread
                     }
                     val status = result.optString("status")
+                    val receipt = SlicerArchive.parse(result, item.optBoolean("archive_requested", false))
                     val array = result.optJSONArray("gcodes")
                     val entries = if (array != null) (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                         else emptyList()
@@ -7073,9 +7228,10 @@ class MainActivity : Activity() {
                                 val plate = entry.optInt("plate")
                                 val size = entry.optLong("size")
                                 val recovered = JSONObject(item.toString()).put("plate", plate).put("size", size)
+                                    .put("archive_status", receipt.status).put("archive_path", receipt.path.orEmpty())
                                 // Only references are stored here. The selected file will be verified when downloaded.
                                 saveSliceHistory(item.optString("model"), item.optString("process"), item.optString("filament"),
-                                    item.optInt("infill"), jobId, plate, base, size, expectedMachine)
+                                    item.optInt("infill"), jobId, plate, base, size, expectedMachine, receipt)
                                 if (entries.size == 1) forgetSliceJob(base, jobId)
                                 showSliceHistoryEntry(recovered)
                             }
@@ -7117,7 +7273,8 @@ class MainActivity : Activity() {
         plate: Int,
         base: String,
         size: Long,
-        machine: String = ""
+        machine: String = "",
+        archive: SlicerArchive.Receipt = SlicerArchive.Receipt("disabled")
     ): Boolean {
         return try {
             val history = try {
@@ -7128,6 +7285,7 @@ class MainActivity : Activity() {
             val updated = org.json.JSONArray()
             updated.put(JSONObject()
                 .put("model", modelName.take(160)).put("machine", machine)
+                .put("archive_status", archive.status).put("archive_path", archive.path.orEmpty())
                 .put("process", process.take(80))
                 .put("filament", filament.take(80))
                 .put("infill", infill)
@@ -7173,7 +7331,8 @@ class MainActivity : Activity() {
             ).format(java.util.Date(item.optLong("date")))
             (itemIndex + 1).toString() + ". " + item.optString("model") +
                 "\n" + date + "\n" + item.optString("machine", "Machine non enregistrée").ifBlank { "Machine non enregistrée" } + "\n" + item.optString("process") + " · " +
-                item.optString("filament") + " · " + item.optInt("infill") + " % · plateau " + item.optInt("plate", 1)
+                item.optString("filament") + " · " + item.optInt("infill") + " % · plateau " + item.optInt("plate", 1) +
+                (SlicerArchive.safePath(item.optString("archive_path"))?.let { "\nArchive : /share/kobra_slicer/$it" } ?: "")
         }
         val lines = pending.map { "⏳ À récupérer : ${it.optString("model")}\nVérifier le tranchage sur le slicer" } + completedLines
         android.app.AlertDialog.Builder(this)
@@ -7201,6 +7360,17 @@ class MainActivity : Activity() {
         val plate = item.optInt("plate", 1)
         val base = item.optString("slicer_base")
         val size = item.optLong("size", -1L).takeIf { it > 0L }
+        val archivePath = SlicerArchive.safePath(item.optString("archive_path"))?.let { "/share/kobra_slicer/$it" }
+        fun archiveFallback(reason: String) {
+            if (archivePath == null) { message(reason); return }
+            android.app.AlertDialog.Builder(this).setTitle("Archive Home Assistant")
+                .setMessage(reason + "\n\nDossier d’archive enregistré : $archivePath\nAccède au dossier depuis le serveur Home Assistant (partage Samba ou gestionnaire de fichiers).")
+                .setPositiveButton("Copier le chemin") { _, _ ->
+                    val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Archive G-code", archivePath))
+                    message("Chemin de l’archive copié.")
+                }.setNegativeButton("Fermer", null).show()
+        }
         if (base.isBlank() || size == null || !isAllowedSlicerUrl(base)) {
             android.app.AlertDialog.Builder(this)
                 .setTitle(item.optString("model", "Tranchage"))
@@ -7215,7 +7385,7 @@ class MainActivity : Activity() {
             if (isFinishing || isDestroyed) return
             android.app.AlertDialog.Builder(this)
                 .setTitle(item.optString("model", "G-code"))
-                .setMessage("Machine : ${item.optString("machine").ifBlank { "non enregistrée" }}\nPlateau $plate · ${file.length() / 1024} Ko\nG-code disponible. Aucune commande ne sera envoyée à l’imprimante.")
+                .setMessage("Machine : ${item.optString("machine").ifBlank { "non enregistrée" }}\nPlateau $plate · ${file.length() / 1024} Ko\nG-code disponible. Aucune commande ne sera envoyée à l’imprimante." + (archivePath?.let { "\nArchive : $it" } ?: ""))
                 .setNeutralButton("Aperçu") { _, _ -> previewLocalGcode(file) }
                 .setPositiveButton("Enregistrer") { _, _ -> saveGcodeToDevice(file) }
                 .setNegativeButton("Fermer", null).show()
@@ -7225,7 +7395,7 @@ class MainActivity : Activity() {
             return
         }
         if (slicerBase() != base || isOfflineMode()) {
-            message("G-code absent du cache : reconnecte-toi au slicer d’origine pour le récupérer.")
+            archiveFallback("G-code absent du cache : reconnecte-toi au slicer d’origine pour le récupérer.")
             return
         }
         val connection = currentRefreshConnection()
@@ -7247,7 +7417,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     progress.dismiss()
-                    message("Récupération impossible : ${e.message} Les tâches du slicer peuvent expirer après 14 jours d’inactivité.")
+                    archiveFallback("Récupération impossible : ${e.message} Les tâches temporaires peuvent expirer après 14 jours d’inactivité.")
                 }
             }
         }
