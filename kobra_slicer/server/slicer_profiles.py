@@ -1,6 +1,7 @@
 """Resolve exact, installed Anycubic model/nozzle presets. Never infer from file names alone."""
 from dataclasses import dataclass
 import json
+import csv
 from pathlib import Path
 import re
 import math
@@ -215,17 +216,23 @@ def resolve(machine, machine_dir: Path, process_dir: Path, filament_dir: Path, p
                    preferred_label(filaments, effective.get("default_filament_profile")))
 
 
-def gcode_matches_selection(path: Path, machine: str, model: str, process: str, filament: str) -> bool:
-    """Check Orca's own configuration comment header/footer; fail if absent or ambiguous.
+def _gcode_vector(raw):
+    # Orca serializes vector strings as semicolon-delimited quoted fields.
+    values = next(csv.reader([raw], delimiter=";", quotechar='"', strict=True))
+    if not values or any(not v or "\n" in v or "\r" in v for v in values):
+        raise ValueError("invalid vector metadata")
+    return tuple(values)
 
-    This verifies exact machine, nozzle, process and one chosen filament. Embedded
-    multicolor settings that produce different/multiple filament IDs fail closed.
-    It does not assert physical readiness.
-    """
+
+def gcode_matches_selection(path: Path, machine: str, model: str, process: str, filament, colors=None) -> bool:
+    """Verify exact ordered slots and (when requested) project colors; no physical guarantee."""
     nozzle = MACHINE_NOZZLES.get(machine)
     if nozzle is None or MACHINES.get(machine) != model:
         return False
-    pattern = re.compile(rb"^; (printer_settings_id|printer_model|nozzle_diameter|print_settings_id|filament_settings_id) = ([^\r\n]+)\r?$", re.M)
+    expected_filaments = (filament,) if isinstance(filament,str) else tuple(filament)
+    if not expected_filaments:
+        return False
+    pattern = re.compile(rb"^; (printer_settings_id|printer_model|nozzle_diameter|print_settings_id|filament_settings_id|filament_colour) = ([^\r\n]+)\r?$", re.M)
     try:
         with path.open("rb") as stream:
             start = stream.read(1024 * 1024)
@@ -234,9 +241,20 @@ def gcode_matches_selection(path: Path, machine: str, model: str, process: str, 
             end = stream.read(2 * 1024 * 1024)
         values = {}
         for match in pattern.finditer(start + b"\n" + end):
-            key, value = (part.decode("utf-8").strip().strip('"') for part in match.groups())
+            key, raw = (part.decode("utf-8").strip() for part in match.groups())
+            if key == "filament_colour" and colors is None:
+                continue
+            if key in ("filament_settings_id", "filament_colour"):
+                value = _gcode_vector(raw)
+                if key == "filament_colour":
+                    value = tuple(x.upper() for x in value)
+            else:
+                value = raw.strip('"')
             values.setdefault(key, set()).add(value)
-        return values == {"printer_settings_id": {machine}, "printer_model": {model}, "nozzle_diameter": {nozzle},
-                          "print_settings_id": {process}, "filament_settings_id": {filament}}
-    except (OSError, UnicodeError):
+        expected = {"printer_settings_id": {machine}, "printer_model": {model}, "nozzle_diameter": {nozzle},
+                    "print_settings_id": {process}, "filament_settings_id": {expected_filaments}}
+        if colors is not None:
+            expected["filament_colour"] = {tuple(c.upper() for c in colors)}
+        return values == expected
+    except (OSError, UnicodeError, ValueError, csv.Error):
         return False
