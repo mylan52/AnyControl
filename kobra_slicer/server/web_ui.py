@@ -6,6 +6,7 @@ import socket
 import ipaddress
 import shutil
 import model_preview
+import gcode_preview
 import printer_overview
 from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -62,7 +63,7 @@ def ingress_access(request: Request):
 
 
 def asset(name):
-    media = {"style.css": "text/css", "app.js": "text/javascript", "transfer.js": "text/javascript", "model-preview.js": "text/javascript"}.get(name)
+    media = {"style.css": "text/css", "app.js": "text/javascript", "transfer.js": "text/javascript", "model-preview.js": "text/javascript", "gcode-preview.js": "text/javascript"}.get(name)
     if name in printer_overview.IMAGES.values():
         media = "image/webp"
     if not media:
@@ -105,7 +106,7 @@ def archive_entries(root, offset):
             os.close(afd)
 
 
-def archive_download(root, directory, filename):
+def open_archive_file(root, directory, filename):
     if not ARCHIVE_DIR.fullmatch(directory) or not ARCHIVE_FILE.fullmatch(filename):
         raise HTTPException(404, "Archive introuvable.")
     fds = []
@@ -128,6 +129,12 @@ def archive_download(root, directory, filename):
         for fd in reversed(fds):
             os.close(fd)
 
+    return file, info
+
+
+def archive_download(root, directory, filename):
+    file, info = open_archive_file(root, directory, filename)
+
     def chunks():
         with file:
             while data := file.read(1024 * 1024):
@@ -136,6 +143,49 @@ def archive_download(root, directory, filename):
         **HEADERS, "Content-Length": str(info.st_size),
         "Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename, safe=""),
     })
+
+
+def job_preview(backend, job_id, plate):
+    # Reuse the current metadata's exact plate resolution, then open a regular
+    # file with directory descriptors. Never read arbitrary user paths.
+    fds=[]
+    handle=None
+    try:
+        with backend.ACTIVE_JOBS_LOCK:
+            if job_id in backend.ACTIVE_JOBS:
+                raise HTTPException(409, "Cette tâche est en cours de tranchage.")
+            response=backend.gcode_data(job_id, plate)
+            path=Path(response.path)
+            fds.append(os.open(backend.JOBS, FLAGS))
+            fds.append(os.open(job_id, FLAGS, dir_fd=fds[-1]))
+            meta_before=os.stat("job.json",dir_fd=fds[-1],follow_symlinks=False)
+            fds.append(os.open("output", FLAGS, dir_fd=fds[-1]))
+            handle=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=fds[-1])
+        with os.fdopen(handle,"rb") as file:
+            handle=None
+            result=gcode_preview.parse(file)
+        with backend.ACTIVE_JOBS_LOCK:
+            meta_after=os.stat("job.json",dir_fd=fds[-2],follow_symlinks=False)
+            if job_id in backend.ACTIVE_JOBS or (meta_before.st_ino,meta_before.st_mtime_ns)!=(meta_after.st_ino,meta_after.st_mtime_ns):
+                raise HTTPException(409, "Le tranchage a changé pendant l’aperçu. Réessayez.")
+        return result
+    except gcode_preview.PreviewError as exc:
+        raise HTTPException(422,str(exc)) from None
+    except OSError:
+        raise HTTPException(404,"G-code introuvable ou non valide.") from None
+    finally:
+        if handle is not None:os.close(handle)
+        for fd in reversed(fds):os.close(fd)
+
+
+def archive_preview(root,directory,filename):
+    file,_=open_archive_file(root,directory,filename)
+    try:
+        with file:return gcode_preview.parse(file)
+    except gcode_preview.PreviewError as exc:
+        raise HTTPException(422,str(exc)) from None
+    except OSError:
+        raise HTTPException(503,"Lecture du G-code archivé impossible.") from None
 
 
 def register(app, backend):
@@ -285,6 +335,10 @@ def register(app, backend):
             "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe=""),
         })
 
+    @router.get("/web-api/jobs/{job_id}/gcode-preview")
+    def preview_gcode(job_id: str, plate: int):
+        return job_preview(backend, job_id, plate)
+
     @router.get("/web-api/jobs/{job_id}/gcode")
     def gcode(job_id: str, plate: int, export: bool = False):
         response = backend.gcode_data(job_id, plate)
@@ -302,6 +356,10 @@ def register(app, backend):
         if not 0 <= offset <= 100000:
             raise HTTPException(400, "Page invalide.")
         return archive_entries(backend.ROOT, offset)
+
+    @router.get("/web-api/archives/{directory}/{filename}/preview")
+    def preview_archive(directory: str, filename: str):
+        return archive_preview(backend.ROOT,directory,filename)
 
     @router.get("/web-api/archives/{directory}/{filename}")
     def archived_file(directory: str, filename: str):

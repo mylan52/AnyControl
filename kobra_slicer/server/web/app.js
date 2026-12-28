@@ -76,7 +76,7 @@ $("confirm-slots").addEventListener("change",updateButtons);
 $("filament").addEventListener("change",()=>{$("confirm-slots").checked=false;updateButtons();});
 function chooseFile(file){
   if(state.pending||state.importing)return;
-  state.job=null;resetSlots();window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
+  state.job=null;window.GcodePreview.reset();resetSlots();window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
   $("file-info").textContent=state.file?state.file.name+" · "+bytes(state.file.size):"Aucun modèle STL / 3MF valide";
   $("import-status").textContent="";$("slice-status").textContent="";$("result").hidden=true;updateButtons();
 }
@@ -90,6 +90,12 @@ $("upload").addEventListener("click",async()=>{
   finally{state.importing=false;updateButtons();}
 });
 function download(path,label){const a=text("a",label,"download");a.href=url(path);a.download="";return a;}
+function jobGcodeSources(job){
+  return (job.gcodes||[]).filter(g=>Number.isInteger(g.plate)&&g.plate>0&&g.plate<=99).map(g=>({label:"Plateau "+g.plate,path:"jobs/"+encodeURIComponent(job.id)+"/gcode-preview?plate="+encodeURIComponent(g.plate)}));
+}
+function gcodePreviewButton(sources,asModal=true){
+  const button=text("button","Aperçu G-code","secondary");button.type="button";button.addEventListener("click",()=>window.GcodePreview.show(sources,asModal));return button;
+}
 function renderResult(d){
   $("result").hidden=false;const root=$("result-body");root.replaceChildren();
   root.append(text("h3",d.machine||"Modèle"),text("p",(d.model_filename||"")+" · "+(d.plate_count||0)+" plateau(x)"));
@@ -99,7 +105,9 @@ function renderResult(d){
     actions.append(download(gcodePath,"Plateau "+item.plate+" · "+bytes(item.size)));
     if(d.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:d.model_filename||item.filename,plate:item.plate,size:item.size,machine:d.machine,job:d.id}));
   }
+  const sources=jobGcodeSources(d);if(sources.length)actions.append(gcodePreviewButton(sources,false));
   root.append(actions);
+  if(sources.length)window.GcodePreview.show(sources,false);
   if(d.filament_slot_count>1)root.append(text("p",d.filament_slot_count+" emplacements confirmés · "+d.filament+" · téléchargement local uniquement."));
   const stats=d.statistics?.summary;
   if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){
@@ -116,9 +124,9 @@ $("slice-form").addEventListener("submit",async e=>{
   const options={machine:profile.machine,nozzle:profile.nozzle,process:$("quality").value,filament:$("filament").value,infill:Number($("infill").value),infill_pattern:$("pattern").value,wall_loops:Number($("walls").value),speed_percent:Number($("speed").value),plate:Number($("plate").value),supports:$("supports").checked,arrange:$("arrange").checked,archive_gcode:$("archive").checked};
   if(state.slots.count>1)options.confirm_same_filament_all_slots=true;
   for(const [field,key] of [["height","layer_height"],["nozzle-temp","nozzle_temperature"],["bed-temp","bed_temperature"]])if($(field).value!=="")options[key]=Number($(field).value);
-  state.pending=true;updateButtons();notice("");$("result").hidden=true;
+  state.pending=true;updateButtons();notice("");window.GcodePreview.reset();$("result").hidden=true;
   $("slice-status").replaceChildren(el("span","busy"),document.createTextNode("Tranchage en cours… La tâche reste visible dans l’historique."));
-  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle)throw new Error("Résultat non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";}
+  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle)throw new Error("Résultat non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";if(state.page==="slice")$("result").scrollIntoView({block:"start"});}
   catch(e){$("slice-status").textContent="Résultat non confirmé. Consultez l’historique avant de réessayer.";notice(e.message,true);}
   finally{state.pending=false;updateButtons();overview();}
 });
@@ -137,7 +145,8 @@ async function listJobs(){
         actions.append(download(gcodePath,"Plateau "+gc.plate));
         if(job.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:job.filename,plate:gc.plate,size:gc.size,machine:job.machine,job:job.id}));
       }
-      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      if(job.status==="sliced"&&jobGcodeSources(job).length)actions.append(gcodePreviewButton(jobGcodeSources(job)));
+      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;window.GcodePreview.reset();$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
       row.append(actions);root.append(row);
     }
     if(!d.items.length)root.append(text("p","Aucun tranchage sur cette page."));
@@ -151,7 +160,8 @@ async function listArchives(){
       const path="archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename);
       const plate=Number(/-plateau-(\d{2})\.gcode$/.exec(f.filename)?.[1])||1;
       actions.append(download(path,f.filename),transferButton({path,name:f.filename,plate,size:f.size}));
-    }row.append(info,actions);root.append(row);}
+    }const sources=a.files.map(f=>({label:f.filename,path:"archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename)+"/preview"}));
+    if(sources.length)actions.append(gcodePreviewButton(sources));row.append(info,actions);root.append(row);}
     if(!d.items.length)root.append(text("p","Aucune archive permanente. Activez la sauvegarde lors d’un tranchage."));
     pager("archives",d.total);
   }catch(e){root.replaceChildren(text("p",e.message,"muted"));}
@@ -161,7 +171,7 @@ function renderProfiles(){
   for(const m of state.machines){if(!m.machine.toLowerCase().includes(q))continue;matches++;const row=el("div","row"),info=el("div"),b=text("button","Utiliser","secondary");info.append(text("h3",m.model+" · "+m.nozzle+" mm"),text("p",m.process_count+" qualités · "+m.filament_count+" filaments · "+m.layer_height_min+"–"+m.layer_height_max+" mm"));b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}$("machine").value=m.machine;loadProfile();show("slice");});row.append(info,b);root.append(row);}
   if(!matches)root.append(text("p","Aucun profil correspondant."));
 }
-function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice")window.ModelPreview.resize();if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();if(page==="printers")loadPrinters();}
+function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice"){window.ModelPreview.resize();window.GcodePreview.resize();}if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();if(page==="printers")loadPrinters();}
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>show(tab.dataset.page));
 $("machine").addEventListener("change",loadProfile);$("search").addEventListener("input",renderProfiles);
 $("reload-jobs").addEventListener("click",listJobs);$("reload-archives").addEventListener("click",listArchives);
