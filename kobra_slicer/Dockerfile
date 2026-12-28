@@ -25,7 +25,7 @@ RUN case "${BUILD_ARCH}" in \
       amd64) ORCA_FILE="OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage" ;; \
       *) echo "Unsupported BUILD_ARCH: ${BUILD_ARCH}"; exit 1 ;; \
     esac && \
-    curl -fL "https://github.com/SoftFever/OrcaSlicer/releases/download/v${ORCA_VERSION}/${ORCA_FILE}" -o /tmp/orca.AppImage && \
+    curl -fL --retry 3 --retry-delay 2 "https://github.com/SoftFever/OrcaSlicer/releases/download/v${ORCA_VERSION}/${ORCA_FILE}" -o /tmp/orca.AppImage && \
     file /tmp/orca.AppImage && \
     SQUASHFS_OFFSET=$(python3 -c 'data=open("/tmp/orca.AppImage","rb").read(); print(data.find(b"hsqs"))') && \
     test "${SQUASHFS_OFFSET}" -gt 0 && \
@@ -45,7 +45,7 @@ RUN git clone --depth 1 --branch "v${ORCA_VERSION}" --filter=blob:none --sparse 
     git -C /tmp/orca-src sparse-checkout set resources/profiles/Anycubic && \
     mkdir -p /opt/orca-profiles && \
     cp -a /tmp/orca-src/resources/profiles/Anycubic /opt/orca-profiles/ && \
-    curl -fL https://raw.githubusercontent.com/OrcaSlicer/OrcaSlicer/v${ORCA_VERSION}/resources/profiles/Anycubic.json -o /opt/orca-profiles/Anycubic.json && \
+    cp /tmp/orca-src/resources/profiles/Anycubic.json /opt/orca-profiles/Anycubic.json && \
     test -s /opt/orca-profiles/Anycubic.json && \
     python3 -c 'import json,pathlib; p=pathlib.Path("/opt/orca-profiles/Anycubic/machine/Anycubic Kobra X 0.4 nozzle.json"); d=json.loads(p.read_text()); assert d.get("enable_long_retraction_when_cut") == "0"; assert d.get("retraction_distances_when_cut") == ["0"]; d["retraction_distances_when_cut"]=["10"]; p.write_text(json.dumps(d,indent=2))' && \
     rm -rf /tmp/orca-src
@@ -57,7 +57,7 @@ COPY tools/install_kobra4_profiles.py /tmp/install_kobra4_profiles.py
 COPY tools/install_additional_anycubic_profiles.py /tmp/install_additional_anycubic_profiles.py
 COPY server/slicer_profiles.py /tmp/slicer_profiles.py
 RUN set -eux; \
-    curl -fL "https://cdn-universe-slicer.anycubic.com/prod/pool/main/a/anycubicslicernext/AnycubicSlicerNext_linux-v2.0.0.7-20261126040754.deb" -o /tmp/anycubic-next.deb; \
+    curl -fL --retry 3 --retry-delay 2 "https://cdn-universe-slicer.anycubic.com/prod/pool/main/a/anycubicslicernext/AnycubicSlicerNext_linux-v2.0.0.7-20261126040754.deb" -o /tmp/anycubic-next.deb; \
     echo "fd6c63718b6dc8aee080562f5697e47570fb6b36db1bd703620a7ddae69713a2  /tmp/anycubic-next.deb" | sha256sum --check; \
     dpkg-deb -x /tmp/anycubic-next.deb /tmp/anycubic-next; \
     python3 /tmp/install_kobra4_profiles.py /tmp/anycubic-next/usr/share/AnycubicSlicerNext/resources/profiles/Anycubic /opt/orca-profiles/Anycubic /tmp/anycubic-next/usr/LICENSE.txt; \

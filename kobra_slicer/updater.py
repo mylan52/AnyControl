@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Private GitHub updater for the local Home Assistant Kobra X slicer add-on."""
+"""Private GitHub updater for the local Home Assistant Any Slicer add-on."""
 import io
 import json
 import logging
@@ -16,7 +16,8 @@ import zipfile
 from pathlib import Path
 
 LOG = logging.getLogger("kobra_slicer.updater")
-REPO = "mylan52/KobraXRemote"
+REPO = "mylan52/AnyControl"
+LEGACY_REPO = "mylan52/KobraXRemote"
 BRANCH = os.environ.get("KX_UPDATE_BRANCH", "main")
 TOKEN = os.environ.get("KX_GITHUB_TOKEN", "").strip()
 ENABLED = os.environ.get("KX_AUTO_UPDATE", "true").lower() in ("1", "true", "yes", "on")
@@ -43,7 +44,7 @@ def github_headers():
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "KobraXRemote-HomeAssistant-Updater",
+        "User-Agent": "AnyControl-HomeAssistant-Updater",
     }
     # The repository is public: a token is optional and only raises API limits.
     if TOKEN:
@@ -66,19 +67,39 @@ def fetch_latest():
     if (not isinstance(BRANCH, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", BRANCH)
             or BRANCH.startswith("/") or BRANCH.endswith("/") or ".." in BRANCH or "//" in BRANCH):
         raise RuntimeError("Nom de branche GitHub invalide.")
-    raw, _ = request(
-        f"https://api.github.com/repos/{REPO}/commits/{urllib.parse.quote(BRANCH, safe='')}",
-        github_headers(),
-        timeout=30,
-    )
+    branch = urllib.parse.quote(BRANCH, safe="")
+    # Resolve the selected branch on the new repository first. Only an explicit
+    # 404 permits trying the old name during the rename transition. Authentication,
+    # throttling, malformed responses and network errors must not cause fallback.
+    resolved_repo = REPO
+    try:
+        raw, _ = request(
+            f"https://api.github.com/repos/{resolved_repo}/commits/{branch}",
+            github_headers(),
+            timeout=30,
+        )
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        resolved_repo = LEGACY_REPO
+        raw, _ = request(
+            f"https://api.github.com/repos/{resolved_repo}/commits/{branch}",
+            github_headers(),
+            timeout=30,
+        )
     commit = json.loads(raw.decode("utf-8"))
-    sha = commit.get("sha", "")
+    sha = commit.get("sha", "") if isinstance(commit, dict) else ""
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise RuntimeError("GitHub a retourné un identifiant de commit invalide.")
-    return sha
+    return resolved_repo, sha
 
-def install_commit(sha):
-    archive_url = f"https://api.github.com/repos/{REPO}/zipball/{sha}"
+
+def install_commit(repository, sha):
+    # Fetch the exact revision from the same repository resolved above. Never
+    # fall back to another repository or branch when downloading this archive.
+    if repository not in (REPO, LEGACY_REPO) or not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise RuntimeError("Dépôt ou identifiant de commit invalide.")
+    archive_url = f"https://api.github.com/repos/{repository}/zipball/{sha}"
     raw, _ = request(archive_url, github_headers(), timeout=180)
     with tempfile.TemporaryDirectory(prefix=".kx-update-", dir="/addons") as temp:
         temp_path = Path(temp)
@@ -153,7 +174,7 @@ def rebuild():
     )
 
 def check_once():
-    latest = fetch_latest()
+    repository, latest = fetch_latest()
     state = current_state()
     if state.get("commit") == latest and state.get("status") == "rebuilt":
         LOG.info("Add-on déjà à jour (commit %s).", latest[:12])
@@ -163,8 +184,8 @@ def check_once():
         rebuild()
         save_state({"commit": latest, "updated_at": int(time.time()), "status": "rebuilt"})
         return
-    LOG.info("Nouvelle version détectée sur GitHub (%s).", latest[:12])
-    install_commit(latest)
+    LOG.info("Nouvelle version détectée sur GitHub (%s, commit %s).", repository, latest[:12])
+    install_commit(repository, latest)
     # Persist the pending state before asking Supervisor to rebuild. If the
     # request fails or the container restarts early, the next cycle retries it.
     save_state({"commit": latest, "updated_at": int(time.time()), "status": "rebuild_pending"})
@@ -180,7 +201,7 @@ def run():
         LOG.info("Vérification GitHub authentifiée activée.")
     else:
         LOG.info("Vérification GitHub publique activée sans jeton ; limites API anonymes applicables.")
-    LOG.info("Dépôt suivi : %s, branche : %s, intervalle : %s h.", REPO, BRANCH, INTERVAL // 3600)
+    LOG.info("Dépôt suivi : %s (ancien nom selon disponibilité), branche : %s, intervalle : %s h.", REPO, BRANCH, INTERVAL // 3600)
     time.sleep(60)
     while True:
         try:

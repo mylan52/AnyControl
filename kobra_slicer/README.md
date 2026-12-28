@@ -1,6 +1,6 @@
 # Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
-[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
+[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
 Version actuelle : **0.6.17-alpha** (renommage en Any Slicer et correction du tranchage 3MF multi-emplacements, historique d’erreurs détaillé).
 
 
@@ -11,6 +11,8 @@ L’add-on 0.6.13-alpha expose les couples FDM machine/buse exacts installés, p
 > **Important :** le bouton ouvre la boîte de dialogue officielle d'ajout de dépôt Home Assistant. Le dépôt GitHub est public et peut être ajouté à la boutique Home Assistant. Si l'add-on reste installé localement depuis `/addons/kobra_slicer`, Home Assistant ne suit toutefois pas ses commits comme une installation issue de la boutique.
 
 ## Renommage à partir de 0.6.17-alpha
+
+Le dépôt est désormais [mylan52/AnyControl](https://github.com/mylan52/AnyControl). L’ancienne URL Git redirige vers le même dépôt. Si Any Slicer est déjà installé depuis l’ancien dépôt, conserve cette installation et son identifiant ; ne supprime pas le dépôt et ne crée pas une seconde installation. Les nouvelles installations utilisent l’URL AnyControl. / The former Git URL redirects to the same repository; keep existing installations and use the new URL for fresh installs.
 
 L’ancien module « Kobra X Remote - Slicer » devient « Any Slicer ». Le slug `kobra_x_slicer`, le port 8098, la configuration, les chemins de stockage, les routes API et la compatibilité avec Any Control sont conservés. Une installation existante se met à jour normalement, sans désinstallation ni création d’un second module.
 
@@ -46,7 +48,7 @@ Les Kobra X et Kobra 4 ne sont pas incluses dans `PRINT_MODELS` de l’intégrat
 
 ## Installation sur Home Assistant OS
 
-Le dépôt GitHub `mylan52/KobraXRemote` est public et peut être ajouté comme dépôt personnalisé dans la boutique Home Assistant. Un add-on déjà installé depuis `/addons/kobra_slicer` reste toutefois un add-on local ; Home Assistant ne le convertit pas automatiquement en installation suivie par le dépôt.
+Le dépôt GitHub `mylan52/AnyControl` est public et peut être ajouté comme dépôt personnalisé dans la boutique Home Assistant. Un add-on déjà installé depuis `/addons/kobra_slicer` reste toutefois un add-on local ; Home Assistant ne le convertit pas automatiquement en installation suivie par le dépôt.
 
 Installer le dossier comme add-on local :
 
