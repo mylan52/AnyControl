@@ -3,6 +3,8 @@ import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from starlette.responses import JSONResponse
 import main
+import web_ui
+web_ui.SUPERVISOR_IP = "198.51.100.2" # simulated peer only; production resolves supervisor
 
 PREFIX="/api/hassio_ingress/"+"a"*48
 TEST_TOKEN="TEST_ONLY_TOKEN_0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -54,8 +56,44 @@ async def registry_typed(socket: WebSocket):
     await socket.send_json({"id":1,"type":"result","success":True,"result":[{"manufacturer":"Anycubic","model":MODEL,"name":"Autre S1","identifiers":[["anycubic","S1OTHERSERIAL123456"]]},{"manufacturer":"Anycubic","model":MODEL,"name":"S1 de test","identifiers":[["anycubic",SERIAL]]},{"manufacturer":"Anycubic","model":"Anycubic Kobra X","name":"Kobra X","identifiers":[["anycubic","KXTESTSERIAL123456"]]}]})
     await socket.close()
 
+# Loopback fixture exercises the real socket parser, never the live HA instance.
+import os
+import printer_overview as overview
+from websockets.sync.client import connect as real_connect
+os.environ["SUPERVISOR_TOKEN"] = TEST_TOKEN
+def simulated_connect(endpoint, **kwargs):
+    assert endpoint == overview.ENDPOINT
+    return real_connect("ws://127.0.0.1:19808/test-only-printer-overview", **kwargs)
+overview.connect = simulated_connect
+
+@MOCK.websocket("/test-only-printer-overview")
+async def overview_ws(socket: WebSocket):
+    await socket.accept()
+    await socket.send_json({"type":"auth_required"})
+    assert await socket.receive_json() == {"type":"auth","access_token":TEST_TOKEN}
+    await socket.send_json({"type":"auth_ok"})
+    devices, entities, states = [], [], []
+    for n, model, name, status in [(1,"Anycubic Kobra X","Kobra X de démonstration","printing"),
+                                   (2,"Anycubic Kobra 4","Kobra 4 de démonstration","unavailable"),
+                                   (3,"Anycubic Kobra X","Seconde Kobra X","idle")]:
+        device_id = str(n)*32
+        serial = "TEST_PRINTER_"+str(n)
+        devices.append({"id":device_id,"name":name,"manufacturer":"Anycubic","model":model,"identifiers":[["anycubic",serial]]})
+        for key, value, unit in [("status",status,None),("nozzle_temperature","215","°C"),("bed_temperature","60","°C"),
+                                 ("progress","42","%"),("time_remaining","39","min"),("filename","test-model.gcode",None)]:
+            eid = "sensor.custom_"+str(n)+"_"+key
+            entities.append({"device_id":device_id,"unique_id":serial+"_"+key,"platform":"anycubic","entity_id":eid})
+            states.append({"entity_id":eid,"state":value,"attributes":{"unit_of_measurement":unit}})
+    devices.append({"id":"4"*32,"name":"ACE 2","manufacturer":"Anycubic","model":"ACE 2","via_device_id":"1"*32,"identifiers":[["anycubic","TEST_ACE123"]]})
+    for i, (cmd, result) in enumerate(zip(overview.COMMANDS, (devices,entities,states)), 1):
+        assert await socket.receive_json() == {"id":i,"type":cmd}
+        await socket.send_json({"id":i,"type":"result","success":True,"result":result})
+    await socket.close()
+
 async def fixture(scope,receive,send):
     path=scope.get("path","")
+    if scope["type"]=="websocket" and path=="/test-only-printer-overview":
+        await MOCK(scope,receive,send);return
     if scope["type"]=="websocket" and path=="/api/websocket":
         scope=dict(scope);scope["path"]="/api/test-only-registry"; scope["raw_path"]=b"/api/test-only-registry"
         await MOCK(scope,receive,send);return
@@ -63,7 +101,7 @@ async def fixture(scope,receive,send):
         await MOCK(scope,receive,send);return
     if scope["type"]=="http" and path.startswith(PREFIX+"/"):
         scope=dict(scope);scope["path"]=path[len(PREFIX):];scope["raw_path"]=scope["path"].encode()
-        scope["client"]=("172.30.32.2",50000)
+        scope["client"]=(web_ui.SUPERVISOR_IP,50000)
         scope["headers"]=[(key,value) for key,value in scope["headers"] if key not in (b"x-remote-user-id",b"x-remote-user-groups",b"x-ingress-path")]
         scope["headers"] += [(b"x-remote-user-id",b"a"*32),(b"x-remote-user-groups",b"system-admin"),(b"x-ingress-path",PREFIX.encode())]
     await main.app(scope,receive,send)

@@ -21,3 +21,14 @@ dialog{width:min(640px,calc(100% - 24px));max-height:92vh;border:1px solid var(-
 .preview-controls{display:flex;flex-wrap:wrap;gap:6px}.preview-controls button{font-size:13px;padding:8px 12px;min-height:40px}
 .preview-info{font-size:13px;font-weight:650;color:var(--ink)}.preview small{font-size:12px;line-height:1.4;color:var(--muted)}
 @media(max-width:420px){.preview canvas{height:260px}}
+
+.printers-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px;margin-top:16px}
+.printer-tile{min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--surface)}
+.printer-picture{height:166px;background:var(--bg);border-radius:11px;display:grid;place-items:center;position:relative;overflow:hidden}
+.printer-picture img{width:100%;height:100%;object-fit:contain;padding:7px}.printer-picture.unavailable img{opacity:.42;filter:grayscale(1)}
+.printer-placeholder{font-size:48px;color:var(--muted)}
+.printer-heading{display:grid;gap:3px;overflow-wrap:anywhere}.printer-heading .badge{justify-self:start;margin-top:3px}
+.printer-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.printer-readings>div{border:1px solid var(--line);border-radius:9px;padding:8px 10px;display:grid;gap:2px}.printer-readings strong{font-size:18px}
+.printer-tile progress{width:100%;height:13px;accent-color:var(--accent)}.printer-file{font-size:12px;overflow-wrap:anywhere}.printer-progress-text{font-size:13px}.printers-note{margin-top:16px;font-size:12px}
+/* Absolute image box prevents intrinsic grid sizing from cropping the empty bed. */
+.printer-picture img{position:absolute;inset:0;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}

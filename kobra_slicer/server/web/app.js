@@ -35,7 +35,7 @@ async function catalogue(){
     const d=await api("machines");state.machines=d.machines||[];$("machine-count").textContent=state.machines.length;
     fillSelect("machine",state.machines.map(m=>({value:m.machine,label:m.model+" · "+m.nozzle+" mm"})),old);
     if(!state.machines.length)notice("Aucun profil FDM exact disponible.",true);
-    await loadProfile();renderProfiles();
+    await loadProfile();renderProfiles();if(printerRows.length)renderPrinters(printerRows);
   }catch(e){state.machines=[];state.profile=null;$("machine-count").textContent="—";notice(e.message,true);updateButtons();}
 }
 async function loadProfile(){
@@ -134,12 +134,72 @@ function renderProfiles(){
   for(const m of state.machines){if(!m.machine.toLowerCase().includes(q))continue;matches++;const row=el("div","row"),info=el("div"),b=text("button","Utiliser","secondary");info.append(text("h3",m.model+" · "+m.nozzle+" mm"),text("p",m.process_count+" qualités · "+m.filament_count+" filaments · "+m.layer_height_min+"–"+m.layer_height_max+" mm"));b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}$("machine").value=m.machine;loadProfile();show("slice");});row.append(info,b);root.append(row);}
   if(!matches)root.append(text("p","Aucun profil correspondant."));
 }
-function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice")window.ModelPreview.resize();if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();}
+function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice")window.ModelPreview.resize();if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();if(page==="printers")loadPrinters();}
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>show(tab.dataset.page));
 $("machine").addEventListener("change",loadProfile);$("search").addEventListener("input",renderProfiles);
 $("reload-jobs").addEventListener("click",listJobs);$("reload-archives").addEventListener("click",listArchives);
 for(const section of ["jobs","archives"])for(const [direction,delta] of [["prev",-50],["next",50]])$(section+"-"+direction).addEventListener("click",()=>{state.offsets[section]=Math.max(0,state.offsets[section]+delta);section==="jobs"?listJobs():listArchives();});
-$("refresh").addEventListener("click",()=>{overview();if(!state.pending&&!state.importing)catalogue();if(state.page==="jobs")listJobs();if(state.page==="archives")listArchives();});
+$("refresh").addEventListener("click",()=>{overview();if(!state.pending&&!state.importing)catalogue();if(state.page==="jobs")listJobs();if(state.page==="archives")listArchives();loadPrinters();});
+const printerStates={idle:"Au repos",printing:"Impression en cours",preheating:"Préchauffage",auto_leveling:"Nivellement",vibrating:"Calibration des vibrations",flow_calibrating:"Calibration du débit",pausing:"Mise en pause",paused:"En pause",resuming:"Reprise",resumed:"Reprise",finished:"Terminée",finish:"Terminée",completed:"Terminée",stopping:"Arrêt en cours",stopped:"Arrêtée",stoped:"Arrêtée",busy:"Occupée",error:"Erreur",offline:"Hors ligne"};
+let printersPending=false,printersLast=0,printerRows=[];
+const printerTemp=value=>Number.isFinite(value)?value.toLocaleString("fr-FR")+" °C":"—";
+function renderPrinters(items){
+  const root=$("printers-list");const choices=new Map([...root.querySelectorAll("select[data-printer]")].map(s=>[s.dataset.printer,s.value]));const focused=document.activeElement?.dataset?.printer;root.replaceChildren();
+  if(!items.length){root.append(text("p","Aucune imprimante Anycubic détectée dans le registre Home Assistant."));return;}
+  for(const d of items){
+    const card=el("article","printer-tile");
+    const picture=el("div","printer-picture"+(d.availability==="offline"?" unavailable":""));
+    if(d.image&&/^printer_kobra_[a-z0-9_]+\.webp$/.test(d.image)){
+      const img=document.createElement("img");img.src=new URL("web/"+d.image,document.baseURI);img.alt="Illustration "+d.model;img.loading="lazy";picture.append(img);
+      img.addEventListener("error",()=>{picture.replaceChildren(text("span","▣","printer-placeholder"));});
+    }else picture.append(text("span","▣","printer-placeholder"));
+    const heading=el("div","printer-heading");heading.append(text("h3",d.name),text("small",d.model));
+    const label=d.availability==="offline"?"Hors ligne / indisponible":d.availability!=="reported"?"État non confirmé":printerStates[d.status]||"État : "+d.status;
+    heading.append(text("span",label,"badge "+(d.availability==="offline"?"error":d.availability==="reported"&&d.status!=="error"?"ok":"")));
+    card.append(picture,heading);
+    const readings=el("div","printer-readings");
+    for(const [name,value] of [["Buse",printerTemp(d.nozzle)],["Plateau",printerTemp(d.bed)]]){
+      const metric=el("div");metric.append(text("small",name),text("strong",value));readings.append(metric);
+    }
+    card.append(readings);
+    if(Number.isFinite(d.progress)){
+      const bar=document.createElement("progress");bar.max=100;bar.value=d.progress;bar.setAttribute("aria-label","Progression de "+d.name);
+      const time=Number.isFinite(d.remaining)?" · "+(d.remaining>=60?Math.floor(d.remaining/60)+" h "+d.remaining%60+" min":d.remaining+" min")+" restantes":"";
+      card.append(text("p",d.progress.toLocaleString("fr-FR")+" %"+time,"printer-progress-text"),bar);
+    }
+    if(d.filename)card.append(text("p",d.filename,"printer-file"));
+    const profiles=state.machines.filter(m=>m.model===d.model);
+    if(profiles.length){
+      const label=el("label");label.append(document.createTextNode("Diamètre de buse à utiliser"));
+      const sel=document.createElement("select");sel.dataset.printer=d.id;const placeholder=text("option","Choisir une buse");placeholder.value="";sel.append(placeholder);
+      for(const m of profiles){const opt=text("option",m.nozzle+" mm");opt.value=m.machine;sel.append(opt);}
+      const btn=text("button","Trancher pour ce modèle","secondary");btn.type="button";sel.value=choices.get(d.id)||"";btn.disabled=!sel.value;
+      sel.addEventListener("change",()=>{btn.disabled=!sel.value;});
+      btn.addEventListener("click",()=>{if(state.pending||state.importing){notice("Attends la fin de la tâche en cours.",true);return;}if(!state.machines.some(m=>m.machine===sel.value&&m.model===d.model))return;show("slice");$("machine").value=sel.value;loadProfile();});
+      label.append(sel);card.append(label,btn);
+    }else card.append(text("small","Aucun profil exact disponible pour ce modèle."));
+    root.append(card);
+    if(focused===d.id)card.querySelector("select")?.focus({preventScroll:true});
+  }
+}
+async function loadPrinters(){
+  if(printersPending)return;printersPending=true;
+  $("reload-printers").disabled=true;
+  try{
+    const data=await api("printers",{signal:AbortSignal.timeout(18000)});
+    if(!Array.isArray(data.items)||!Number.isFinite(Date.parse(data.checked_at)))throw new Error("Liste non confirmée.");
+    printerRows=data.items;
+    $("printers-tab-count").textContent="("+data.items.length+")";
+    $("printers-status").textContent=data.items.length+" imprimante(s) détectée(s) · Actualisé à "+new Date(data.checked_at).toLocaleTimeString("fr-FR");
+    renderPrinters(data.items);
+  }catch(e){
+    printerRows=[];$("printers-list").replaceChildren();$("printers-tab-count").textContent="";
+    $("printers-status").textContent="Détection indisponible : "+e.message+" Les anciens états ne sont pas affichés.";
+  }finally{printersPending=false;printersLast=Date.now();$("reload-printers").disabled=false;}
+}
+$("reload-printers").addEventListener("click",loadPrinters);
+loadPrinters();
+setInterval(()=>{if(document.visibilityState==="visible"&&state.page==="printers"&&Date.now()-printersLast>=14000)loadPrinters();},15000);
 overview();catalogue();setInterval(()=>{if(document.visibilityState==="visible"){overview();if(state.page==="jobs")listJobs();}},10000);
 
 const transfer={file:null,identity:null,blob:null,verified:null,generation:0,busy:false};

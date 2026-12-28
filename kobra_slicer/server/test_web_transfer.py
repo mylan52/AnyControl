@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 _TMP = tempfile.TemporaryDirectory()
 os.environ.setdefault("KOBRA_DATA_DIR", _TMP.name)
 import main
+import web_ui
 
 ADMIN = {"X-Ingress-Path": "/api/hassio_ingress/" + "a" * 48,
          "X-Remote-User-Id": "a" * 32, "X-Remote-User-Groups": "system-admin",
@@ -21,8 +22,10 @@ class TransferExportTests(unittest.TestCase):
         jobs=self.root/"jobs"; jobs.mkdir()
         patch=mock.patch.object(main,"JOBS",jobs)
         patch.start();self.addCleanup(patch.stop)
-        self.admin=TestClient(main.app,client=("172.30.32.2",50000),headers=ADMIN)
-        self.lan=TestClient(main.app,client=("192.168.10.3",50000),headers=ADMIN)
+        peer=mock.patch.object(web_ui,"SUPERVISOR_IP","198.51.100.2")
+        peer.start();self.addCleanup(peer.stop)
+        self.admin=TestClient(main.app,client=(web_ui.SUPERVISOR_IP,50000),headers=ADMIN)
+        self.lan=TestClient(main.app,client=("198.51.100.3",50000),headers=ADMIN)
         self.addCleanup(self.admin.close);self.addCleanup(self.lan.close)
 
     def test_exact_original_export_and_safe_name(self):

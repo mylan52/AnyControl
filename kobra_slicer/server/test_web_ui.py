@@ -32,15 +32,33 @@ class IngressTests(unittest.TestCase):
             p = mock.patch.object(main, key, value)
             p.start()
             self.addCleanup(p.stop)
-        self.admin = TestClient(main.app, client=("172.30.32.2", 50000), headers=ADMIN)
-        self.lan = TestClient(main.app, client=("192.168.10.3", 50000), headers=ADMIN)
+        peer = mock.patch.object(web_ui, "SUPERVISOR_IP", "198.51.100.2")
+        peer.start()
+        self.addCleanup(peer.stop)
+        self.admin = TestClient(main.app, client=(web_ui.SUPERVISOR_IP, 50000), headers=ADMIN)
+        self.lan = TestClient(main.app, client=("198.51.100.3", 50000), headers=ADMIN)
         self.addCleanup(self.admin.close)
         self.addCleanup(self.lan.close)
 
+    def test_proxy_resolution_pins_single_private_address_and_fails_closed(self):
+        def answer(addr):
+            return [(web_ui.socket.AF_INET,web_ui.socket.SOCK_STREAM,6,"",(addr,80))]
+        # Standard test-network addresses, not real network records.
+        for value in (answer("127.0.0.1"),answer("8.8.8.8"),answer("0.0.0.0"),[],answer("198.51.100.2")+answer("198.51.100.3")):
+            with mock.patch.object(web_ui.socket,"getaddrinfo",return_value=value):
+                self.assertIsNone(web_ui.resolve_supervisor_peer())
+        with mock.patch.object(web_ui.socket,"getaddrinfo",side_effect=OSError):
+            self.assertIsNone(web_ui.resolve_supervisor_peer())
+        with mock.patch.object(web_ui.socket,"getaddrinfo",return_value=answer("198.51.100.2")):
+            self.assertEqual(web_ui.resolve_supervisor_peer(),"198.51.100.2")
+        with mock.patch.object(web_ui,"SUPERVISOR_IP",None):
+            self.assertEqual(self.admin.get("/").status_code,403)
+            self.assertEqual(self.lan.get("/health").status_code,200)
+
     def test_direct_lan_cannot_spoof_admin_or_forwarded_ip(self):
-        for path in ["/","/web/app.js","/web/model-preview.js","/web-api/jobs/abcdef0123456789/preview","/web-api/overview","/web-api/machines","/web-api/jobs","/web-api/archives"]:
+        for path in ["/","/web/app.js","/web/model-preview.js","/web-api/jobs/abcdef0123456789/preview","/web-api/overview","/web-api/printers","/web-api/machines","/web-api/jobs","/web-api/archives"]:
             with self.subTest(path=path):
-                r = self.lan.get(path, headers={"X-Forwarded-For": "172.30.32.2", "Forwarded": "for=172.30.32.2"})
+                r = self.lan.get(path, headers={"X-Forwarded-For": web_ui.SUPERVISOR_IP, "Forwarded": "for="+web_ui.SUPERVISOR_IP})
                 self.assertEqual(r.status_code, 403)
 
     def test_missing_user_group_or_malformed_prefix_rejected(self):
@@ -65,6 +83,18 @@ class IngressTests(unittest.TestCase):
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.headers["cache-control"], "no-store")
         self.assertEqual(self.admin.get("/web/main.py").status_code, 404)
+
+    def test_printer_overview_private_read_only_and_image(self):
+        with mock.patch("printer_overview.snapshot", return_value={"items":[], "checked_at":"2026-12-28T04:11:00Z"}) as read:
+            self.assertEqual(self.lan.get("/web-api/printers").status_code,403)
+            read.assert_not_called()
+            self.assertEqual(self.admin.get("/web-api/printers").json()["items"],[])
+            read.assert_called_once()
+            self.assertEqual(self.admin.post("/web-api/printers").status_code,405)
+        with mock.patch("printer_overview.snapshot",side_effect=web_ui.printer_overview.OverviewError("HA indisponible")):
+            self.assertEqual(self.admin.get("/web-api/printers").status_code,503)
+        self.assertEqual(self.admin.get("/web/printer_kobra_x.webp").headers["content-type"],"image/webp")
+        self.assertEqual(self.lan.get("/web/printer_kobra_x.webp").status_code,403)
 
     def test_original_api_bearer_required_even_from_ingress(self):
         for path in ["/api/machines","/api/profiles"]:
