@@ -198,6 +198,38 @@ class ModelTests(unittest.TestCase):
                 main.slice_model(self.jid,{"machine":K4,"archive_gcode":True},"Bearer test")
         self.assertFalse((self.root/"archives").exists())
 
+    def test_multislot_requires_confirmation_and_preserves_error_identity(self):
+        from test_project_filaments import fixture, COLORS
+        (self.job/"model.stl").unlink()
+        (self.job/"model.3mf").write_bytes(fixture())
+        main.write_job_metadata(self.job,{"id":self.jid,"status":"uploaded","filename":"Painted.3mf"})
+        with mock.patch.object(main.subprocess,"run") as run:
+            for opts in ({"machine":KX},{"machine":KX,"confirm_same_filament_all_slots":"true"},{"machine":K4,"confirm_same_filament_all_slots":True}):
+                with self.assertRaises(main.HTTPException):
+                    main.slice_model(self.jid,opts,"Bearer test")
+            run.assert_not_called()
+        def engine(command,**kwargs):
+            files=command[command.index("--load-filaments")+1].split(";")
+            self.assertEqual(len(files),7)
+            self.assertTrue(all(json.loads(Path(f).read_text())["name"]=="PLA X @"+KX for f in files))
+            self.assertIn("--filament-colour="+";".join(COLORS),command)
+            out=Path(command[command.index("--outputdir")+1])
+            (out/"plate_1.gcode").write_text(f"; printer_model = Anycubic Kobra X\n; printer_settings_id = {KX}\n; nozzle_diameter = 0.4\n; print_settings_id = 0.20mm Standard @{KX}\n; filament_settings_id = Generic PLA")
+            return subprocess.CompletedProcess(command,0,stdout="ok",stderr="")
+        with mock.patch.object(main.subprocess,"run",side_effect=engine),self.assertRaises(main.HTTPException):
+            main.slice_model(self.jid,{"machine":KX,"confirm_same_filament_all_slots":True},"Bearer test")
+        meta=main.read_job_metadata(self.job)
+        self.assertEqual(meta["error"],"profile_mismatch")
+        self.assertEqual(meta["model_filename"],"Painted.3mf")
+        self.assertEqual(meta["machine"],KX)
+        self.assertEqual(meta["filament"],"PLA X")
+        self.assertEqual(meta["filament_slot_count"],7)
+        self.assertTrue(meta["error_detail"])
+        self.assertFalse((self.root/"archives").exists())
+        with TestClient(main.app) as c:
+            self.assertEqual(c.get(f"/api/jobs/{self.jid}/gcode").status_code,409)
+            self.assertEqual(c.get(f"/api/jobs/{self.jid}/filament-slots").json()["count"],7)
+
     def test_inheritance_is_explicit_and_no_cross_machine_conditions(self):
         self.put("process/base.json",{"name":"base","infill":15})
         leaf=self.put("process/leaf.json",{"name":"leaf","inherits":"base","infill":25})

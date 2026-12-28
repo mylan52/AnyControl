@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0};
+const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0,slots:null,slotsRequest:0};
 const bytes = n => !Number.isFinite(n) ? "—" : n >= 1024**3 ? (n/1024**3).toFixed(1)+" Gio" : n >= 1024**2 ? (n/1024**2).toFixed(1)+" Mio" : n===0?"0 octet":Math.max(1,Math.round(n/1024))+" Kio";
 const url = path => new URL("web-api/"+path,document.baseURI).href;
 const text = (tag,value,cls) => {const e=document.createElement(tag);e.textContent=value??"";if(cls)e.className=cls;return e;};
@@ -15,7 +15,12 @@ async function api(path,options={}){
 }
 function updateButtons(){
   $("upload").disabled=!state.file||state.pending||state.importing;
-  $("slice-button").disabled=!state.job||!state.profile||state.pending||state.importing;
+  const multi=state.slots?.count>1;
+  const supported=!multi||state.profile?.machine==="Anycubic Kobra X 0.4 nozzle";
+  $("confirm-slots").disabled=state.pending||state.importing||!supported;
+  $("slice-button").disabled=!state.job||!state.profile||!state.slots||state.pending||state.importing||!supported||(multi&&!$("confirm-slots").checked);
+  if(multi&&!supported)$("filament-slot-status").textContent="Multi-emplacements actuellement validé pour Kobra X avec buse 0,4 mm uniquement.";
+  else if(state.slots)$("filament-slot-status").textContent="";
   $("model").disabled=state.pending||state.importing;
   for(const field of ["machine","quality","filament"])$(field).disabled=state.pending||state.importing||(!state.profile&&field!=="machine")||!state.machines.length;
 }
@@ -39,7 +44,7 @@ async function catalogue(){
   }catch(e){state.machines=[];state.profile=null;$("machine-count").textContent="—";notice(e.message,true);updateButtons();}
 }
 async function loadProfile(){
-  const requested=++state.profileRequest;state.profile=null;fillSelect("quality",[]);fillSelect("filament",[]);updateButtons();
+  const requested=++state.profileRequest;state.profile=null;$("confirm-slots").checked=false;fillSelect("quality",[]);fillSelect("filament",[]);updateButtons();
   const machine=$("machine").value;if(!machine)return;
   try{
     const p=await api("profiles?machine="+encodeURIComponent(machine));if(requested!==state.profileRequest)return;
@@ -51,9 +56,27 @@ async function loadProfile(){
   }catch(e){if(requested===state.profileRequest)notice(e.message,true);}
   updateButtons();
 }
+function resetSlots(){
+  ++state.slotsRequest;state.slots=null;$("confirm-slots").checked=false;$("filament-slots").hidden=true;$("filament-slot-status").textContent="";
+}
+async function loadSlots(job){
+  resetSlots();const sequence=state.slotsRequest;$("filament-slot-status").textContent="Vérification des emplacements filament…";updateButtons();
+  try{
+    const d=await api("jobs/"+encodeURIComponent(job)+"/filament-slots");
+    if(sequence!==state.slotsRequest||state.job!==job)return;
+    if(!Number.isInteger(d.count)||d.count<1||d.count>19||!Array.isArray(d.colors)||(d.count>1&&d.colors.length!==d.count))throw Error("Emplacements filament non confirmés.");
+    state.slots=d;
+    $("filament-slots").hidden=d.count===1;
+    $("filament-slot-title").textContent=d.count+" emplacements filament détectés";
+    $("filament-slot-colors").textContent=d.colors.map((c,i)=>(i+1)+" : "+c).join(" · ");
+  }catch(e){if(sequence===state.slotsRequest)$("filament-slot-status").textContent=e.message;}
+  finally{if(sequence===state.slotsRequest)updateButtons();}
+}
+$("confirm-slots").addEventListener("change",updateButtons);
+$("filament").addEventListener("change",()=>{$("confirm-slots").checked=false;updateButtons();});
 function chooseFile(file){
   if(state.pending||state.importing)return;
-  state.job=null;window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
+  state.job=null;resetSlots();window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
   $("file-info").textContent=state.file?state.file.name+" · "+bytes(state.file.size):"Aucun modèle STL / 3MF valide";
   $("import-status").textContent="";$("slice-status").textContent="";$("result").hidden=true;updateButtons();
 }
@@ -62,8 +85,8 @@ for(const t of ["dragover","dragleave","drop"])$("drop-zone").addEventListener(t
 $("upload").addEventListener("click",async()=>{
   if(!state.file||state.importing||state.pending)return;
   state.importing=true;updateButtons();notice("");$("import-status").textContent="Import en cours…";
-  try{const form=new FormData();form.append("file",state.file);const d=await api("models",{method:"POST",body:form});state.job=d.job_id;$("import-status").textContent="Modèle importé. Prêt à trancher.";window.ModelPreview.load(state.job);}
-  catch(e){state.job=null;$("import-status").textContent="Import échoué.";notice(e.message,true);}
+  try{const form=new FormData();form.append("file",state.file);const d=await api("models",{method:"POST",body:form});state.job=d.job_id;$("import-status").textContent="Modèle importé. Prêt à trancher.";window.ModelPreview.load(state.job);await loadSlots(state.job);}
+  catch(e){state.job=null;resetSlots();$("import-status").textContent="Import échoué.";notice(e.message,true);}
   finally{state.importing=false;updateButtons();}
 });
 function download(path,label){const a=text("a",label,"download");a.href=url(path);a.download="";return a;}
@@ -73,9 +96,11 @@ function renderResult(d){
   const actions=el("div","actions");
   for(const item of d.gcodes||[]){
     const gcodePath="jobs/"+encodeURIComponent(d.id)+"/gcode?plate="+encodeURIComponent(item.plate);
-    actions.append(download(gcodePath,"Plateau "+item.plate+" · "+bytes(item.size)),transferButton({path:gcodePath,name:d.model_filename||item.filename,plate:item.plate,size:item.size,machine:d.machine,job:d.id}));
+    actions.append(download(gcodePath,"Plateau "+item.plate+" · "+bytes(item.size)));
+    if(d.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:d.model_filename||item.filename,plate:item.plate,size:item.size,machine:d.machine,job:d.id}));
   }
   root.append(actions);
+  if(d.filament_slot_count>1)root.append(text("p",d.filament_slot_count+" emplacements confirmés · "+d.filament+" · téléchargement local uniquement."));
   const stats=d.statistics?.summary;
   if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){
     const minutes=Math.ceil(stats.time/60), duration=minutes>=60?Math.floor(minutes/60)+" h "+minutes%60+" min":minutes+" min";
@@ -86,9 +111,10 @@ function renderResult(d){
   if(d.archive?.status==="disabled")root.append(text("p","Archivage non demandé."));
 }
 $("slice-form").addEventListener("submit",async e=>{
-  e.preventDefault();if(!state.profile||!state.job||state.pending)return;
+  e.preventDefault();if(!state.profile||!state.job||state.pending||!state.slots||(state.slots.count>1&&!$("confirm-slots").checked))return;
   const profile=state.profile, id=state.job;
   const options={machine:profile.machine,nozzle:profile.nozzle,process:$("quality").value,filament:$("filament").value,infill:Number($("infill").value),infill_pattern:$("pattern").value,wall_loops:Number($("walls").value),speed_percent:Number($("speed").value),plate:Number($("plate").value),supports:$("supports").checked,arrange:$("arrange").checked,archive_gcode:$("archive").checked};
+  if(state.slots.count>1)options.confirm_same_filament_all_slots=true;
   for(const [field,key] of [["height","layer_height"],["nozzle-temp","nozzle_temperature"],["bed-temp","bed_temperature"]])if($(field).value!=="")options[key]=Number($(field).value);
   state.pending=true;updateButtons();notice("");$("result").hidden=true;
   $("slice-status").replaceChildren(el("span","busy"),document.createTextNode("Tranchage en cours… La tâche reste visible dans l’historique."));
@@ -105,12 +131,13 @@ async function listJobs(){
   const root=$("jobs-list");try{
     const d=await api("jobs?offset="+state.offsets.jobs);root.replaceChildren();
     for(const job of d.items){
-      const row=el("div","row"), info=el("div");info.append(text("h3",job.filename),badge(job.status),text("p",job.machine||"Machine non sélectionnée"),text("p",new Date(job.modified*1000).toLocaleString("fr-FR")));row.append(info);
+      const row=el("div","row"), info=el("div");info.append(text("h3",job.filename),badge(job.status),text("p",job.machine||"Machine non sélectionnée"),text("p",new Date(job.modified*1000).toLocaleString("fr-FR")));if(job.error_detail)info.append(text("p",job.error_detail));row.append(info);
       const actions=el("div","actions");if(job.status==="sliced")for(const gc of job.gcodes||[]){
         const gcodePath="jobs/"+encodeURIComponent(job.id)+"/gcode?plate="+encodeURIComponent(gc.plate);
-        actions.append(download(gcodePath,"Plateau "+gc.plate),transferButton({path:gcodePath,name:job.filename,plate:gc.plate,size:gc.size,machine:job.machine,job:job.id}));
+        actions.append(download(gcodePath,"Plateau "+gc.plate));
+        if(job.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:job.filename,plate:gc.plate,size:gc.size,machine:job.machine,job:job.id}));
       }
-      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("plate").value="0";window.ModelPreview.load(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
       row.append(actions);root.append(row);
     }
     if(!d.items.length)root.append(text("p","Aucun tranchage sur cette page."));

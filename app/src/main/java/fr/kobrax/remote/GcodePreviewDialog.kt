@@ -30,8 +30,12 @@ import kotlin.math.sin
  */
 class GcodePreviewDialog(
     private val context: Context,
-    private val data: PreviewData
+    private val data: PreviewData,
+    private val origin: GcodePreviewLabels.Origin = GcodePreviewLabels.Origin.IMPORTED,
+    private val english: Boolean = false
 ) {
+    private fun localized(fr: String, en: String): String = if (english) en else fr
+
     data class Segment(
         val x1: Double, val y1: Double, val z1: Double,
         val x2: Double, val y2: Double, val z2: Double,
@@ -145,7 +149,7 @@ class GcodePreviewDialog(
             )
         }
         val supportToggle = android.widget.CheckBox(context).apply {
-            text = "Afficher les supports séparément"
+            text = localized("Afficher les supports séparément", "Show supports separately")
             isChecked = true
             setTextColor(Color.DKGRAY)
             setOnCheckedChangeListener { _, checked ->
@@ -170,22 +174,22 @@ class GcodePreviewDialog(
             gravity = Gravity.CENTER
         }
         val previous = Button(context).apply {
-            text = "−1 couche"
+            text = localized("−1 couche", "−1 layer")
             setOnClickListener { seek.progress = max(0, seek.progress - 1) }
         }
         val next = Button(context).apply {
-            text = "+1 couche"
+            text = localized("+1 couche", "+1 layer")
             setOnClickListener { seek.progress = min(seek.max, seek.progress + 1) }
         }
         val play = Button(context).apply {
-            text = "▶ Simulation"
+            text = localized("▶ Simulation", "▶ Simulation")
             setOnClickListener {
                 if (playing) {
                     pause()
-                    text = "▶ Simulation"
+                    text = localized("▶ Simulation", "▶ Simulation")
                 } else {
                     playing = true
-                    text = "Ⅱ Pause"
+                    text = localized("Ⅱ Pause", "Ⅱ Pause")
                     advance.run()
                 }
             }
@@ -199,14 +203,15 @@ class GcodePreviewDialog(
         root.addView(seek)
         root.addView(controls)
         root.addView(TextView(context).apply {
-            text = "Vue isométrique simplifiée · déplacements extrudés et déplacements à vide différenciés. Lecture locale uniquement : aucune commande n'est envoyée à l'imprimante."
+            text = localized("Vue isométrique simplifiée · déplacements extrudés et déplacements à vide différenciés. Lecture locale uniquement : aucune commande n'est envoyée à l'imprimante.",
+                "Simplified isometric view · extrusion and travel moves distinguished. Local preview only: no commands are sent to the printer.")
             textSize = 11f
             setTextColor(Color.DKGRAY)
         })
         dialog = AlertDialog.Builder(context)
-            .setTitle("Aperçu du parcours G-code")
+            .setTitle(GcodePreviewLabels.title(origin, english))
             .setView(root)
-            .setPositiveButton("Fermer", null)
+            .setPositiveButton(localized("Fermer", "Close"), null)
             .create()
         dialog.setOnDismissListener { pause() }
         dialog.show()
@@ -236,7 +241,8 @@ class GcodePreviewDialog(
 
     private fun updateLayer() {
         if (!::layerLabel.isInitialized) return
-        layerLabel.text = "Couche ${selectedLayer + 1} / ${max(1, data.layerCount)} · ${data.segments.count { it.layer <= selectedLayer }} segments affichés"
+        layerLabel.text = localized("Couche", "Layer") + " ${selectedLayer + 1} / ${max(1, data.layerCount)} · " +
+            data.segments.count { it.layer <= selectedLayer } + " " + localized("segments affichés", "segments displayed")
         drawing.setLayer(selectedLayer)
     }
 

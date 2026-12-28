@@ -24,6 +24,10 @@ test("metadata rejects absent, conflicting or unknown values",async()=>{
  for(const bad of [raw+"; nozzle_diameter = 0.6\n",raw.replace("; printer_model = "+model+"\n",""),raw.replace("Anycubic Kobra S1","Anycubic Kobra 4")])
   await assert.rejects(t.inspect(new Blob([bad]),catalog,null));
 });
+test("multi-slot G-code fails closed even when every material name is identical",async()=>{
+ const multi=raw.replace("filament_settings_id = PLA",'filament_settings_id = "PLA";"PLA";"PLA"');
+ await assert.rejects(t.inspect(new Blob([multi]),catalog,machine),/multi-emplacements/);
+});
 test("legacy KX/K4 explicitly blocked without contacting HA",async()=>{
  const f=fake(()=>{throw Error("unexpected network");});
  for(const m of ["Anycubic Kobra X","Anycubic Kobra 4","Anycubic Kobra 3"]){
