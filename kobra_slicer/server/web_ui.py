@@ -3,6 +3,7 @@ import os
 import re
 import stat
 import shutil
+import model_preview
 from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
@@ -38,7 +39,7 @@ def ingress_access(request: Request):
 
 
 def asset(name):
-    media = {"style.css": "text/css", "app.js": "text/javascript"}.get(name)
+    media = {"style.css": "text/css", "app.js": "text/javascript", "transfer.js": "text/javascript", "model-preview.js": "text/javascript"}.get(name)
     if not media:
         raise HTTPException(404)
     return FileResponse(WEB / name, media_type=media, headers=HEADERS)
@@ -203,10 +204,59 @@ def register(app, backend):
                 data = {**data, "status": "interrupted"}
         return data
 
+    @router.get("/web-api/jobs/{job_id}/preview")
+    def preview(job_id: str):
+        folder = backend.job_folder(job_id)
+        try:
+            return model_preview.preview(folder)
+        except model_preview.PreviewError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @router.get("/web-api/jobs/{job_id}/model")
+    def original_model(job_id: str):
+        folder = backend.job_folder(job_id)
+        metadata = backend.read_job_metadata(folder)
+        candidates = [p for p in folder.iterdir() if p.name in ("model.stl", "model.3mf")]
+        if len(candidates) != 1 or candidates[0].is_symlink() or not candidates[0].is_file():
+            raise HTTPException(404, "Modèle original indisponible.")
+        model = candidates[0]
+        folder_fd = file_fd = None
+        try:
+            folder_fd = os.open(folder, FLAGS)
+            file_fd = os.open(model.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=folder_fd)
+            info = os.fstat(file_fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size <= 0:
+                raise OSError("not a nonempty regular file")
+            file = os.fdopen(file_fd, "rb")
+            file_fd = None
+        except OSError:
+            raise HTTPException(404, "Modèle original invalide.") from None
+        finally:
+            if file_fd is not None:
+                os.close(file_fd)
+            if folder_fd is not None:
+                os.close(folder_fd)
+        original = metadata.get("model_filename") or metadata.get("filename") or "modele"
+        name = backend.gcode_archive.slug(Path(str(original)).stem) + model.suffix
+        def chunks():
+            with file:
+                while data := file.read(1024 * 1024):
+                    yield data
+        return StreamingResponse(chunks(), media_type="application/octet-stream", headers={
+            **HEADERS, "Content-Length": str(info.st_size),
+            "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe=""),
+        })
+
     @router.get("/web-api/jobs/{job_id}/gcode")
-    def gcode(job_id: str, plate: int):
+    def gcode(job_id: str, plate: int, export: bool = False):
         response = backend.gcode_data(job_id, plate)
         response.headers.update(HEADERS)
+        if export:
+            meta = backend.job_data(job_id)
+            original = meta.get("model_filename") or "modele"
+            stem = backend.gcode_archive.slug(Path(str(original)).stem)
+            name = f"{stem}-plateau-{plate:02d}.gcode"
+            response.headers["Content-Disposition"] = "attachment; filename*=UTF-8''" + quote(name, safe="")
         return response
 
     @router.get("/web-api/archives")
