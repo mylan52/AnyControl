@@ -1,0 +1,455 @@
+{
+  "machine_selection": true,
+  "machines": [
+    {
+      "machine": "Anycubic Kobra X 0.4 nozzle",
+      "model": "Anycubic Kobra X",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 100,
+      "process_count": 9,
+      "filament_count": 13
+    },
+    {
+      "machine": "Anycubic Kobra X 0.25 nozzle",
+      "model": "Anycubic Kobra X",
+      "nozzle": "0.25",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.18,
+      "bed_temperature_max": 100,
+      "process_count": 6,
+      "filament_count": 5
+    },
+    {
+      "machine": "Anycubic Kobra X 0.6 nozzle",
+      "model": "Anycubic Kobra X",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 100,
+      "process_count": 6,
+      "filament_count": 14
+    },
+    {
+      "machine": "Anycubic Kobra X 0.8 nozzle",
+      "model": "Anycubic Kobra X",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 100,
+      "process_count": 5,
+      "filament_count": 13
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "model": "Anycubic Kobra 4",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 100,
+      "process_count": 9,
+      "filament_count": 20
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "model": "Anycubic Kobra 4",
+      "nozzle": "0.25",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.18,
+      "bed_temperature_max": 100,
+      "process_count": 5,
+      "filament_count": 4
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "model": "Anycubic Kobra 4",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 100,
+      "process_count": 5,
+      "filament_count": 16
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "model": "Anycubic Kobra 4",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 100,
+      "process_count": 5,
+      "filament_count": 16
+    },
+    {
+      "machine": "Anycubic Kobra S1 0.4 nozzle",
+      "model": "Anycubic Kobra S1",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 8
+    },
+    {
+      "machine": "Anycubic Kobra S1 0.25 nozzle",
+      "model": "Anycubic Kobra S1",
+      "nozzle": "0.25",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.18,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 5
+    },
+    {
+      "machine": "Anycubic Kobra S1 0.6 nozzle",
+      "model": "Anycubic Kobra S1",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 120,
+      "process_count": 6,
+      "filament_count": 11
+    },
+    {
+      "machine": "Anycubic Kobra S1 0.8 nozzle",
+      "model": "Anycubic Kobra S1",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+      "model": "Anycubic Kobra S1 Max",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 8,
+      "filament_count": 24
+    },
+    {
+      "machine": "Anycubic Kobra S1 Max 0.25 nozzle",
+      "model": "Anycubic Kobra S1 Max",
+      "nozzle": "0.25",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.18,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 4
+    },
+    {
+      "machine": "Anycubic Kobra S1 Max 0.6 nozzle",
+      "model": "Anycubic Kobra S1 Max",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 22
+    },
+    {
+      "machine": "Anycubic Kobra S1 Max 0.8 nozzle",
+      "model": "Anycubic Kobra S1 Max",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 22
+    },
+    {
+      "machine": "Anycubic Kobra 3 0.4 nozzle",
+      "model": "Anycubic Kobra 3",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 6,
+      "filament_count": 14
+    },
+    {
+      "machine": "Anycubic Kobra 3 0.2 nozzle",
+      "model": "Anycubic Kobra 3",
+      "nozzle": "0.2",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.14,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 2
+    },
+    {
+      "machine": "Anycubic Kobra 3 0.6 nozzle",
+      "model": "Anycubic Kobra 3",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 2
+    },
+    {
+      "machine": "Anycubic Kobra 3 0.8 nozzle",
+      "model": "Anycubic Kobra 3",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 2
+    },
+    {
+      "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+      "model": "Anycubic Kobra 3 V2",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 9,
+      "filament_count": 14
+    },
+    {
+      "machine": "Anycubic Kobra 3 V2 0.2 nozzle",
+      "model": "Anycubic Kobra 3 V2",
+      "nozzle": "0.2",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.14,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 1
+    },
+    {
+      "machine": "Anycubic Kobra 3 V2 0.6 nozzle",
+      "model": "Anycubic Kobra 3 V2",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 6
+    },
+    {
+      "machine": "Anycubic Kobra 3 V2 0.8 nozzle",
+      "model": "Anycubic Kobra 3 V2",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 6
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+      "model": "Anycubic Kobra 3 Max",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 6,
+      "filament_count": 16
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max 0.6 nozzle",
+      "model": "Anycubic Kobra 3 Max",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 5
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max 0.8 nozzle",
+      "model": "Anycubic Kobra 3 Max",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 5
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+      "model": "Anycubic Kobra 3 Max V2",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 6,
+      "filament_count": 16
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max V2 0.25 nozzle",
+      "model": "Anycubic Kobra 3 Max V2",
+      "nozzle": "0.25",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.18,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 4
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max V2 0.6 nozzle",
+      "model": "Anycubic Kobra 3 Max V2",
+      "nozzle": "0.6",
+      "layer_height_min": 0.12,
+      "layer_height_max": 0.42,
+      "bed_temperature_max": 120,
+      "process_count": 5,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Kobra 3 Max V2 0.8 nozzle",
+      "model": "Anycubic Kobra 3 Max V2",
+      "nozzle": "0.8",
+      "layer_height_min": 0.16,
+      "layer_height_max": 0.56,
+      "bed_temperature_max": 120,
+      "process_count": 6,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Kobra 2 0.4 nozzle",
+      "model": "Anycubic Kobra 2",
+      "nozzle": "0.4",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.32,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Kobra 2 Neo 0.4 nozzle",
+      "model": "Anycubic Kobra 2 Neo",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 4,
+      "filament_count": 1
+    },
+    {
+      "machine": "Anycubic Kobra 2 Pro 0.4 nozzle",
+      "model": "Anycubic Kobra 2 Pro",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 1
+    },
+    {
+      "machine": "Anycubic Kobra 2 Plus 0.4 nozzle",
+      "model": "Anycubic Kobra 2 Plus",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 1
+    },
+    {
+      "machine": "Anycubic Kobra 2 Max 0.4 nozzle",
+      "model": "Anycubic Kobra 2 Max",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 1
+    },
+    {
+      "machine": "Anycubic Kobra 0.4 nozzle",
+      "model": "Anycubic Kobra",
+      "nozzle": "0.4",
+      "layer_height_min": 0.05,
+      "layer_height_max": 0.3,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Kobra Neo 0.4 nozzle",
+      "model": "Anycubic Kobra Neo",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.28,
+      "bed_temperature_max": 120,
+      "process_count": 4,
+      "filament_count": 1
+    },
+    {
+      "machine": "Anycubic Kobra Plus 0.4 nozzle",
+      "model": "Anycubic Kobra Plus",
+      "nozzle": "0.4",
+      "layer_height_min": 0.15,
+      "layer_height_max": 0.3,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Kobra Max 0.4 nozzle",
+      "model": "Anycubic Kobra Max",
+      "nozzle": "0.4",
+      "layer_height_min": 0.15,
+      "layer_height_max": 0.3,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Vyper 0.4 nozzle",
+      "model": "Anycubic Vyper",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.32,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic 4Max Pro 0.4 nozzle",
+      "model": "Anycubic 4Max Pro",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.3,
+      "bed_temperature_max": 120,
+      "process_count": 1,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+      "model": "Anycubic 4Max Pro 2",
+      "nozzle": "0.4",
+      "layer_height_min": 0.07,
+      "layer_height_max": 0.3,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic Chiron 0.4 nozzle",
+      "model": "Anycubic Chiron",
+      "nozzle": "0.4",
+      "layer_height_min": 0.1,
+      "layer_height_max": 0.3,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    },
+    {
+      "machine": "Anycubic i3 Mega S 0.4 nozzle",
+      "model": "Anycubic i3 Mega S",
+      "nozzle": "0.4",
+      "layer_height_min": 0.08,
+      "layer_height_max": 0.32,
+      "bed_temperature_max": 120,
+      "process_count": 3,
+      "filament_count": 10
+    }
+  ]
+}

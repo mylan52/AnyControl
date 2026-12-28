@@ -6,7 +6,7 @@ Version actuelle : **0.6.12-alpha** (version alpha ; moteur et profils identique
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
 
-L’application 1.7.45-alpha utilise les profils FDM 0,4 mm exacts exposés par le serveur. Elle vérifie la machine avant l’envoi du modèle, propose ses qualités et filaments compatibles, et refuse un résultat d’un autre modèle. L’ancien serveur Kobra X reste utilisable uniquement lorsqu’il confirme explicitement ce profil. Pour Kobra 4/les autres modèles, reconstruire ou mettre à jour l’add-on 0.6.11 (la mise à jour de l’APK seule ne modifie pas le Raspberry Pi). Les imprimantes résine et les modèles sans preset exact validé ne sont pas tranchés par OrcaSlicer ; aucun envoi automatique de G-code n’est ajouté.
+L’add-on 0.6.13-alpha expose les couples FDM machine/buse exacts installés, pour les diamètres 0,2 / 0,25 / 0,4 / 0,6 / 0,8 mm selon le modèle. Le serveur vérifie la compatibilité effective des qualités et filaments (y compris les héritages) et refuse un résultat dont le G-code ne confirme pas exactement la machine, la buse, la qualité et le filament. L’ancien serveur Kobra X reste utilisable uniquement lorsqu’il confirme explicitement le profil Kobra X 0,4 mm historique. Une mise à jour de l’APK seule ne modifie pas l’add-on sur le Raspberry Pi. Les imprimantes résine et les modèles sans preset exact validé ne sont pas tranchés par OrcaSlicer ; aucun envoi automatique de G-code n’est ajouté.
 
 > **Important :** le bouton ouvre la boîte de dialogue officielle d'ajout de dépôt Home Assistant. Le dépôt GitHub est public et peut être ajouté à la boutique Home Assistant. Si l'add-on reste installé localement depuis `/addons/kobra_slicer`, Home Assistant ne suit toutefois pas ses commits comme une installation issue de la boutique.
 
@@ -46,7 +46,7 @@ Le script ne déclenche aucune action sur l'imprimante. Ne jamais publier ni par
 ## API
 
 - `GET /health` : disponibilité du moteur, état des profils, version de l'add-on et état de l'auto-updater (sans authentification). Aucun identifiant GitHub ni SHA privé n'est exposé.
-- `GET /api/machines` : machines 0,4 mm installées et compatibles (Bearer requis).
+- `GET /api/machines` : couples machine/buse exacts installés et compatibles (Bearer requis), avec diamètre canonique, nombres de qualités/filaments, `layer_height_min`, `layer_height_max` (mm) et `bed_temperature_max` (°C, plafond de saisie de l’application).
 - `GET /api/profiles?machine=Anycubic%20Kobra%204%200.4%20nozzle` : profils exacts, machine confirmée, qualité et filament par défaut (Bearer requis). Sans paramètre, compatibilité Kobra X historique uniquement.
 - `GET /api/printer/status` : volontairement désactivé (HTTP 503). Le bootstrap des identifiants MQTT utilise actuellement HTTP non chiffré ; la présence d'un certificat MQTT ne protège pas cet échange initial. Aucun identifiant n'est demandé à l'imprimante.
 - `GET /api/printer/identify` : volontairement désactivé (HTTP 503). L'endpoint Anycubic `/info` transmet un jeton LAN tournant en HTTP non chiffré ; aucune requête n'est donc envoyée tant qu'un mécanisme de bootstrap authentifié/chiffré n'a pas été vérifié.
@@ -54,6 +54,47 @@ Le script ne déclenche aucune action sur l'imprimante. Ne jamais publier ni par
 - `POST /api/jobs/{id}/slice` : tranchage (Bearer requis), fournir le champ JSON `machine` avec le nom exact reçu de `/api/profiles`. Le serveur refuse les profils incompatibles et vérifie les métadonnées des G-code obtenus. `plate=0` demande à OrcaSlicer de trancher tous les plateaux du projet 3MF ; une valeur positive cible un plateau précis.
 - `GET /api/jobs/{id}` : état, statistiques et liste des G-code par plateau (Bearer requis).
 - `GET /api/jobs/{id}/gcode?plate={n}` : téléchargement du G-code du plateau `n` (Bearer requis). Sans paramètre, conserve la compatibilité et renvoie le premier G-code.
+
+## Couverture exacte des modèles et buses (0.6.13-alpha)
+
+Source : profils OrcaSlicer **2.5.4** épinglés, plus le paquet constructeur Anycubic Slicer Next **2.0.0.7** épinglé par SHA-256. Les importateurs extraient uniquement les presets Kobra 4 et les six diamètres supplémentaires Kobra X / S1 absents d'Orca 2.5.4. Ils n'exécutent pas l'application constructeur et n'écrasent aucun preset existant ; les déclarations de compatibilité issues des héritages sont conservées.
+
+| Famille | Diamètres (mm) |
+|---|---|
+| Kobra X, Kobra 4, Kobra S1, Kobra S1 Max, Kobra 3 Max V2 | 0,25 / 0,4 / 0,6 / 0,8 |
+| Kobra 3, Kobra 3 V2 | 0,2 / 0,4 / 0,6 / 0,8 |
+| Kobra 3 Max | 0,4 / 0,6 / 0,8 |
+| Kobra, Kobra Neo, Plus, Max, séries Kobra 2 (2, Neo, Pro, Plus, Max) | 0,4 |
+| Vyper, 4Max Pro, 4Max Pro 2, Chiron, i3 Mega S | 0,4 |
+
+Le serveur expose **45 couples machine/buse, 22 familles**, 191 associations qualité et 415 associations filament dans les bundles vérifiés. Les nombres comptent une association lorsqu'un même preset explicitement compatible existe pour plusieurs machines. Les profils constructeur qui chevauchent un couple déjà fourni par Orca restent hors import : aucun remplacement silencieux d'un bundle validé. Le Kobra Go n'a pas de preset exact dans ces bundles (le [constructeur indique Cura](https://wiki.anycubic.com/en/fdm-3d-printer/kobra-go)), et Predator n'a pas de filament explicitement compatible dans Orca 2.5.4. Les deux restent indisponibles pour ce moteur ; aucune conversion approximative. Les Photon nécessitent un moteur résine.
+
+### Modèles anciens sans profil exact intégré : références constructeur
+
+| Modèle | Source officielle vérifiée | Limite |
+|---|---|---|
+| Kobra Go | [Wiki Anycubic, profils Cura](https://wiki.anycubic.com/en/fdm-3d-printer/kobra-go) | Paramètres Cura disponibles ; pas de preset Orca exact dans les sources épinglées. |
+| i3 Mega, Mega X | [Support de la série Mega](https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-i3-mega), [Mega X](https://store.anycubic.com/blogs/news/all-you-need-to-know-about-mega-x) | Manuels et Cura 15.04.6 ; aucun preset Orca exact confirmé pour ces deux modèles. Le profil i3 Mega S intégré n’est pas substitué. |
+| Mega Pro | [Page constructeur Mega Pro](https://store.anycubic.com/products/mega-pro) | Manuel et Cura 15.04.6 ; aucun preset Orca exact confirmé. |
+| Predator | [Support Predator](https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-predator) | Manuel et Cura 15.04.6 ; preset Orca machine seul, pas de filament explicitement compatible. |
+| Kossel / Kossel Plus | [Support Kossel](https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-kossel), [Kossel Plus](https://store.anycubic.com/products/anycubic-kossel-3d-printer) | Manuels, firmware et Cura 15.04.6 ; aucun preset Orca exact confirmé. |
+| 4Max original | [Guide constructeur d'import des profils Cura](https://store.anycubic.com/blogs/3d-printing-guides/how-to-import-anycubic-fdm-3d-printer-profiles-to-cura) | Aucun preset exact confirmé pour le 4Max original ; les références [4Max Pro](https://store.anycubic.com/products/anycubic-4max-pro-3d-printer) et [4Max Pro 2.0](https://store.anycubic.com/products/4max-pro-2-0) sont distinctes et déjà intégrées. |
+
+Ces références permettent de consulter les ressources du fabricant, pas d’activer des profils inconnus dans le service actuel. Cura et Orca ne partagent pas le même format de profils. Aucun transfert, conversion ou G-code d’une autre machine n’est autorisé par cette liste.
+
+Le JSON de `POST /api/jobs/{id}/slice` accepte `machine` (nom exact retourné par `GET /api/profiles?machine=...`) et éventuellement `nozzle` (chaîne exacte ; doit correspondre au nom machine). Tout désaccord est rejeté. Une couche manuelle doit rester dans les limites déclarées par la machine, plafonnées à 80 % du diamètre ; laisser `layer_height` à `null` conserve le profil qualité officiel. La limite de saisie plateau Kobra X/Kobra 4 est 100 °C pour toutes les buses ; ailleurs 120 °C est le plafond général de saisie existant, non une promesse matérielle de température admissible.
+
+Le diamètre logiciel doit correspondre à la **buse réellement installée**. La disponibilité d'un profil matière ne garantit pas la compatibilité physique (matériaux abrasifs, température, plateau, état de la machine). Tests locaux : **561/561 tranchages** réels avec OrcaSlicer 2.5.4 (une qualité à la fois avec le filament par défaut, puis chaque autre filament avec la qualité par défaut), plus **8/8 scénarios HTTP 3MF** sur Kobra X 0,6 et Kobra 4 0,25 mm (supports, découpe, deux plateaux, plateau 2 seul), et leurs téléchargements associés. Il ne s’agit pas de toutes les permutations qualité × filament ni d’une validation physique. Aucune imprimante n’a reçu de commande.
+
+## Archivage facultatif des G-code sur Home Assistant
+
+La nouvelle option `archive_gcode` du POST de tranchage accepte uniquement un booléen ; omise ou `false`, elle ne crée aucun fichier d’archives. L’application peut déterminer la prise en charge grâce à `gcode_archive: true` dans `GET /api/profiles` et dans les capacités de `GET /health`.
+
+Avec `archive_gcode: true`, seuls les G-code validés du tranchage réussi sont copiés sous `/share/kobra_slicer/archives/`, dans un dossier unique daté, comprenant le nom du modèle, l’identifiant du travail et un identifiant unique du tranchage. Les noms de fichier incluent le nom du modèle et le numéro de plateau. Un tranchage de tous les plateaux archive tous les G-code ; un tranchage sélectif archive uniquement le plateau demandé. Chaque nouvelle exécution conserve les archives précédentes. Aucun envoi vers l’imprimante et aucune nouvelle permission réseau.
+
+La réponse JSON inclut `archive: {status, path, plates, error}`. Le statut est `disabled`, `saved` ou `error` ; si sauvegardé, `path` est relatif à `/share/kobra_slicer`, et `plates` contient `plate`, `filename`, `size` pour chaque fichier ; sinon `path` est nul et la liste vide. Le statut est également conservé dans les métadonnées du travail. Une erreur de sauvegarde (quota, disque ou accès) ne transforme pas un tranchage valide en échec : le G-code temporaire reste téléchargeable, mais l’interface doit afficher clairement que l’archivage a échoué.
+
+Le répertoire persiste indépendamment du cache de travaux supprimé après 14 jours. Quota total de 5 Gio pour les archives ; au moins 128 Mio libres doivent rester sur le volume. Les archives ne sont pas effacées automatiquement : l’utilisateur peut supprimer les anciennes archives via son accès au dossier partagé Home Assistant. La publication d’un lot est atomique et ne remplace jamais un dossier existant ; les liens symboliques sont refusés. Une interruption brutale du processus avant publication peut laisser un dossier caché `.staging-…` non publié, compté dans le quota ; le retirer manuellement uniquement lorsque le service est arrêté. Les fichiers d’archives sont accessibles aux utilisateurs ayant accès au dossier partagé : ne pas exposer ce dossier publiquement.
 
 ## Tranchage multi-plateaux
 

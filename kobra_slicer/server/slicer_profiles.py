@@ -1,8 +1,9 @@
-"""Resolve exact, installed Anycubic 0.4 mm presets. Never infer from file names alone."""
+"""Resolve exact, installed Anycubic model/nozzle presets. Never infer from file names alone."""
 from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
+import math
 from collections import Counter
 
 MODELS = (
@@ -14,7 +15,24 @@ MODELS = (
     "Anycubic Vyper", "Anycubic 4Max Pro", "Anycubic 4Max Pro 2",
     "Anycubic Chiron", "Anycubic i3 Mega S",
 )
-MACHINES = {f"{model} 0.4 nozzle": model for model in MODELS}
+# Orca 2.5.4 plus additional pinned manufacturer presets. No guessed
+# machine names; a recognized pair is usable only if the exact bundle exists.
+EXTRA_NOZZLES = {
+    "Anycubic Kobra 3": ("0.2", "0.6", "0.8"),
+    "Anycubic Kobra 3 V2": ("0.2", "0.6", "0.8"),
+    "Anycubic Kobra 3 Max": ("0.6", "0.8"),
+    "Anycubic Kobra 3 Max V2": ("0.25", "0.6", "0.8"),
+    "Anycubic Kobra S1 Max": ("0.25", "0.6", "0.8"),
+    "Anycubic Kobra 4": ("0.25", "0.6", "0.8"),
+    "Anycubic Kobra X": ("0.25", "0.6", "0.8"),
+    "Anycubic Kobra S1": ("0.25", "0.6", "0.8"),
+}
+MACHINE_NOZZLES = {
+    f"{model} {diameter} nozzle": diameter
+    for model in MODELS for diameter in ("0.4", *EXTRA_NOZZLES.get(model, ()))
+}
+MACHINES = {machine: machine.removesuffix(f" {diameter} nozzle")
+            for machine, diameter in MACHINE_NOZZLES.items()}
 LEGACY_MACHINE = "Anycubic Kobra X 0.4 nozzle"
 
 
@@ -22,9 +40,14 @@ LEGACY_MACHINE = "Anycubic Kobra X 0.4 nozzle"
 class Presets:
     machine: str
     model: str
+    nozzle: str
     machine_file: Path
     processes: dict[str, Path]
     filaments: dict[str, Path]
+    layer_height_min: float
+    layer_height_max: float
+    preferred_process: str | None = None
+    preferred_filament: str | None = None
 
     @property
     def ready(self):
@@ -32,11 +55,11 @@ class Presets:
 
     @property
     def default_process(self):
-        return next((p for p in self.processes if p == "0.20mm Standard"), next(iter(self.processes), None))
+        return self.preferred_process or next((p for p in self.processes if p == "0.20mm Standard"), next(iter(self.processes), None))
 
     @property
     def default_filament(self):
-        return next((p for p in ("Anycubic PLA", "Generic PLA") if p in self.filaments), next(iter(self.filaments), None))
+        return self.preferred_filament or next((p for p in ("Anycubic PLA", "Generic PLA") if p in self.filaments), next(iter(self.filaments), None))
 
 
 def read_preset(path: Path):
@@ -96,46 +119,100 @@ def prepared_filament(path: Path):
     return data
 
 
-def compatible_presets(folder: Path, category: str, machine: str) -> dict[str, Path]:
+def preset_index(folder: Path, category: str):
+    """Read each selectable stored preset once per catalog request."""
     eligible = []
     for path in sorted(folder.glob("*.json")):
-        data = read_preset(path)
-        if not data or data.get("type") != category or data.get("instantiation") not in (True, "true"):
+        raw = read_preset(path)
+        # Shared non-instantiated bases are not selectable, but their child
+        # presets can inherit machine compatibility and process settings.
+        if not raw or raw.get("type") != category or raw.get("instantiation") not in (True, "true"):
+            continue
+        try:
+            data = flatten_preset(path)
+        except ValueError:
             continue
         compatible = data.get("compatible_printers")
         name = data.get("name")
-        if (not isinstance(compatible, list) or machine not in compatible or
+        if (not isinstance(compatible, list) or not compatible or
                 data.get("compatible_printers_condition") or not isinstance(name, str) or
                 not name.strip() or len(name) > 160):
             continue
         label = name.split(" @", 1)[0].strip()
-        try:
-            flatten_preset(path)
-        except ValueError:
-            continue
         if label:
-            eligible.append((label, path))
+            eligible.append((label, path, compatible))
+    return eligible
+
+
+def compatible_presets(folder: Path, category: str, machine: str, index=None) -> dict[str, Path]:
+    eligible = [(label, path) for label, path, compatible in (
+        preset_index(folder, category) if index is None else index) if machine in compatible]
     counts = Counter(label for label, _ in eligible)
     # Ambiguous display labels become exact file names; no arbitrary winner.
     return {path.stem if counts[label] > 1 else label: path for label, path in eligible}
 
 
-def resolve(machine, machine_dir: Path, process_dir: Path, filament_dir: Path):
+def bed_temperature_max(model: str) -> int:
+    # Preserve the explicit manufacturer's verified limits. 120 °C is
+    # only the application's existing general override ceiling, not a
+    # claimed specification of every other model.
+    return 100 if model in ("Anycubic Kobra X", "Anycubic Kobra 4") else 120
+
+
+def layer_bounds(data: dict, nozzle: str) -> tuple[float, float]:
+    """Only explicit user overrides are bounded here; official presets are unchanged."""
+    diameter = float(nozzle)
+    def one(name, fallback):
+        value = data.get(name)
+        try:
+            result = float(value[0]) if isinstance(value, list) and len(value) == 1 else float("nan")
+            return result if math.isfinite(result) and result > 0 else fallback
+        except (ValueError, TypeError):
+            return fallback
+    minimum = max(0.05, one("min_layer_height", 0.05))
+    maximum = min(round(diameter * 0.8, 3), one("max_layer_height", diameter * 0.8))
+    if minimum > maximum:
+        raise ValueError("Invalid manual layer-height limits")
+    return minimum, maximum
+
+
+def preferred_label(values: dict[str, Path], defaults) -> str | None:
+    if isinstance(defaults, str):
+        defaults = defaults.split(";")
+    if not isinstance(defaults, list):
+        return None
+    # Match the exact preferred filename or preset name *inside* the
+    # compatible set, never a cross-printer default from a vendor typo.
+    for default in defaults:
+        if not isinstance(default, str):
+            continue
+        matches = [label for label, path in values.items()
+                   if path.stem == default or (read_preset(path) or {}).get("name") == default]
+        if len(matches) == 1:
+            return matches[0]
+    return None
+
+
+def resolve(machine, machine_dir: Path, process_dir: Path, filament_dir: Path, process_index=None, filament_index=None):
     if not isinstance(machine, str) or machine not in MACHINES:
         return None
     model = MACHINES[machine]
+    diameter = MACHINE_NOZZLES[machine]
     path = machine_dir / (machine + ".json")
     data = read_preset(path)
     if (not data or data.get("name") != machine or data.get("type") != "machine" or
             data.get("instantiation") not in (True, "true") or data.get("printer_model") != model or
-            data.get("nozzle_diameter") != ["0.4"]):
+            data.get("nozzle_diameter") != [diameter]):
         return None
     try:
-        prepared_machine(path)
+        effective = prepared_machine(path)
+        minimum, maximum = layer_bounds(effective, diameter)
     except ValueError:
         return None
-    return Presets(machine, model, path, compatible_presets(process_dir, "process", machine),
-                   compatible_presets(filament_dir, "filament", machine))
+    processes, filaments = compatible_presets(process_dir, "process", machine, process_index), compatible_presets(filament_dir, "filament", machine, filament_index)
+    return Presets(machine, model, diameter, path, processes, filaments, minimum, maximum,
+                   preferred_label(processes, effective.get("default_print_profile")),
+                   preferred_label(filaments, effective.get("default_filament_profile")))
 
 
 def gcode_matches_selection(path: Path, machine: str, model: str, process: str, filament: str) -> bool:
@@ -145,6 +222,9 @@ def gcode_matches_selection(path: Path, machine: str, model: str, process: str, 
     multicolor settings that produce different/multiple filament IDs fail closed.
     It does not assert physical readiness.
     """
+    nozzle = MACHINE_NOZZLES.get(machine)
+    if nozzle is None or MACHINES.get(machine) != model:
+        return False
     pattern = re.compile(rb"^; (printer_settings_id|printer_model|nozzle_diameter|print_settings_id|filament_settings_id) = ([^\r\n]+)\r?$", re.M)
     try:
         with path.open("rb") as stream:
@@ -156,7 +236,7 @@ def gcode_matches_selection(path: Path, machine: str, model: str, process: str, 
         for match in pattern.finditer(start + b"\n" + end):
             key, value = (part.decode("utf-8").strip().strip('"') for part in match.groups())
             values.setdefault(key, set()).add(value)
-        return values == {"printer_settings_id": {machine}, "printer_model": {model}, "nozzle_diameter": {"0.4"},
+        return values == {"printer_settings_id": {machine}, "printer_model": {model}, "nozzle_diameter": {nozzle},
                           "print_settings_id": {process}, "filament_settings_id": {filament}}
     except (OSError, UnicodeError):
         return False
