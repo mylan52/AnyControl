@@ -73,6 +73,37 @@ class IngressTests(unittest.TestCase):
             self.assertEqual(response.status_code, 403)
             upload.assert_not_called()
 
+    def test_gcode_preview_exact_job_plate_and_archive_read_only(self):
+        from test_gcode_preview import HEADER
+        job="abcdef1234567890"
+        folder=main.JOBS/job;folder.mkdir();(folder/"output").mkdir()
+        gc=(HEADER+";TYPE:Support\nG1 X10 E1\n").encode()
+        other=(HEADER+";TYPE:Outer wall\nG1 Y20 E1\n").encode()
+        first=folder/"output/plate_1.gcode";first.write_bytes(gc)
+        second=folder/"output/plate_2.gcode";second.write_bytes(other)
+        main.write_job_metadata(folder,{"id":job,"status":"sliced","gcode":first.name,"gcodes":[
+            {"plate":1,"filename":first.name,"size":len(gc)},{"plate":2,"filename":second.name,"size":len(other)}]})
+        path=f"/web-api/jobs/{job}/gcode-preview"
+        self.assertEqual(self.lan.get(path+"?plate=1").status_code,403)
+        a=self.admin.get(path+"?plate=1");b=self.admin.get(path+"?plate=2")
+        self.assertEqual(a.status_code,200);self.assertEqual(b.status_code,200)
+        self.assertEqual(a.json()["categories"][2],1);self.assertEqual(b.json()["categories"][5],1)
+        self.assertNotEqual(a.json()["paths"],b.json()["paths"])
+        self.assertEqual(self.admin.get(path+"?plate=3").status_code,404)
+        self.assertEqual(self.admin.get(path+"?plate=0").status_code,400)
+        self.assertEqual(first.read_bytes(),gc);self.assertEqual(second.read_bytes(),other)
+        archive=self.root/"archives"/ARCHIVE;archive.mkdir(parents=True)
+        archived=archive/FILENAME;archived.write_bytes(gc)
+        archive_path=f"/web-api/archives/{ARCHIVE}/{FILENAME}/preview"
+        self.assertEqual(self.lan.get(archive_path).status_code,403)
+        self.assertEqual(self.admin.get(archive_path).json()["paths"],a.json()["paths"])
+        archived.unlink();archived.symlink_to(first)
+        self.assertEqual(self.admin.get(archive_path).status_code,404)
+        first.unlink();first.symlink_to(second)
+        self.assertEqual(self.admin.get(path+"?plate=1").status_code,404)
+        self.assertEqual(second.read_bytes(),other)
+        self.assertEqual(self.admin.post(path+"?plate=2",json={}).status_code,405)
+
     def test_ui_and_assets_use_safe_base_and_headers(self):
         r = self.admin.get("/")
         self.assertEqual(r.status_code, 200)
@@ -80,7 +111,7 @@ class IngressTests(unittest.TestCase):
         self.assertIn("<title>Any Slicer · Atelier</title>", r.text)
         self.assertIn("Partagés avec Any Control", r.text)
         self.assertIn("frame-ancestors 'self'", r.headers["content-security-policy"])
-        for asset in ["app.js","style.css","model-preview.js"]:
+        for asset in ["app.js","style.css","model-preview.js","gcode-preview.js"]:
             r = self.admin.get("/web/"+asset)
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.headers["cache-control"], "no-store")
