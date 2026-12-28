@@ -1,7 +1,7 @@
 # Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
-Version actuelle : **0.6.20-alpha** (compatibilité améliorée du mode monocouleur pour projets Bambu Studio 02.09.01.70/P2S et distinction explicite des paramètres de machine, qualité et filament).
+Version actuelle : **0.6.21-alpha** (ordre d’impression par couche sélectionné automatiquement dans l’atelier web ; compatibilité monocouleur Bambu Studio 02.09.01.70/P2S conservée).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -168,6 +168,16 @@ Validation hors ligne : un projet synthétique peint 3MF à 7 emplacements et 7 
 
 **English:** Multi-slot 3MF projects require explicit confirmation that the selected material preset applies to every slot. The original model and its color/painting assignments are not modified; every ordered filament preset and color is verified in the generated G-code. Currently validated for Kobra X with 0.4 mm nozzle only (7-slot offline fixture; up to 19 declared slots). Download-only; multi-slot printer transfer is blocked. Legacy single-filament requests remain compatible.
 
+## Ordre par couche automatique (0.6.21-alpha)
+
+Dans l’atelier web, **Par couche (toutes les pièces ensemble)** est sélectionné automatiquement au démarrage, à l’import d’un STL/3MF et à la reprise d’un modèle depuis l’historique. Chaque nouvelle tâche utilise ce choix, même si la tâche précédente avait choisi « Respecter l’ordre du projet ». Le choix explicite de l’ordre du projet reste disponible avant chaque tranchage ; les plateaux séquentiels détectés et les contrôles de collision sont toujours signalés. Les contrôles de collision ne sont jamais désactivés, seuls les plateaux ciblés sont concernés et les fichiers originaux ne sont pas modifiés. Le résultat doit confirmer l’ordre par couche dans le G-code pour être affiché comme réussi.
+
+Le client web transmet explicitement `print_sequence: "by layer"`. L’API conserve le défaut historique `"project"` lorsqu’un ancien client omet le champ, afin de ne pas changer silencieusement les projets existants.
+
+Validation locale : interface Chromium ordinateur/mobile avec tranchages réels OrcaSlicer 2.5.4 d’un STL et d’un projet 3MF synthétique peint à sept emplacements et deux plateaux (Kobra X et Kobra 4), reprise d’une tâche, réinitialisation à un nouvel import, validation du plateau choisi et du mode monocouleur. Le mode « Respecter l’ordre du projet » a conservé le blocage de collision attendu ; la source 3MF est identique octet pour octet après tranchage. 141 tests Python et 15 tests JavaScript de transfert réussis ; aucune requête d’impression.
+
+**English:** Layer-by-layer printing is automatically selected in the web workshop at startup, each STL/3MF import and each resumed job. Explicit project-order selection remains available. The web client sends the selected order, and successful layer-by-layer results require exact G-code confirmation. Older API clients that omit the option retain the historical project-order default. Collision checks, selected plates and original files are preserved. Local desktop/mobile Chromium and actual OrcaSlicer 2.5.4 slicing verified these behaviors, without printer requests.
+
 ## Monocouleur : compatibilité des projets Bambu Studio (0.6.20-alpha)
 
 La fenêtre propose **Conserver les couleurs du modèle** ou **Imprimer en une seule couleur (monocouleur)**. Il s’agit bien d’imprimer avec une seule bobine et sa couleur réelle, pas de transformer le modèle en niveaux de gris. Les valeurs API historiques (`color_mode: "monochrome"`, `monochrome_confirmed`) restent compatibles.
@@ -188,7 +198,7 @@ Validation locale : projet synthétique peint à trois emplacements exporté ave
 
 Certains projets 3MF ont un réglage global « par couche », mais un ordre « par objet » propre à un ou plusieurs plateaux. OrcaSlicer peut alors bloquer le tranchage (code -63), notamment si les pièces sont trop proches ou trop hautes pour le passage de la tête.
 
-L’atelier conserve par défaut l’ordre du projet. Après import, l’ordre par objet détecté est signalé, avec les plateaux concernés. Si OrcaSlicer détecte une collision, l’erreur explique comment corriger la disposition du modèle ou choisir **Ordre d’impression → Par couche (toutes les pièces ensemble)** avant de relancer. La décision appartient à l’utilisateur : pas de nouvelle tentative automatique, pas de modification silencieuse de l’ordre, et **aucun contrôle de collision n’est désactivé**.
+Dans la version 0.6.19-alpha, l’atelier conservait par défaut l’ordre du projet ; depuis 0.6.21-alpha, il sélectionne automatiquement Par couche. Après import, l’ordre par objet détecté reste signalé, avec les plateaux concernés. Si OrcaSlicer détecte une collision, l’erreur explique comment corriger la disposition du modèle ou choisir **Ordre d’impression → Par couche (toutes les pièces ensemble)** avant de relancer. Le choix est visible avant le tranchage et modifiable : pas de nouvelle tentative automatique, et **aucun contrôle de collision n’est désactivé**.
 
 Le mode « Par couche » applique la valeur globale et, uniquement si nécessaire, remplace exactement l’attribut d’ordre des plateaux ciblés dans une copie temporaire du projet. Les autres métadonnées et les autres membres du 3MF restent identiques. Une sélection du plateau 2 ne modifie pas l’ordre individuel du plateau 1 dans la copie ; le fichier original reste intact. Le G-code doit confirmer `print_sequence = by layer` et les plateaux demandés, sinon il est refusé.
 
@@ -207,7 +217,7 @@ Le G-code monochrome est vérifié : un seul identifiant de profil filament exac
 - `GET /api/jobs/{job_id}/print-sequence` ou `GET /web-api/jobs/{job_id}/print-sequence` : ordre global et ordre par plateau, lorsque présents.
 - `POST /api/jobs/{job_id}/slice` : `print_sequence: "project"` (défaut, préserve le projet) ou `"by layer"` (choix explicite).
 - `color_mode: "keep"` (défaut historique, confirmation multi-emplacements toujours nécessaire) ou `"monochrome"` (choix explicite). Le résultat indique `source_filament_slot_count`, `filament_slot_count`, `color_mode`, `monochrome_confirmed`, `print_sequence_requested`, `print_sequence_confirmed` et les plateaux dont l’ordre a été modifié dans la copie.
-- Les capacités `print_sequence_override` et `color_mode` sont annoncées dans `GET /health` et `GET /api/profiles`. Les anciennes demandes sans ces champs restent compatibles et ne changent pas automatiquement l’ordre ni les couleurs.
+- Les capacités `print_sequence_override` et `color_mode` sont annoncées dans `GET /health` et `GET /api/profiles`. Les anciennes demandes API sans ces champs restent compatibles et ne changent pas automatiquement l’ordre ni les couleurs ; le client web indique explicitement les choix affichés.
 
 Tests locaux OrcaSlicer 2.5.4 : reproductions du blocage séquentiel sur un 3MF synthétique peint à sept emplacements et deux plateaux ; résolution explicite par couche, sans modification de l’original, sur plateau 2 seul et sur tous les plateaux. Conservation des sept couleurs (Kobra X 0,4 mm) et monochrome (Kobra X et Kobra 4, 0,4 mm) vérifiées en tranchage réel ; conversions 2 et 19 emplacements vers un seul profil PETG également réussies sur Kobra X 0,4 mm. Cas de changement personnalisé par couche refusé avant le moteur. Tests navigateur ordinateur/mobile du dialogue de choix, du blocage puis correction de collision, de la sélection du plateau et de l’aperçu existant ; aucun appel imprimante réel.
 
