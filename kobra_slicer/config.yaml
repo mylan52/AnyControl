@@ -1,8 +1,8 @@
-name: "Kobra X Remote - Slicer"
-version: "0.6.16-alpha"
+name: "Any Slicer"
+version: "0.6.17-alpha"
 slug: "kobra_x_slicer"
 description: "Module de tranchage OrcaSlicer multi-imprimantes Anycubic pour Any Control. Mises à jour gérées par Home Assistant Supervisor."
-url: "https://github.com/mylan52/KobraXRemote"
+url: "https://github.com/mylan52/AnyControl"
 arch:
   - aarch64
 startup: services
@@ -18,7 +18,7 @@ ingress: true
 ingress_port: 8098
 ingress_stream: true
 panel_icon: mdi:printer-3d
-panel_title: Any Control
+panel_title: Any Slicer
 panel_admin: true
 ports:
   8098/tcp: 8098

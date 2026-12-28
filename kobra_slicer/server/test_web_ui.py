@@ -77,6 +77,8 @@ class IngressTests(unittest.TestCase):
         r = self.admin.get("/")
         self.assertEqual(r.status_code, 200)
         self.assertIn(f'<base href="{BASE}/">', r.text)
+        self.assertIn("<title>Any Slicer · Atelier</title>", r.text)
+        self.assertIn("Partagés avec Any Control", r.text)
         self.assertIn("frame-ancestors 'self'", r.headers["content-security-policy"])
         for asset in ["app.js","style.css","model-preview.js"]:
             r = self.admin.get("/web/"+asset)

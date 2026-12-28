@@ -2,6 +2,9 @@ name: Validate Kobra X Remote Slicer ARM64 runtime and API end-to-end
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "dot/validation-arm64-*"
 
 permissions:
   contents: read
@@ -16,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Test transfer policy using Node.js (no physical printer)
+        run: node --test kobra_slicer/tools/web-test/transfer.test.cjs
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
       - name: Set up Buildx
@@ -150,6 +155,42 @@ jobs:
               z.writestr("_rels/.rels", relationships)
               z.writestr("3D/3dmodel.model", hole_model)
               z.writestr("Metadata/model_settings.config", model_settings)
+          # Two-plate synthetic Orca-style project. Plate 1 has a small box;
+          # plate 2 has one assembly with four distinct part meshes.
+          def box(object_id, x, y, z):
+              return mesh_xml(object_id,
+                  [(0,0,0),(x,0,0),(x,y,0),(0,y,0),(0,0,z),(x,0,z),(x,y,z),(0,y,z)], faces)
+          def part_ref(object_id, tx=0, ty=0, rotate=False):
+              matrix = "0 1 0 -1 0 0 0 0 1" if rotate else "1 0 0 0 1 0 0 0 1"
+              return f'<component objectid="{object_id}" transform="{matrix} {tx} {ty} 0"/>'
+          def assembly(object_id, refs):
+              return f'<object id="{object_id}" type="model"><components>{"".join(refs)}</components></object>'
+          multi_resources = (box(11, 8, 8, 3) + box(21, 10, 7, 4) + box(22, 8, 12, 4)
+              + box(23, 12, 9, 5) + box(24, 9, 11, 6)
+              + assembly(1, [part_ref(11)])
+              + assembly(2, [part_ref(21), part_ref(22, 26, 0, True),
+                             part_ref(23, 0, 25), part_ref(24, 25, 25)]))
+          multi_model = ("""<?xml version="1.0" encoding="UTF-8"?>
+          <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+            <metadata name="Application">OrcaSlicer</metadata>
+            <metadata name="BambuStudio:3mfVersion">1</metadata>
+            <resources>""" + multi_resources + """</resources><build>
+              <item objectid="1" transform="1 0 0 0 1 0 0 0 1 50 50 0" printable="1"/>
+              <item objectid="2" transform="1 0 0 0 1 0 0 0 1 382 70 0" printable="1"/>
+            </build></model>""")
+          def plate_metadata(number, object_id):
+              return (f'<plate><metadata key="plater_id" value="{number}"/>'
+                  f'<model_instance><metadata key="object_id" value="{object_id}"/>'
+                  f'<metadata key="instance_id" value="0"/><metadata key="identify_id" value="{number}"/>'
+                  '</model_instance></plate>')
+          multi_config = ('<config><object id="1"><part id="11" subtype="normal_part"/></object>'
+              '<object id="2">' + ''.join(f'<part id="{i}" subtype="normal_part"/>' for i in range(21,25))
+              + '</object>' + plate_metadata(1,1) + plate_metadata(2,2) + '</config>')
+          with zipfile.ZipFile("orca-test-two-plates.3mf", "w", zipfile.ZIP_DEFLATED) as z:
+              z.writestr("[Content_Types].xml", hole_content_types)
+              z.writestr("_rels/.rels", relationships)
+              z.writestr("3D/3dmodel.model", multi_model)
+              z.writestr("Metadata/model_settings.config", multi_config)
           PY
           cat > "${GITHUB_WORKSPACE}/orca-api-smoke.sh" <<'SH'
           #!/usr/bin/env bash
@@ -157,13 +198,41 @@ jobs:
           cd /app
           test -x /usr/local/bin/orca-slicer
           test -f "/opt/orca-profiles/Anycubic/machine/Anycubic Kobra X 0.4 nozzle.json"
+          test -f "/opt/orca-profiles/Anycubic/machine/Anycubic Kobra 4 0.4 nozzle.json"
+          test "$(find /opt/orca-profiles/Anycubic/process -maxdepth 1 -name '*@Anycubic Kobra 4 0.4 nozzle.json' | wc -l)" = 9
+          test "$(find /opt/orca-profiles/Anycubic/filament -maxdepth 1 -name '*@Anycubic Kobra 4 0.4 nozzle.json' | wc -l)" = 20
+          test -f /opt/orca-profiles/anycubic-kobra4-source/provenance.json
           test "$(find /opt/orca-profiles/Anycubic/process -maxdepth 1 -name '*@Anycubic Kobra X 0.4 nozzle.json' | wc -l)" -ge 9
           test "$(find /opt/orca-profiles/Anycubic/filament -maxdepth 1 -name '*@Anycubic Kobra X 0.4 nozzle.json' | wc -l)" -ge 9
           timeout 90s xvfb-run -a /usr/local/bin/orca-slicer --help > /tmp/orca-help.txt 2>&1
           grep -q -- '--load-settings' /tmp/orca-help.txt
-          export KOBRA_SLICER_TOKEN='ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+          # Isolated Home Assistant API double: exercise the real bearer validation
+          # without contacting a user's Home Assistant instance or printer.
+          export KOBRA_HA_API_URL='http://127.0.0.1:8123/api/'
           export MAX_UPLOAD_MB=20
           python3 -m unittest -v test_printer_lan test_certificate_import
+          python3 - <<'PY' > /tmp/ha-stub.log 2>&1 &
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          class Handler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path != "/api/":
+                      self.send_response(404)
+                  elif self.headers.get("Authorization") == "Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+                      self.send_response(200)
+                  else:
+                      self.send_response(401)
+                  self.end_headers()
+              def log_message(self, fmt, *args):
+                  pass
+          HTTPServer(("127.0.0.1", 8123), Handler).serve_forever()
+          PY
+          HA_PID=$!
+          trap 'kill "$HA_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' "$KOBRA_HA_API_URL"; then break; fi
+            sleep 1
+          done
+          curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' "$KOBRA_HA_API_URL"
           python3 - <<'PY'
           import main
           from fastapi import HTTPException
@@ -174,37 +243,31 @@ jobs:
           except HTTPException as exc:
               assert exc.status_code == 503
               assert "jeton LAN tournant" in str(exc.detail)
-          with mock.patch.object(main, "TOKEN", "too-short"):
+          for token in ("too-short", "incorrect-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
               try:
-                  main.authorize("Bearer too-short")
-                  raise AssertionError("short API token was accepted")
-              except HTTPException as exc:
-                  assert exc.status_code == 503
-          with mock.patch.object(main, "TOKEN", "ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
-              try:
-                  main.authorize("Bearer incorrect-token")
+                  main.authorize("Bearer " + token)
                   raise AssertionError("invalid API token was accepted")
               except HTTPException as exc:
                   assert exc.status_code == 401
-              with mock.patch.object(main.monitor, "connect_readonly") as connect:
-                  try:
-                      main.printer_status("Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-                      raise AssertionError("printer status endpoint was enabled")
-                  except HTTPException as exc:
-                      assert exc.status_code == 503
-                      assert "HTTP non chiffré" in str(exc.detail)
-                  connect.assert_not_called()
-                  try:
-                      main.printer_identify("Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-                      raise AssertionError("printer identify endpoint was enabled")
-                  except HTTPException as exc:
-                      assert exc.status_code == 503
-                      assert "jeton LAN tournant" in str(exc.detail)
+          with mock.patch.object(main.monitor, "connect_readonly") as connect:
+              try:
+                  main.printer_status("Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                  raise AssertionError("printer status endpoint was enabled")
+              except HTTPException as exc:
+                  assert exc.status_code == 503
+                  assert "HTTP non chiffré" in str(exc.detail)
+              connect.assert_not_called()
+              try:
+                  main.printer_identify("Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                  raise AssertionError("printer identify endpoint was enabled")
+              except HTTPException as exc:
+                  assert exc.status_code == 503
+                  assert "jeton LAN tournant" in str(exc.detail)
           print("Both LAN endpoints fail closed without contacting the printer.")
           PY
-          uvicorn main:app --host 127.0.0.1 --port 8098 > /tmp/kobra-api.log 2>&1 &
+          uvicorn main:app --host 127.0.0.1 --port 8098 --no-proxy-headers > /tmp/kobra-api.log 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$SERVER_PID" "$HA_PID" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8098/health > /tmp/health.json; then break; fi
             sleep 1
@@ -245,6 +308,91 @@ jobs:
           test -s /tmp/orca-test-output/insert-hole-negative-volume.gcode
           cp /tmp/hole-slice-result.json /tmp/orca-test-output/
           echo "STL, painted supports and negative-volume insert-hole 3MF integration tests passed."
+          MULTI_UPLOAD="$(curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' -F 'file=@/tmp/orca-test-two-plates.3mf;filename=two-plate-assembly.3mf' http://127.0.0.1:8098/api/models)"
+          MULTI_JOB_ID="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])' <<< "$MULTI_UPLOAD")"
+          cmp /tmp/orca-test-two-plates.3mf "/share/kobra_slicer/jobs/$MULTI_JOB_ID/model.3mf"
+          MULTI_HTTP="$(curl -sS -o /tmp/orca-test-output/two-plate-result.json -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' -H 'Content-Type: application/json' -d '{"process":"0.20mm Standard","filament":"Anycubic PLA","infill":15,"plate":0,"arrange":false}' "http://127.0.0.1:8098/api/jobs/$MULTI_JOB_ID/slice")"
+          cp "/share/kobra_slicer/jobs/$MULTI_JOB_ID/slice.log" /tmp/orca-test-output/two-plate-slice.log || true
+          test "$MULTI_HTTP" = "200" || { cat /tmp/orca-test-output/two-plate-result.json; exit 1; }
+          python3 -c 'import json; d=json.load(open("/tmp/orca-test-output/two-plate-result.json")); assert not d["arrange"] and d["requested_plate"] == 0 and [x["plate"] for x in d["gcodes"]] == [1,2], d'
+          for PLATE in 1 2; do
+            curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' "http://127.0.0.1:8098/api/jobs/$MULTI_JOB_ID/gcode?plate=$PLATE" -o "/tmp/orca-test-output/all-plate-$PLATE.gcode"
+            test -s "/tmp/orca-test-output/all-plate-$PLATE.gcode"
+          done
+          SELECT_HTTP="$(curl -sS -o /tmp/orca-test-output/selected-plate-result.json -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' -H 'Content-Type: application/json' -d '{"process":"0.20mm Standard","filament":"Anycubic PLA","infill":15,"plate":2,"arrange":false}' "http://127.0.0.1:8098/api/jobs/$MULTI_JOB_ID/slice")"
+          cp "/share/kobra_slicer/jobs/$MULTI_JOB_ID/slice.log" /tmp/orca-test-output/selected-plate-slice.log || true
+          test "$SELECT_HTTP" = "200" || { cat /tmp/orca-test-output/selected-plate-result.json; exit 1; }
+          python3 -c 'import json; d=json.load(open("/tmp/orca-test-output/selected-plate-result.json")); assert not d["arrange"] and d["requested_plate"] == 2 and [x["plate"] for x in d["gcodes"]] == [2], d'
+          curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' "http://127.0.0.1:8098/api/jobs/$MULTI_JOB_ID/gcode?plate=2" -o /tmp/orca-test-output/selected-plate-2.gcode
+          test -s /tmp/orca-test-output/selected-plate-2.gcode
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' "http://127.0.0.1:8098/api/jobs/$MULTI_JOB_ID/gcode?plate=1")" = 404
+          cmp /tmp/orca-test-two-plates.3mf "/share/kobra_slicer/jobs/$MULTI_JOB_ID/model.3mf"
+          echo "Two original plates and selective four-part assembly plate validated."
+
+          # The exact K4 selection and its official profiles must work on ARM64,
+          # not merely on the developer's x86-64 offline test.
+          curl -fsS -G -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' \
+            --data-urlencode 'machine=Anycubic Kobra 4 0.4 nozzle' http://127.0.0.1:8098/api/profiles > /tmp/orca-test-output/k4-profiles.json
+          python3 -c 'import json; d=json.load(open("/tmp/orca-test-output/k4-profiles.json")); assert d["machine"] == "Anycubic Kobra 4 0.4 nozzle" and d["machine_model"] == "Anycubic Kobra 4" and str(d["nozzle"]) == "0.4", d; assert "0.20mm Standard" in d["processes"] and "Anycubic PLA" in d["filaments"], d'
+          K4_UPLOAD="$(curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' -F 'file=@/tmp/orca-test.stl;filename=k4-smoke.stl' http://127.0.0.1:8098/api/models)"
+          K4_JOB_ID="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])' <<< "$K4_UPLOAD")"
+          K4_HTTP="$(curl -sS -o /tmp/orca-test-output/k4-slice-result.json -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' -H 'Content-Type: application/json' -d '{"machine":"Anycubic Kobra 4 0.4 nozzle","process":"0.20mm Standard","filament":"Anycubic PLA","infill":15,"plate":0}' "http://127.0.0.1:8098/api/jobs/$K4_JOB_ID/slice")"
+          test "$K4_HTTP" = "200" || { cat /tmp/orca-test-output/k4-slice-result.json; exit 1; }
+          python3 -c 'import json; d=json.load(open("/tmp/orca-test-output/k4-slice-result.json")); assert d["status"] == "sliced" and d["machine"] == "Anycubic Kobra 4 0.4 nozzle" and d["machine_model"] == "Anycubic Kobra 4" and str(d["nozzle"]) == "0.4", d'
+          curl -fsS -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' "http://127.0.0.1:8098/api/jobs/$K4_JOB_ID/gcode" -o /tmp/orca-test-output/k4-smoke.gcode
+          grep -Fxq '; printer_model = Anycubic Kobra 4' /tmp/orca-test-output/k4-smoke.gcode
+          grep -Fxq '; printer_settings_id = Anycubic Kobra 4 0.4 nozzle' /tmp/orca-test-output/k4-smoke.gcode
+          grep -Fxq '; nozzle_diameter = 0.4' /tmp/orca-test-output/k4-smoke.gcode
+          BAD_K4_HTTP="$(curl -sS -o /tmp/orca-test-output/k4-wrong-profile.json -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ' -H 'Content-Type: application/json' -d '{"machine":"Anycubic Kobra 4 0.4 nozzle","process":"0.20mm Standard @Anycubic Kobra X 0.4 nozzle","filament":"Anycubic PLA","plate":0}' "http://127.0.0.1:8098/api/jobs/$K4_JOB_ID/slice")"
+          test "$BAD_K4_HTTP" = "400" || { cat /tmp/orca-test-output/k4-wrong-profile.json; exit 1; }
+          echo "Kobra 4 exact profiles, ARM64 slice and rejection of cross-model process validated."
+
+          # No archive should exist when none of the earlier jobs requested it.
+          test ! -e /share/kobra_slicer/archives
+          # All exact diameters must actually be present in the ARM64 image.
+          AUTH='Authorization: Bearer ci-test-token-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+          curl -fsS -H "$AUTH" http://127.0.0.1:8098/api/machines > /tmp/orca-test-output/all-machine-profiles.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("/tmp/orca-test-output/all-machine-profiles.json"))
+          machines = d["machines"]
+          assert len(machines) == 45, len(machines)
+          assert len({m["model"] for m in machines}) == 22
+          assert sum(m["process_count"] for m in machines) == 191
+          assert sum(m["filament_count"] for m in machines) == 415
+          for model in ("Anycubic Kobra X", "Anycubic Kobra 4", "Anycubic Kobra S1", "Anycubic Kobra S1 Max"):
+              assert {m["nozzle"] for m in machines if m["model"] == model} == {"0.25", "0.4", "0.6", "0.8"}
+          PY
+          for machine in "Anycubic Kobra X 0.25 nozzle" "Anycubic Kobra 4 0.6 nozzle" "Anycubic Kobra S1 0.8 nozzle"; do
+            suffix="$(echo "$machine" | tr ' ' '_')"
+            curl -fsS -G -H "$AUTH" --data-urlencode "machine=$machine" http://127.0.0.1:8098/api/profiles > "/tmp/orca-test-output/profiles-$suffix.json"
+            payload="$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(json.dumps({"machine":p["machine"],"nozzle":p["nozzle"],"process":p["default_process"],"filament":p["default_filament"],"plate":0,"archive_gcode":p["nozzle"]=="0.25"}))' "/tmp/orca-test-output/profiles-$suffix.json")"
+            upload="$(curl -fsS -H "$AUTH" -F 'file=@/tmp/orca-test.stl;filename=non-stock.stl' http://127.0.0.1:8098/api/models)"
+            job="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["job_id"])' <<< "$upload")"
+            bad="$(python3 -c 'import json,sys; p=json.loads(sys.argv[1]); p["nozzle"]="0.4"; print(json.dumps(p))' "$payload")"
+            test "$(curl -sS -o "/tmp/orca-test-output/rejected-$suffix.json" -w '%{http_code}' -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$bad" "http://127.0.0.1:8098/api/jobs/$job/slice")" = 400
+            curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$payload" "http://127.0.0.1:8098/api/jobs/$job/slice" > "/tmp/orca-test-output/result-$suffix.json"
+            python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); r=json.load(open(sys.argv[2])); assert r["status"]=="sliced" and r["machine"]==p["machine"] and r["nozzle"]==p["nozzle"], r' "/tmp/orca-test-output/profiles-$suffix.json" "/tmp/orca-test-output/result-$suffix.json"
+            curl -fsS -H "$AUTH" "http://127.0.0.1:8098/api/jobs/$job/gcode" -o "/tmp/orca-test-output/$suffix.gcode"
+            test -s "/tmp/orca-test-output/$suffix.gcode"
+            grep -Fxq "; printer_settings_id = $machine" "/tmp/orca-test-output/$suffix.gcode"
+            python3 - "$suffix" <<'PY'
+          import json, pathlib, sys
+          suffix=sys.argv[1]
+          output=pathlib.Path("/tmp/orca-test-output")
+          result=json.load(open(output / f"result-{suffix}.json"))
+          archive=result["archive"]
+          if result["nozzle"]=="0.25":
+              assert archive["status"]=="saved" and len(archive["plates"])==1, archive
+              directory=pathlib.Path("/share/kobra_slicer") / archive["path"]
+              assert directory.is_dir() and directory.parent==pathlib.Path("/share/kobra_slicer/archives")
+              assert (directory / archive["plates"][0]["filename"]).read_bytes()==(output / f"{suffix}.gcode").read_bytes()
+          else:
+              assert archive["status"]=="disabled", archive
+          PY
+          done
+          echo "All 45 ARM64 profile pairs installed; non-stock nozzle smoke tests succeeded."
+
           SH
           chmod +x "${GITHUB_WORKSPACE}/orca-api-smoke.sh"
       - name: Run API, authentication, upload, real ARM64 slice and G-code download
@@ -253,6 +401,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}/orca-test.stl:/tmp/orca-test.stl:ro" \
             -v "${GITHUB_WORKSPACE}/orca-test-painted.3mf:/tmp/orca-test-painted.3mf:ro" \
             -v "${GITHUB_WORKSPACE}/orca-test-hole.3mf:/tmp/orca-test-hole.3mf:ro" \
+            -v "${GITHUB_WORKSPACE}/orca-test-two-plates.3mf:/tmp/orca-test-two-plates.3mf:ro" \
             -v "${GITHUB_WORKSPACE}/orca-test-output:/tmp/orca-test-output" \
             -v "${GITHUB_WORKSPACE}/orca-test-share:/share" \
             -v "${GITHUB_WORKSPACE}/orca-api-smoke.sh:/tmp/orca-api-smoke.sh:ro" \
@@ -267,5 +416,6 @@ jobs:
             orca-test.stl
             orca-test-painted.3mf
             orca-test-hole.3mf
+            orca-test-two-plates.3mf
             orca-test-share/
           if-no-files-found: ignore
