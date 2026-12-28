@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="__INGRESS_BASE__">
+  <title>Any Control · Atelier</title>
+  <link rel="stylesheet" href="web/style.css">
+  <script defer src="web/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><div class="mark" aria-hidden="true">AC</div><div><span class="eyebrow">ANY CONTROL</span><h1>Atelier de tranchage</h1></div></div>
+    <div class="header-actions"><span id="connection" class="pill" role="status">Connexion…</span><button id="refresh" class="secondary" type="button">↻ Actualiser</button></div>
+  </header>
+  <main>
+    <section class="summary" aria-label="État du module">
+      <article><span>Moteur OrcaSlicer</span><strong id="engine">—</strong><small id="version">Module —</small></article>
+      <article><span>Machine / buse</span><strong id="machine-count">—</strong><small>Profils exacts disponibles</small></article>
+      <article><span>Tranchages actifs</span><strong id="active">—</strong><small>Partagés avec Any Control</small></article>
+      <article><span>Stockage disponible</span><strong id="storage">—</strong><small id="capacity">Sur le serveur</small></article>
+    </section>
+    <nav class="tabs" aria-label="Navigation">
+      <button type="button" class="tab selected" data-page="slice" aria-current="page">Trancher</button>
+      <button type="button" class="tab" data-page="jobs">Historique</button>
+      <button type="button" class="tab" data-page="archives">Archives G-code</button>
+      <button type="button" class="tab" data-page="profiles">Profils</button>
+    </nav>
+    <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
+    <section id="slice" class="page">
+      <div class="grid">
+        <article class="card">
+          <div class="section-head"><div class="step">01</div><div><h2>Modèle à trancher</h2><p>Importez un STL ou le projet 3MF original.</p></div></div>
+          <label for="model" class="drop" id="drop-zone">
+            <span class="file-icon" aria-hidden="true">⬡</span><strong>Ajouter un modèle</strong><span>Glisser-déposer ou parcourir</span>
+            <input id="model" type="file" accept=".stl,.3mf">
+            <small id="limit">STL · 3MF</small>
+          </label>
+          <div id="file-info" class="file-info">Aucun modèle sélectionné</div>
+          <button type="button" id="upload" disabled>Importer</button>
+          <div id="import-status" class="muted" aria-live="polite"></div>
+        </article>
+        <article class="card">
+          <div class="section-head"><div class="step">02</div><div><h2>Réglages d’impression</h2><p>Seuls les profils compatibles avec la machine sont proposés.</p></div></div>
+          <form id="slice-form">
+            <label>Imprimante et diamètre de buse<select id="machine" required disabled><option>Chargement…</option></select></label>
+            <div class="form-grid">
+              <label>Qualité / hauteur de couche<select id="quality" required disabled></select></label>
+              <label>Filament / matériau<select id="filament" required disabled></select></label>
+              <label>Remplissage (%)<input type="number" id="infill" value="15" min="0" max="100" required></label>
+              <label>Motif de remplissage<select id="pattern"><option value="gyroid">Gyroïde</option><option value="grid">Grille</option><option value="cubic">Cubique</option><option value="honeycomb">Nid d’abeille</option><option value="rectilinear">Rectiligne</option><option value="lightning">Éclair</option></select></label>
+              <label>Parois<input type="number" id="walls" min="1" max="10" value="2" required></label>
+              <label>Vitesse (%)<input type="number" id="speed" min="50" max="200" value="100" required></label>
+            </div>
+            <details><summary>Paramètres avancés</summary>
+              <div class="form-grid details">
+                <label>Hauteur de couche (mm, facultative)<input id="height" type="number" step="0.001" placeholder="Profil automatique"></label>
+                <label>Plateau du projet (0 = tous)<input id="plate" type="number" value="0" min="0" max="99" required></label>
+                <label>Buse (°C, facultative)<input id="nozzle-temp" type="number" min="180" max="280" placeholder="Profil automatique"></label>
+                <label>Plateau (°C, facultative)<input id="bed-temp" type="number" min="0" placeholder="Profil automatique"></label>
+              </div>
+            </details>
+            <label class="check"><input id="supports" type="checkbox"> Générer les supports</label>
+            <label class="check"><input id="arrange" type="checkbox" checked> Disposer automatiquement sur le plateau</label>
+            <label class="check"><input id="archive" type="checkbox"> Sauvegarder les G-code sur le serveur</label>
+            <p class="muted">L’archivage est facultatif. Aucun mouvement ni lancement d’impression n’est effectué.</p>
+            <button type="submit" id="slice-button" disabled>Trancher le modèle</button>
+            <div id="slice-status" aria-live="polite" class="muted"></div>
+          </form>
+        </article>
+      </div>
+      <article class="card result" id="result" hidden><div class="section-head"><div class="step">03</div><div><h2>Résultat</h2><p>Téléchargez un G-code par plateau.</p></div></div><div id="result-body"></div></article>
+    </section>
+    <section id="jobs" class="page" hidden>
+      <article class="card"><div class="section-head"><div><h2>Historique des tranchages</h2><p>Modèles importés depuis l’application et l’atelier. Les tâches expirent après inactivité.</p></div><button id="reload-jobs" class="secondary">↻</button></div>
+      <div id="jobs-list" class="list"></div><div class="pager"><button class="secondary" id="jobs-prev">Précédent</button><span id="jobs-page"></span><button class="secondary" id="jobs-next">Suivant</button></div></article>
+    </section>
+    <section id="archives" class="page" hidden>
+      <article class="card"><div class="section-head"><div><h2>Archives permanentes</h2><p>Fichiers explicitement sauvegardés dans <code>/share/kobra_slicer/archives</code> (quota 5 Gio).</p></div><button class="secondary" id="reload-archives">↻</button></div>
+      <div id="archives-list" class="list"></div><div class="pager"><button class="secondary" id="archives-prev">Précédent</button><span id="archives-page"></span><button class="secondary" id="archives-next">Suivant</button></div></article>
+    </section>
+    <section id="profiles" class="page" hidden>
+      <article class="card"><div class="section-head"><div><h2>Catalogue des profils FDM</h2><p>Inventaire réellement installé sur ce serveur.</p></div></div><label>Rechercher un modèle<input type="search" id="search" placeholder="Ex. Kobra X, 0.6"></label><div id="profiles-list" class="list"></div></article>
+    </section>
+  </main>
+  <footer>Any Control · Accès sécurisé par Home Assistant · Aucun ordre envoyé à l’imprimante</footer>
+</body>
+</html>

@@ -1,7 +1,7 @@
 # Kobra X Remote - Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
-Version actuelle : **0.6.12-alpha** (version alpha ; moteur et profils identiques à 0.6.11).
+Version actuelle : **0.6.14-alpha** (atelier web Ingress ; moteur et profils de 0.6.13-alpha conservés).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -9,6 +9,20 @@ Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compa
 L’add-on 0.6.13-alpha expose les couples FDM machine/buse exacts installés, pour les diamètres 0,2 / 0,25 / 0,4 / 0,6 / 0,8 mm selon le modèle. Le serveur vérifie la compatibilité effective des qualités et filaments (y compris les héritages) et refuse un résultat dont le G-code ne confirme pas exactement la machine, la buse, la qualité et le filament. L’ancien serveur Kobra X reste utilisable uniquement lorsqu’il confirme explicitement le profil Kobra X 0,4 mm historique. Une mise à jour de l’APK seule ne modifie pas l’add-on sur le Raspberry Pi. Les imprimantes résine et les modèles sans preset exact validé ne sont pas tranchés par OrcaSlicer ; aucun envoi automatique de G-code n’est ajouté.
 
 > **Important :** le bouton ouvre la boîte de dialogue officielle d'ajout de dépôt Home Assistant. Le dépôt GitHub est public et peut être ajouté à la boutique Home Assistant. Si l'add-on reste installé localement depuis `/addons/kobra_slicer`, Home Assistant ne suit toutefois pas ses commits comme une installation issue de la boutique.
+
+## Atelier web Any Control (0.6.14-alpha)
+
+Dans **Paramètres → Applications (modules complémentaires) → Kobra X Remote - Slicer**, ouvrir **Ouvrir l’interface Web** ; le panneau Any Control peut aussi être affiché dans la barre latérale. L’atelier utilise Ingress Home Assistant pour les administrateurs, sans jeton à recopier et sans ouverture de port Internet.
+
+- État du moteur, version, nombre de couples imprimante/buse disponibles, tâches actives et espace disque.
+- Import STL/3MF, choix exact imprimante/buse, qualité et filament, paramètres de tranchage, sauvegarde facultative ; téléchargement par plateau.
+- Historique partagé avec l’APK (14 jours d’inactivité), reprise des modèles importés et accès aux G-code encore présents.
+- Consultation et téléchargement des archives permanentes ; recherche des profils réellement installés. Aucun effacement automatique des archives depuis l’interface.
+- L’interface ne chauffe pas, ne déplace pas et ne lance pas l’imprimante.
+
+Le serveur conserve le port API privé 8098 et la validation Bearer existante pour l’APK. Les routes de l’atelier sont réservées au véritable proxy Ingress Supervisor (172.30.32.2), à une session administrateur et à une requête provenant de l’atelier pour les POST. Elles refusent les accès directs même avec des en-têtes IP falsifiés. Le Supervisor doit transmettre les en-têtes d’identité et de groupes administrateur (version récente de HA). Aucun jeton ni secret n’est stocké dans le navigateur. Les profils et fichiers sont partagés entre les administrateurs de l’instance, comme les données du module.
+
+Si un tranchage est interrompu en quittant l’atelier, consulter l’historique avant de le relancer. Les G-code archivés restent accessibles indépendamment de l’expiration de la tâche. Les modèles et fichiers sont traités localement ; contrôler le G-code avant impression réelle.
 
 ## Installation sur Home Assistant OS
 
