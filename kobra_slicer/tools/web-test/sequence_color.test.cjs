@@ -18,20 +18,24 @@ async function importProject(page){
  assert(await page.locator("#slice-button").isDisabled());
  assert((await page.locator("#color-mode-dialog-info").innerText()).includes("7"));
  assert((await page.locator("#print-sequence-status").innerText()).includes("plateau"));
+ assert.equal(await page.locator("#print-sequence").inputValue(),"by layer");
 }
 async function finished(page){await eventually(async()=>(await page.locator("#slice-status").innerText()).includes("terminé"));}
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.WEB_CHROME||undefined,headless:true,args:["--no-sandbox","--enable-unsafe-swiftshader","--use-gl=angle","--use-angle=swiftshader"]});
- const errors=[],requests=[],results={};
+ const errors=[],requests=[],sliceRequests=[],results={};
+ const track=r=>{requests.push([r.method(),r.url()]);if(r.method()==="POST"&&/\/jobs\/[^/]+\/slice$/.test(r.url()))sliceRequests.push(r.postDataJSON());};
+ const original=fs.readFileSync(fixture);
  try{
   const page=await browser.newPage({viewport:{width:1360,height:950},acceptDownloads:true});
-  page.on("pageerror",e=>errors.push(String(e)));page.on("request",r=>requests.push([r.method(),r.url()]));
+  page.on("pageerror",e=>errors.push(String(e)));page.on("request",track);
   await page.goto(base);await eventually(async()=>await page.locator("#machine-count").innerText()==="45");
   await page.selectOption("#machine","Anycubic Kobra X 0.4 nozzle");
   await importProject(page);await page.screenshot({path:path.join(out,"color-mode-popup.png"),fullPage:true});
   await page.click("#choose-colors-cancel");assert(await page.locator("#slice-button").isDisabled());
   await page.selectOption("#color-mode","keep");await page.check("#confirm-slots");
-  await page.uncheck("#arrange");assert.equal(await page.locator("#print-sequence").inputValue(),"project");
+  await page.uncheck("#arrange");assert.equal(await page.locator("#print-sequence").inputValue(),"by layer");
+  await page.selectOption("#print-sequence","project");assert.equal(await page.locator("#print-sequence").inputValue(),"project");
   await page.click("#slice-button");
   await eventually(async()=>(await page.locator("#slice-status").innerText()).includes("collision en impression par objet"));
   assert.equal(await page.locator("#print-sequence").inputValue(),"project");assert(await page.locator("#result").isHidden());
@@ -57,17 +61,40 @@ async function finished(page){await eventually(async()=>(await page.locator("#sl
   await page.selectOption("#machine","Anycubic Kobra 4 0.4 nozzle");await eventually(()=>page.locator("#slice-button").isEnabled());
   await page.click("#slice-button");await finished(page);assert.equal(await page.locator("#result-body a").count(),2);
   assert((await page.locator("#result-body").innerText()).includes("Monocouleur confirmé"));results.kobra4MonoBothPlates=true;
+  // New/recovered jobs must reset the manual override to the automatic default.
+  await page.selectOption("#print-sequence","project");
+  await page.click('[data-page="jobs"]');
+  await eventually(async()=>await page.getByRole("button",{name:"Aperçu / reprendre"}).count()>0);
+  await page.getByRole("button",{name:"Aperçu / reprendre"}).first().click();
+  await page.locator("#color-mode-dialog").waitFor({state:"visible"});
+  assert.equal(await page.locator("#print-sequence").inputValue(),"by layer");
+  await page.click("#choose-colors-mono");
+  await page.selectOption("#print-sequence","project");
+  await page.locator("#model").setInputFiles(fixture);
+  assert.equal(await page.locator("#print-sequence").inputValue(),"by layer");
+  results.resumeAndNewDefault=true;
+  const stl=process.env.WEB_STL_FIXTURE;
+  if(stl){
+    await page.locator("#model").setInputFiles(stl);await page.click("#upload");
+    await eventually(()=>page.locator("#slice-button").isEnabled());
+    assert.equal(await page.locator("#print-sequence").inputValue(),"by layer");
+    await page.click("#slice-button");await finished(page);
+    assert((await page.locator("#result-body").innerText()).includes("Ordre par couche confirmé"));
+    results.stlDefault=true;
+  }
   // Mobile prompt and independent explicit choices.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:"dark"});
-  mobile.on("pageerror",e=>errors.push(String(e)));mobile.on("request",r=>requests.push([r.method(),r.url()]));
+  mobile.on("pageerror",e=>errors.push(String(e)));mobile.on("request",track);
   await mobile.goto(base);await eventually(async()=>await mobile.locator("#machine-count").innerText()==="45");
   await mobile.selectOption("#machine","Anycubic Kobra X 0.4 nozzle");await importProject(mobile);
   await mobile.screenshot({path:path.join(out,"color-mode-popup-mobile.png"),fullPage:true});
-  await mobile.click("#choose-colors-mono");await mobile.selectOption("#print-sequence","by layer");await mobile.uncheck("#arrange");
+  await mobile.click("#choose-colors-mono");assert.equal(await mobile.locator("#print-sequence").inputValue(),"by layer");await mobile.uncheck("#arrange");
   await mobile.click("#slice-button");await finished(mobile);
   assert((await mobile.locator("#result-body").innerText()).includes("Monocouleur confirmé"));
   assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   assert.equal(await mobile.locator("#result-body a").count(),2);results.mobile=true;
+  assert.equal(sliceRequests[0].print_sequence,"project");assert(sliceRequests.slice(1).every(r=>r.print_sequence==="by layer"));
+  assert.deepEqual(fs.readFileSync(fixture),original);
   assert.deepEqual(errors,[]);assert(!requests.some(([method,u])=>/\/api\/anycubic\/|\/api\/printer\/|\/api\/services\//.test(u)));results.noPrinterRequests=true;
   console.log(JSON.stringify(results));
  }finally{await browser.close();}

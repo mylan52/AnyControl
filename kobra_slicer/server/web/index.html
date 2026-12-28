@@ -85,8 +85,8 @@
               <small id="color-mode-note">Le projet original est conservé. Choisissez le mode avant tranchage.</small>
             </div>
             <p id="filament-slot-status" class="muted" role="status"></p>
-            <label>Ordre d’impression<select id="print-sequence"><option value="project">Respecter l’ordre du projet</option><option value="by layer">Par couche (toutes les pièces ensemble)</option></select></label>
-            <p id="print-sequence-status" class="muted">L’ordre du projet est conservé par défaut. Le mode par couche s’applique uniquement aux plateaux ciblés, sans désactiver les contrôles de collision.</p>
+            <label>Ordre d’impression<select id="print-sequence"><option value="by layer" selected>Par couche (toutes les pièces ensemble)</option><option value="project">Respecter l’ordre du projet</option></select></label>
+            <p id="print-sequence-status" class="muted">Par couche sélectionné automatiquement. Cet ordre s’applique aux plateaux ciblés, sans modifier l’original ni désactiver les contrôles de collision.</p>
             <details><summary>Paramètres avancés</summary>
               <div class="form-grid details">
                 <label>Hauteur de couche (mm, facultative)<input id="height" type="number" step="0.001" placeholder="Profil automatique"></label>
