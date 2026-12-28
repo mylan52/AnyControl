@@ -19,11 +19,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceError
 import android.widget.*
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -850,10 +845,10 @@ class MainActivity : Activity() {
         root.addView(label("SURVEILLANCE VIDÉO", 15f, Color.CYAN, true))
         profileNotice()
         if (!kobraXControlsEnabled && deviceBound && selectedProfile?.let { mappedEntity(it, "camera") } != null)
-            root.addView(label("Pour ce profil, la caméra affiche une image fixe. Le flux vidéo continu n’est pas encore pris en charge.", 12f, paletteMuted()))
+            root.addView(label(maintenanceText("Direct vidéo Home Assistant · délai variable selon le flux.", "Home Assistant live video · delay varies by stream."), 12f, paletteMuted()))
         row {
-            addView(capabilityAction("Caméra", "camera", { cameraSnapshot() }) { mappedCamera(it) }, weight())
-            addView(capabilityAction("Instantané", "camera", { cameraSnapshotImage() }) { mappedCamera(it, save = true) }, weight())
+            addView(capabilityAction(maintenanceText("Direct caméra", "Live camera"), "camera", { cameraSnapshot() }) { cameraSnapshot() }, weight())
+            addView(capabilityAction("Instantané", "camera", { activePrinterProfile()?.let { mappedCamera(it, save = true) } }) { mappedCamera(it, save = true) }, weight())
             addView(capabilityAction("Lumière caméra", "camera_light", { toggleLight("light.salle_a_manger_anycubic_kobra_x_camera_light") }) {
                 mappedCommand(it, "camera_light", "toggle")
             }, weight())
@@ -3620,12 +3615,14 @@ class MainActivity : Activity() {
         if (tileSelection.isPending) true else super.dispatchKeyEvent(event)
 
     override fun onPause() {
+        stopLiveCamera()
         if (tileSelection.cancel()) restoreCancelledTileSelection = true
         stopNfcReader()
         super.onPause()
     }
 
     override fun onDestroy() {
+        stopLiveCamera()
         lanRefresh.reset()
         activeDashboardSections = null
         aceTileScanEpoch++
@@ -5418,6 +5415,7 @@ class MainActivity : Activity() {
     private fun activatePrinterProfile(profile: JSONObject, fromTile: Boolean = false): Boolean {
         val selectedName = profile.optString("name").trim()
         if (selectedName.isBlank()) return false
+        stopLiveCamera()
         latestRefresh.invalidate()
         updatePrinterConnection(false)
         sensitiveUnlockUntil = 0L
@@ -8540,43 +8538,47 @@ class MainActivity : Activity() {
     }
 
     // Caméra en plein écran immersif.
-    private data class CameraTarget(val connection: RefreshConnection, val entity: String, val name: String, val mappedProfile: JSONObject?)
+    private var liveCameraViewer: LiveCameraDialog? = null
+
+    private data class CameraTarget(val connection: RefreshConnection, val entity: String, val name: String, val mappedProfile: JSONObject)
 
     private fun selectedCameraTarget(): CameraTarget? {
-        val profile = activePrinterProfile()
-        val entity = if (isKobraXPrinterSelected()) cameraEntity()
-            else profile?.takeIf { it.optString("ha_device_id").isNotBlank() }?.let { mappedEntity(it, "camera") } ?: return null
-        if (!entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) || !entity.startsWith("camera.")) return null
-        return CameraTarget(currentRefreshConnection(), entity, profile?.optString("name") ?: "Kobra X",
-            if (isKobraXPrinterSelected()) null else profile)
+        val profile = activePrinterProfile()?.takeIf { bindingConfirmed(it) && it.optString("ha_device_id").isNotBlank() } ?: return null
+        val entity = mappedEntity(profile, "camera") ?: return null
+        if (!entity.matches(Regex("^camera\\.[a-z0-9_]+$"))) return null
+        return CameraTarget(currentRefreshConnection(), entity, profile.optString("name"), profile)
     }
 
     private fun cameraTargetCurrent(target: CameraTarget): Boolean =
-        !isOfflineMode() && currentRefreshConnection() == target.connection && printerIsConnected
+        !tileSelection.isPending && !isOfflineMode() && currentRefreshConnection() == target.connection &&
+            printerIsConnected && verifiedRefreshConnection == target.connection &&
+            sameProfile(activePrinterProfile(), target.mappedProfile) && bindingConfirmed(target.mappedProfile)
 
-    private fun verifyCameraTarget(target: CameraTarget) {
+    private fun verifyCameraTarget(target: CameraTarget): JSONObject {
         if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
-        target.mappedProfile?.let { profile ->
-            val registry = readCentralRegistry(http)
-            val device = registry.devices.singleOrNull { it.id == profile.optString("ha_device_id") }
-            val entity = registry.entities.singleOrNull { it.id == target.entity }
-            val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
-            if (device == null || entity == null || model == null ||
-                !CentralHaProfiles.deviceEligible(device, model.name) || !CameraAccessoryDiscovery.matchesRole(device, entity, "camera"))
-                throw IOException("Caméra non associée ; relance la détection.")
-            val state = http.newCall(profileRequest(profile, "/api/states/${target.entity}")).execute().use {
-                if (!it.isSuccessful) throw IOException("Caméra indisponible.")
-                JSONObject(it.body?.string().orEmpty())
-            }
-            if (!CameraAccessoryDiscovery.available("camera", state)) throw IOException("Caméra momentanément indisponible.")
+        val profile = target.mappedProfile
+        val registry = readCentralRegistry(http)
+        val device = registry.devices.singleOrNull { it.id == profile.optString("ha_device_id") }
+        val entity = registry.entities.singleOrNull { it.id == target.entity }
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+        if (!LiveCamera.verifiedIdentity(device, entity, model?.name))
+            throw IOException("Caméra non associée ; relance la détection.")
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        val credentials = HomeAssistantConnection.credentials(target.connection.host, target.connection.token)
+        val state = http.newCall(HomeAssistantConnection.request(credentials, "/api/states/${target.entity}")).execute().use {
+            if (!it.isSuccessful) throw IOException("Caméra indisponible.")
+            JSONObject(it.body?.string().orEmpty())
         }
+        if (!CameraAccessoryDiscovery.available("camera", state)) throw IOException("Caméra momentanément indisponible.")
         if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        return state
     }
 
     private fun cameraTargetRequest(target: CameraTarget): Request {
         if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
-        return Request.Builder().url(target.connection.host + "/api/camera_proxy/" + target.entity)
-            .header("Authorization", "Bearer ${target.connection.token}").get().build()
+        val credentials = HomeAssistantConnection.credentials(target.connection.host, target.connection.token)
+        return HomeAssistantConnection.request(credentials, "/api/camera_proxy/" + target.entity)
+            .newBuilder().header("Accept", "image/jpeg").build()
     }
 
     private fun createCameraTimelapse() {
@@ -8740,217 +8742,25 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun cameraSnapshotImage() {
-        if (!requirePrinterConnection()) return
-        message("Capture de la caméra…")
-        thread {
-            try {
-                val entity = cameraEntity()
-                val response = http.newCall(request("/api/camera_proxy/$entity")).execute()
-                val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
-                if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : image indisponible.")
-                if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IOException("Image vide ou trop volumineuse.")
-                val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    ?: throw IOException("Format d’image caméra non reconnu.")
-                val directory = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir
-                if (!directory.exists() && !directory.mkdirs()) throw IOException("Dossier de capture inaccessible.")
-                val file = File(directory, "KobraX_" + System.currentTimeMillis() + ".jpg")
-                file.writeBytes(bytes)
-                runOnUiThread {
-                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 12, 12, 12) }
-                    val image = android.widget.ImageView(this).apply {
-                        setImageBitmap(bitmap)
-                        adjustViewBounds = true
-                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                    }
-                    panel.addView(image, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-                    panel.addView(label("Capture enregistrée dans les fichiers de l’application : " + file.name, 12f, Color.LTGRAY))
-                    android.app.AlertDialog.Builder(this).setTitle("Instantané Kobra X").setView(panel).setPositiveButton("Fermer", null).show()
-                    message("Instantané enregistré.")
-                }
-            } catch (e: Exception) {
-                runOnUiThread { message("Instantané impossible : ${e.message}") }
-            }
-        }
-    }
-
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun cameraSnapshot() {
-        message("Connexion au flux vidéo de la Kobra X…")
-
-        thread {
-            try {
-                val entity = cameraEntity()
-
-                val response = http.newCall(
-                    request("/api/states/$entity")
-                ).execute()
-
-                val raw = response.body?.string().orEmpty()
-
-                if (!response.isSuccessful) {
-                    throw IOException("Home Assistant ${response.code} : $raw")
-                }
-
-                val attributes = JSONObject(raw).getJSONObject("attributes")
-                val cameraToken = attributes.optString("access_token")
-
-                if (cameraToken.isBlank()) {
-                    throw IOException("Jeton temporaire de caméra introuvable.")
-                }
-
-                val streamUrl =
-                    "$host/api/camera_proxy_stream/$entity?token=$cameraToken"
-
-                runOnUiThread {
-                    message("Ouverture du flux vidéo…")
-
-                    CookieManager.getInstance().setAcceptCookie(true)
-
-                    val webView = WebView(this).apply {
-                        setBackgroundColor(Color.BLACK)
-
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        settings.setSupportZoom(true)
-                        settings.builtInZoomControls = true
-                        settings.displayZoomControls = false
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(
-                                view: WebView?,
-                                url: String?
-                            ) {
-                                message("Caméra connectée.")
-                            }
-
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                error: WebResourceError?
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    message("Erreur vidéo : ${error?.description}")
-                                }
-                            }
-                        }
-                    }
-
-                    val html = """
-                        <!DOCTYPE html>
-                        <html>
-                        <head>
-                            <meta name="viewport"
-                                  content="width=device-width, initial-scale=1">
-                            <style>
-                                html, body {
-                                    margin: 0;
-                                    padding: 0;
-                                    width: 100%;
-                                    height: 100%;
-                                    background: #000;
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: center;
-                                    overflow: hidden;
-                                }
-
-                                img {
-                                    width: 100%;
-                                    height: 100%;
-                                    object-fit: contain;
-                                    filter: ${if (prefs.getBoolean("camera_night_mode", false)) "brightness(0.78) contrast(1.12)" else "none"};
-                                }
-                            </style>
-                        </head>
-                        <body>
-                            <img src="$streamUrl">
-                        </body>
-                        </html>
-                    """.trimIndent()
-
-                    webView.loadDataWithBaseURL(
-                        "$host/",
-                        html,
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
-
-                    val cameraContainer = FrameLayout(this).apply {
-                        setBackgroundColor(Color.BLACK)
-                        addView(webView, FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        ))
-                    }
-
-                    val closeButton = TextView(this).apply {
-                        text = "×"
-                        textSize = 30f
-                        gravity = Gravity.CENTER
-                        setTextColor(Color.WHITE)
-                        setBackgroundColor(Color.argb(170, 35, 35, 35))
-                        isClickable = true
-                        isFocusable = true
-                        contentDescription = "Fermer la caméra"
-                    }
-                    val density = resources.displayMetrics.density
-                    val closeParams = FrameLayout.LayoutParams(
-                        (48 * density).toInt(), (48 * density).toInt()
-                    ).apply {
-                        gravity = Gravity.TOP or Gravity.END
-                        setMargins(0, (12 * density).toInt(), (12 * density).toInt(), 0)
-                    }
-                    cameraContainer.addView(closeButton, closeParams)
-
-                    val dialog = Dialog(this)
-                    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-                    dialog.setContentView(cameraContainer)
-                    dialog.setCancelable(true)
-                    closeButton.setOnClickListener { dialog.dismiss() }
-
-                    dialog.setOnDismissListener {
-                        webView.stopLoading()
-                        webView.destroy()
-                    }
-
-                    dialog.show()
-
-                    dialog.window?.apply {
-                        setLayout(
-                            WindowManager.LayoutParams.MATCH_PARENT,
-                            WindowManager.LayoutParams.MATCH_PARENT
-                        )
-
-                        setBackgroundDrawableResource(android.R.color.black)
-
-                        addFlags(
-                            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                        )
-
-                        decorView.systemUiVisibility = (
-                            View.SYSTEM_UI_FLAG_FULLSCREEN
-                            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        )
-                    }
-                }
-
-            } catch (e: Exception) {
-                runOnUiThread {
-                    message("Erreur caméra : ${e.message}")
-                }
-            }
-        }
+        val target = selectedCameraTarget() ?: run { message("Caméra non associée ; relance la détection."); return }
+        if (!requirePrinterConnection()) return
+        val credentials = try { HomeAssistantConnection.credentials(target.connection.host, target.connection.token) }
+            catch (_: Exception) { message("Connexion Home Assistant à vérifier."); return }
+        stopLiveCamera()
+        val viewer = LiveCameraDialog(this, target.name, credentials, target.entity, http,
+            { cameraTargetCurrent(target) }, { verifyCameraTarget(target) }, appLanguage == "en") { liveCameraViewer = null }
+        liveCameraViewer = viewer
+        viewer.show()
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun stopLiveCamera() {
+        val viewer = liveCameraViewer
+        liveCameraViewer = null
+        viewer?.close()
+    }
 
     private fun maybeCheckForUpdates() {
         // A fresh Activity startup must query GitHub even if a recent manual
@@ -9994,6 +9804,7 @@ class MainActivity : Activity() {
         printerIsConnected = connected && !isOfflineMode()
         verifiedRefreshConnection = if (printerIsConnected) currentRefreshConnection() else null
         val update = {
+            if (!printerIsConnected) stopLiveCamera()
             printerDependentViews.forEach { view ->
                 view.isEnabled = printerIsConnected
                 view.alpha = if (printerIsConnected) 1f else 0.42f

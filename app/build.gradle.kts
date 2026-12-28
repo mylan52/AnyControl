@@ -11,8 +11,8 @@ android {
         applicationId = "fr.kobrax.remote"
         minSdk = 26
         targetSdk = 35
-        versionCode = 108
-        versionName = "1.7.53-alpha"
+        versionCode = 109
+        versionName = "1.7.54-alpha"
     }
 
     // Debug keeps the historical key for local/debug continuity only.
@@ -68,6 +68,10 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.core:core:1.15.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
     implementation("com.upokecenter:cbor:4.5.6")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
 }
