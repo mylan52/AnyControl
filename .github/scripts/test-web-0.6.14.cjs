@@ -1,0 +1,53 @@
+const {chromium}=require("playwright");
+const fs=require("fs"),path=require("path"),assert=require("assert");
+const base="http://127.0.0.1:19808/api/hassio_ingress/"+"a".repeat(48)+"/";
+const out=process.env.WEB_ARTIFACTS || __dirname;
+fs.mkdirSync(out,{recursive:true});
+const input=process.env.WEB_INPUTS || "/tmp";
+async function eventually(check,timeout=60000){const limit=Date.now()+timeout;while(Date.now()<limit){if(await check())return;await new Promise(r=>setTimeout(r,250));}throw new Error("Visible UI condition not reached");}
+(async()=>{
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+try{
+ const page=await browser.newPage({viewport:{width:1360,height:950},colorScheme:"light",acceptDownloads:true});
+ const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+ await page.goto(base);
+ await eventually(async()=>await page.locator("#machine-count").innerText()==="45");
+ await eventually(async()=>await page.locator("#quality option").count()>0);
+ await page.selectOption("#machine","Anycubic Kobra X 0.4 nozzle");
+ await eventually(async()=>await page.locator("#quality option").count()>0);
+ await page.screenshot({path:path.join(out,"atelier-desktop.png"),fullPage:true});
+ await page.locator("#model").setInputFiles(path.join(input,"orca-test.stl"));
+ await page.click("#upload");
+ await eventually(async()=> (await page.locator("#import-status").innerText()).includes("Prêt"));
+ await page.check("#archive");
+ await page.click("#slice-button");
+ await eventually(async()=> (await page.locator("#slice-status").innerText()).includes("terminé"),90000);
+ const body=await page.locator("#result-body").innerText();assert(body.includes("Sauvegarde : archives/"));
+ const downloadPromise=page.waitForEvent("download");
+ await page.locator("#result-body a").first().click();
+ const dl=await downloadPromise;const gcode=await fs.promises.readFile(await dl.path());assert(gcode.length>1000);
+ await page.click('[data-page="archives"]');await page.locator("#archives-list a").first().waitFor({state:"visible"});
+ const archPromise=page.waitForEvent("download");await page.locator("#archives-list a").first().click();
+ const arc=await archPromise;assert((await fs.promises.readFile(await arc.path())).equals(gcode));
+ await page.screenshot({path:path.join(out,"atelier-archives.png"),fullPage:true});
+ await page.click('[data-page="jobs"]');await eventually(async()=> (await page.locator("#jobs-list").innerText()).includes("Tranché"));
+ await page.click('[data-page="profiles"]');await page.fill("#search","Kobra 4 0.6");await eventually(async()=> (await page.locator("#profiles-list").innerText()).includes("Kobra 4"));
+ await page.locator("#profiles-list button").first().click();
+ await eventually(async()=>await page.locator("#machine").inputValue()==="Anycubic Kobra 4 0.6 nozzle" && await page.locator("#quality option").count()>0);
+ await page.locator("#model").setInputFiles(path.join(input,"orca-test-two-plates.3mf"));
+ await page.click("#upload");await eventually(async()=> (await page.locator("#import-status").innerText()).includes("Prêt"));
+ await page.uncheck("#arrange");await page.uncheck("#archive");await page.click("#slice-button");
+ await eventually(async()=> (await page.locator("#slice-status").innerText()).includes("terminé"),90000);
+ assert((await page.locator("#result-body a").count())===2);
+ assert((await page.locator("#result-body").innerText()).includes("Archivage non demandé"));
+ await page.reload();await eventually(async()=>await page.locator("#machine-count").innerText()==="45");
+ await page.click('[data-page="jobs"]');await eventually(async()=> (await page.locator("#jobs-list").innerText()).includes("orca-test-two-plates"));
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:"dark"});
+ await mobile.goto(base);await eventually(async()=>await mobile.locator("#machine-count").innerText()==="45");
+ await eventually(async()=>await mobile.locator("#quality option").count()>0);
+ assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await mobile.screenshot({path:path.join(out,"atelier-mobile.png"),fullPage:true});
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({profilePairs:45,desktop:true,mobileDark:true,stlGcodeBytes:gcode.length,archivedBytesIdentical:true,multiPlate3mf:true,historyRecovery:true,pageErrors:errors}));
+}finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exit(1);});
