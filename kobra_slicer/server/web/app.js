@@ -22,10 +22,10 @@ function updateButtons(){
   $("print-sequence").disabled=state.pending||state.importing;
   $("confirm-slots-label").hidden=mode!=="keep";
   $("confirm-slots").disabled=state.pending||state.importing||!supported||mode!=="keep";
-  $("color-mode-note").textContent=mode==="monochrome"?"Un seul filament : couleurs et peinture couleur retirées de la copie de tranchage, géométrie et projet original conservés.":"Export G-code multicolore local uniquement. Vérifiez les bobines et leurs couleurs réelles.";
+  $("color-mode-note").textContent=mode==="monochrome"?"Une seule couleur, celle de la bobine choisie : peinture couleur retirée de la copie de tranchage, géométrie et projet original conservés.":"Export G-code multicolore local uniquement. Vérifiez les bobines et leurs couleurs réelles.";
   $("slice-button").disabled=!state.job||!state.profile||!state.slots||state.pending||state.importing||!supported||!chosen||(multi&&mode==="keep"&&!$("confirm-slots").checked);
-  if(multi&&!chosen)$("filament-slot-status").textContent="Choisissez conserver les couleurs ou monochrome.";
-  else if(multi&&!supported)$("filament-slot-status").textContent="Conserver plusieurs emplacements est actuellement validé pour Kobra X avec buse 0,4 mm uniquement. Vous pouvez choisir monochrome.";
+  if(multi&&!chosen)$("filament-slot-status").textContent="Choisissez conserver les couleurs ou imprimer en une seule couleur.";
+  else if(multi&&!supported)$("filament-slot-status").textContent="Conserver plusieurs emplacements est actuellement validé pour Kobra X avec buse 0,4 mm uniquement. Vous pouvez choisir une impression monocouleur.";
   else if(state.slots)$("filament-slot-status").textContent="";
   $("model").disabled=state.pending||state.importing;
   for(const field of ["machine","quality","filament"])$(field).disabled=state.pending||state.importing||(!state.profile&&field!=="machine")||!state.machines.length;
@@ -97,7 +97,7 @@ async function loadSlots(job){
 }
 function chooseColor(mode){
   $("color-mode").value=mode;$("confirm-slots").checked=false;
-  if(state.slots?.count>1)$("import-status").textContent=mode==="keep"?"Couleurs conservées. Confirmez le profil filament.":mode==="monochrome"?"Mode monochrome sélectionné.":"Modèle importé. Choisissez le mode de couleurs avant tranchage.";
+  if(state.slots?.count>1)$("import-status").textContent=mode==="keep"?"Couleurs conservées. Confirmez le profil filament.":mode==="monochrome"?"Mode monocouleur sélectionné.":"Modèle importé. Choisissez le mode de couleurs avant tranchage.";
   if($("color-mode-dialog").open)$("color-mode-dialog").close();updateButtons();
 }
 $("choose-colors-keep").addEventListener("click",()=>chooseColor("keep"));
@@ -141,7 +141,7 @@ function renderResult(d){
   root.append(actions);
   if(sources.length)window.GcodePreview.show(sources,false);
   if(d.filament_slot_count>1)root.append(text("p",d.filament_slot_count+" emplacements confirmés · "+d.filament+" · téléchargement local uniquement."));
-  if(d.monochrome_confirmed)root.append(text("p","Monochrome confirmé : un seul filament, géométrie originale conservée."));
+  if(d.monochrome_confirmed)root.append(text("p","Monocouleur confirmé : un seul filament, géométrie originale conservée."));
   if(d.print_sequence_confirmed==="by layer")root.append(text("p","Ordre par couche confirmé dans le G-code."));
   const stats=d.statistics?.summary;
   if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){

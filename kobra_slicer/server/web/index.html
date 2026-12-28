@@ -80,7 +80,7 @@
             <div id="filament-slots" class="notice" hidden>
               <strong id="filament-slot-title"></strong>
               <p id="filament-slot-colors" class="muted"></p>
-              <label>Couleurs du modèle<select id="color-mode"><option value="">Choisir le mode de couleurs…</option><option value="keep">Conserver les couleurs d’origine</option><option value="monochrome">Passer en monochrome (un seul filament)</option></select></label>
+              <label>Couleurs du modèle<select id="color-mode"><option value="">Choisir le mode de couleurs…</option><option value="keep">Conserver les couleurs du modèle</option><option value="monochrome">Imprimer en une seule couleur (monocouleur)</option></select></label>
               <label id="confirm-slots-label" class="check" hidden><input id="confirm-slots" type="checkbox"> Appliquer le profil filament choisi à tous les emplacements du projet en conservant leurs couleurs et leur peinture.</label>
               <small id="color-mode-note">Le projet original est conservé. Choisissez le mode avant tranchage.</small>
             </div>
@@ -150,8 +150,8 @@
   <dialog id="color-mode-dialog" aria-labelledby="color-mode-title">
     <article class="transfer-panel">
       <div class="section-head"><div><h2 id="color-mode-title">Ce modèle contient plusieurs couleurs</h2><p id="color-mode-dialog-info">Choisissez avant de trancher.</p></div></div>
-      <p>Conserver les couleurs et leur peinture, ou préparer une impression monochrome avec le filament choisi ? Le fichier original restera inchangé dans les deux cas.</p>
-      <div class="actions"><button id="choose-colors-keep" type="button">Conserver les couleurs</button><button id="choose-colors-mono" type="button" class="secondary">Passer en monochrome</button><button id="choose-colors-cancel" type="button" class="secondary">Plus tard</button></div>
+      <p>Conserver les couleurs et leur peinture, ou préparer une impression en une seule couleur avec le filament choisi ? Le fichier original restera inchangé dans les deux cas.</p>
+      <div class="actions"><button id="choose-colors-keep" type="button">Conserver les couleurs du modèle</button><button id="choose-colors-mono" type="button" class="secondary">Imprimer en une seule couleur (monocouleur)</button><button id="choose-colors-cancel" type="button" class="secondary">Plus tard</button></div>
     </article>
   </dialog>
   <dialog id="gcode-preview-dialog" aria-label="Aperçu du fichier G-code"><article class="gcode-dialog-panel"><div class="section-head"><div><h2>Aperçu du fichier G-code</h2><p>Lecture seule, sans envoi à une imprimante.</p></div><button id="gcode-preview-close" type="button" class="secondary">Fermer</button></div><div id="gcode-preview-modal-host"></div></article></dialog>

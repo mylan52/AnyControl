@@ -53,6 +53,42 @@ class ColorTests(unittest.TestCase):
             self.assertFalse(list(self.folder.glob(".slice-color-*")))
         self.make()
         with c.prepare(self.source,2,c.KEEP,F,self.folder) as path:self.assertEqual(path,self.source)
+    def test_external_p2s_schema_replaces_target_hardware_and_process_not_vector_count(self):
+        settings={"version":"02.09.01.70","printer_model":"Bambu Lab P2S","printer_settings_id":"Bambu Lab P2S 0.4 nozzle",
+                  "print_settings_id":"0.20mm Standard @BBL P2S",
+                  "filament_settings_id":["A","B","C"],"filament_colour":["#FF0000","#00FF00","#0000FF"],
+                  "filament_type":["PLA"]*3,"filament_ids":["a","b","c"],
+                  "filament_multi_colour":["#AA0000"]*3,"filament_colour_type":["1"]*3,
+                  "outer_wall_speed":["999"]*3,"retraction_length":["30"]*3,
+                  "machine_max_acceleration_x":["99999"]*6,"printer_extruder_variant":["Foreign"]*3,
+                  "print_extruder_variant":["Foreign"]*3,"filament_extruder_variant":["Foreign"]*9,
+                  "counter_coef_1":["0"]*3,"filament_diameter_map":["1"]*3,"extruder_nozzle_stats_new":["foreign"],
+                  "filament_velocity_adaptation_factor":["9"]*3,"hotend_cooling_rate_on_rack":["99"]*3,
+                  "machine_start_gcode":"FOREIGN COMMAND","machine_end_gcode":"FOREIGN END",
+                  "nozzle_temperature":["299"]*3,"post_process":[],
+                  "different_settings_to_system":["foreign"]*5,"print_sequence":"by layer"}
+        machine={"name":"Anycubic Kobra X 0.4 nozzle","printer_model":"Anycubic Kobra X","retraction_length":["0.8"],
+                 "machine_max_acceleration_x":["10000","10000"],"machine_start_gcode":"G90"}
+        process={"name":"0.20mm Standard @Anycubic Kobra X","outer_wall_speed":"200","print_sequence":"by layer"}
+        result=json.loads(c.settings_mono(json.dumps(settings).encode(),3,F,machine,process))
+        self.assertEqual(result["printer_settings_id"],machine["name"]);self.assertEqual(result["printer_model"],machine["printer_model"])
+        self.assertEqual(result["print_settings_id"],process["name"])
+        self.assertEqual(result["outer_wall_speed"],"200");self.assertEqual(result["retraction_length"],["0.8"])
+        self.assertEqual(result["machine_max_acceleration_x"],["10000","10000"])
+        self.assertEqual(result["nozzle_temperature"],["205"])
+        self.assertEqual(result["filament_multi_colour"],[""]);self.assertEqual(result["filament_colour_type"],["1"])
+        self.assertEqual(result["machine_start_gcode"],"G90");self.assertNotIn("machine_end_gcode",result)
+        self.assertEqual(result["different_settings_to_system"],["","",""])
+        for key in ("counter_coef_1","filament_diameter_map","extruder_nozzle_stats_new","filament_velocity_adaptation_factor","hotend_cooling_rate_on_rack","printer_extruder_variant","print_extruder_variant","filament_extruder_variant"):
+            self.assertNotIn(key,result)
+        for key,value in (("future_undocumented_vector",["a"]*3),("another_unknown_vector",["a"]*2),("bad<secret>key",["a"])):
+            with self.assertRaises(c.ColorError) as err:
+                c.settings_mono(json.dumps(dict(settings,**{key:value})).encode(),3,F,machine,process)
+            self.assertNotIn("<secret>",str(err.exception))
+            self.assertIn(key if "<" not in key else "clé non conforme",str(err.exception))
+        with self.assertRaises(c.ColorError):
+            c.settings_mono(json.dumps(dict(settings,post_process=["foreign.sh"])).encode(),3,F,machine,process)
+
     def test_gcode_single_real_tool_and_vectors(self):
         gc=self.folder/"plate_1.gcode"
         base="T0\nG1 X1 E1\n; filament_colour = #FF0000\n; filament_type = PLA\n; nozzle_temperature = 205\n"

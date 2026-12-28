@@ -45,7 +45,7 @@ async function finished(page){await eventually(async()=>(await page.locator("#sl
   await eventually(async()=>await page.locator("#preview-plate option").count()===3);
   await page.selectOption("#preview-plate","2");assert.equal(await page.locator("#plate").inputValue(),"2");
   await page.click("#slice-button");await finished(page);
-  assert((await page.locator("#result-body").innerText()).includes("Monochrome confirmé"));
+  assert((await page.locator("#result-body").innerText()).includes("Monocouleur confirmé"));
   assert.equal(await page.locator("#result-body a").count(),1);
   assert((await page.locator("#result-body a").first().innerText()).includes("Plateau 2"));
   const dlPromise=page.waitForEvent("download");await page.locator("#result-body a").first().click();const dl=await dlPromise;
@@ -56,7 +56,7 @@ async function finished(page){await eventually(async()=>(await page.locator("#sl
   await page.selectOption("#preview-plate","0");
   await page.selectOption("#machine","Anycubic Kobra 4 0.4 nozzle");await eventually(()=>page.locator("#slice-button").isEnabled());
   await page.click("#slice-button");await finished(page);assert.equal(await page.locator("#result-body a").count(),2);
-  assert((await page.locator("#result-body").innerText()).includes("Monochrome confirmé"));results.kobra4MonoBothPlates=true;
+  assert((await page.locator("#result-body").innerText()).includes("Monocouleur confirmé"));results.kobra4MonoBothPlates=true;
   // Mobile prompt and independent explicit choices.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:"dark"});
   mobile.on("pageerror",e=>errors.push(String(e)));mobile.on("request",r=>requests.push([r.method(),r.url()]));
@@ -65,7 +65,7 @@ async function finished(page){await eventually(async()=>(await page.locator("#sl
   await mobile.screenshot({path:path.join(out,"color-mode-popup-mobile.png"),fullPage:true});
   await mobile.click("#choose-colors-mono");await mobile.selectOption("#print-sequence","by layer");await mobile.uncheck("#arrange");
   await mobile.click("#slice-button");await finished(mobile);
-  assert((await mobile.locator("#result-body").innerText()).includes("Monochrome confirmé"));
+  assert((await mobile.locator("#result-body").innerText()).includes("Monocouleur confirmé"));
   assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   assert.equal(await mobile.locator("#result-body a").count(),2);results.mobile=true;
   assert.deepEqual(errors,[]);assert(!requests.some(([method,u])=>/\/api\/anycubic\/|\/api\/printer\/|\/api\/services\//.test(u)));results.noPrinterRequests=true;

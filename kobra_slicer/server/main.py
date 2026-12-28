@@ -749,7 +749,7 @@ def slice_data(job_id, options):
 
     color_mode=options.get("color_mode",project_color.KEEP)
     if not isinstance(color_mode,str) or color_mode not in (project_color.KEEP,project_color.MONO):
-        raise HTTPException(400,"Mode de couleurs invalide. Conservez les couleurs ou choisissez monochrome.")
+        raise HTTPException(400,"Mode de couleurs invalide. Conservez les couleurs ou choisissez monocouleur.")
     confirmation = options.get("confirm_same_filament_all_slots", False)
     if not isinstance(confirmation, bool):
         raise HTTPException(400, "La confirmation des emplacements filament doit être booléenne.")
@@ -885,7 +885,7 @@ def slice_data(job_id, options):
                     process_file.write_text(json.dumps(process_settings))
                     filament_file.write_text(json.dumps(filament_settings))
                     with project_sequence.prepare(models[0],sequence_plan,plate,print_sequence,folder) as (sequence_input,rewritten_plates):
-                        with project_color.prepare(sequence_input,source_slot_count,color_mode,filament_settings,folder) as slice_input:
+                        with project_color.prepare(sequence_input,source_slot_count,color_mode,filament_settings,folder,machine_settings,process_settings) as slice_input:
                             command[3]=str(slice_input)
                             result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
                 finally:
@@ -965,7 +965,7 @@ def slice_data(job_id, options):
             record_error("profile_mismatch", "Le G-code ne confirme pas exactement la machine, la buse, la qualité, chaque filament ou ses couleurs.")
             raise HTTPException(500, "Le G-code ne confirme pas exactement la machine, la buse, la qualité, chaque filament ou ses couleurs.")
         if color_mode==project_color.MONO and source_slot_count>1 and any(not project_color.gcode_confirms_mono(path) for path in gcode_files):
-            message="Le G-code ne confirme pas une impression monochrome avec un seul profil et un seul outil. Aucun G-code n’est disponible."
+            message="Le G-code ne confirme pas une impression monocouleur avec un seul profil et un seul outil. Aucun G-code n’est disponible."
             record_error("color_mismatch",message)
             raise HTTPException(500,message)
         gcode = gcode_files[0]
