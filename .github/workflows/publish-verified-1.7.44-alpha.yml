@@ -1,0 +1,63 @@
+name: Publish verified Any Control 1.7.44-alpha
+on:
+  push:
+    branches: [dot/publish-1.7.44-alpha]
+    paths: ['.github/workflows/publish-verified-1.7.44-alpha.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'mylan52/KobraXRemote'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish previously validated APK (no build)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ccb154284b11d6a175f0554fe287e28d59f2381b
+          SOURCE_RUN: '52199795335'
+          EXPECTED_APK_SHA: b59ecffe264777942cfde851e648b8625a9c0220ba3081afaa2676a2d3e42839
+          RELEASE_TAG: v1.7.44-alpha
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.7.43-alpha
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          mkdir -p dist
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name KobraXRemote-debug-apk --dir dist
+          test -s dist/app-debug.apk
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/app-debug.apk | sha256sum --check
+          mv dist/app-debug.apk dist/AnyRemote-1.7.44-alpha.apk
+          (cd dist && sha256sum AnyRemote-1.7.44-alpha.apk > AnyRemote-1.7.44-alpha.apk.sha256)
+          cat > dist/notes.md <<'NOTES'
+          ## Any Control 1.7.44-alpha
+          - Menu de personnalisation du tableau de bord corrigé : cases à cocher, flèches de déplacement, réinitialisation de l’ordre, tout afficher et annuler fonctionnels.
+          - Ordre et visibilité appliqués immédiatement sur les cartes existantes ; glisser-déposer depuis l’en-tête, déplacement vers le bas corrigé. Aucune actualisation ni commande de l’imprimante.
+          - Validation : 91 tests JVM locaux, deux tests Robolectric du dialogue Android, CI Android (tests, lint, compilation) et Slicer API réussies. APK signé avec le certificat historique et vérifié par SHA-256. Interface à confirmer sur téléphone réel.
+
+          Code : https://github.com/mylan52/KobraXRemote/pull/32
+          Compilation : https://github.com/mylan52/KobraXRemote/actions/runs/52199795335
+          NOTES
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" \
+            --title "Any Control 1.7.44-alpha" --notes-file dist/notes.md --latest \
+            dist/AnyRemote-1.7.44-alpha.apk dist/AnyRemote-1.7.44-alpha.apk.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)" = "$SOURCE_COMMIT"
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' -H 'User-Agent: AnyRemote-Android' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" > dist/public-release.json && jq -e --arg tag "$RELEASE_TAG" '(.tag_name == $tag) and (.draft == false) and (.prerelease == false) and ([.assets[].name] | index("AnyRemote-1.7.44-alpha.apk") != null and index("AnyRemote-1.7.44-alpha.apk.sha256") != null)' dist/public-release.json >/dev/null; then
+              break
+            fi
+            sleep 5
+          done
+          jq -e --arg tag "$RELEASE_TAG" '(.tag_name == $tag) and (.draft == false) and (.prerelease == false) and ([.assets[].name] | index("AnyRemote-1.7.44-alpha.apk") != null and index("AnyRemote-1.7.44-alpha.apk.sha256") != null)' dist/public-release.json >/dev/null
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/AnyRemote-1.7.44-alpha.apk" -o dist/public.apk
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/public.apk | sha256sum --check
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/AnyRemote-1.7.44-alpha.apk.sha256" -o dist/public.sha256
+          cmp dist/public.sha256 dist/AnyRemote-1.7.44-alpha.apk.sha256
