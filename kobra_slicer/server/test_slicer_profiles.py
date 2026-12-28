@@ -230,6 +230,56 @@ class ModelTests(unittest.TestCase):
             self.assertEqual(c.get(f"/api/jobs/{self.jid}/gcode").status_code,409)
             self.assertEqual(c.get(f"/api/jobs/{self.jid}/filament-slots").json()["count"],7)
 
+    def test_explicit_sequence_guard_rejects_stale_unconfirmed_gcode(self):
+        main.write_job_metadata(self.job,{"id":self.jid,"status":"uploaded","filename":"Original.stl"})
+        with TestClient(main.app) as c, mock.patch.object(main.subprocess,"run",side_effect=self.engine(K4)) as run:
+            path=f"/api/jobs/{self.jid}/slice"
+            for opts in ({"print_sequence":True},{"print_sequence":"by object"},{"color_mode":False},{"color_mode":"automatic"}):
+                self.assertEqual(c.post(path,json={"machine":K4,**opts}).status_code,400)
+            run.assert_not_called()
+            self.assertTrue(c.get("/health").json()["capabilities"]["print_sequence_override"])
+            self.assertTrue(c.get("/health").json()["capabilities"]["color_mode"])
+            old=c.post(path,json={"machine":K4});self.assertEqual(old.status_code,200)
+            result=c.post(path,json={"machine":K4,"print_sequence":"by layer","archive_gcode":True})
+            self.assertEqual(result.status_code,500)
+            self.assertEqual(c.get(f"/api/jobs/{self.jid}").json()["error"],"sequence_mismatch")
+            self.assertEqual(c.get(f"/api/jobs/{self.jid}/gcode").status_code,409)
+            self.assertFalse((self.root/"archives").exists())
+
+    def test_explicit_monochrome_validates_actual_one_tool_and_source_untouched(self):
+        from test_project_color import A,B,S
+        import zipfile
+        source=self.job/"model.3mf";(self.job/"model.stl").unlink()
+        with zipfile.ZipFile(source,"w") as z:
+            z.writestr("3D/3dmodel.model",A);z.writestr("Metadata/model_settings.config",B);z.writestr("Metadata/project_settings.config",json.dumps(S))
+        original=source.read_bytes()
+        main.write_job_metadata(self.job,{"id":self.jid,"status":"uploaded","filename":"Color.3mf"})
+        path=self.root/"filament"/("PLA 4 @"+K4+".json")
+        payload=json.loads(path.read_text());payload.update({"filament_type":["PLA"],"nozzle_temperature":["205"]});path.write_text(json.dumps(payload))
+        def fake(secondary):
+            def run(command,**kwargs):
+                self.assertEqual(command[command.index("--load-filaments")+1].count(";"),0)
+                self.assertNotEqual(Path(command[3]),source)
+                self.assertEqual(main.project_filaments.inspect(Path(command[3]))["count"],1)
+                out=Path(command[command.index("--outputdir")+1])
+                text=f"T0\n{'T1' if secondary else ''}\n; printer_model = Anycubic Kobra 4\n; printer_settings_id = {K4}\n; nozzle_diameter = 0.4\n; print_settings_id = 0.20mm Standard @{K4}\n; filament_settings_id = PLA 4 @{K4}\n; filament_colour = #FF0000\n; filament_type = PLA\n; nozzle_temperature = 205\n; print_sequence = by layer"
+                (out/"plate_1.gcode").write_text(text)
+                return subprocess.CompletedProcess(command,0,stdout="ok",stderr="")
+            return run
+        opts={"machine":K4,"color_mode":"monochrome","print_sequence":"by layer"}
+        with TestClient(main.app) as c:
+            with mock.patch.object(main.subprocess,"run",side_effect=fake(True)):
+                r=c.post(f"/api/jobs/{self.jid}/slice",json=opts)
+                self.assertEqual(r.status_code,500)
+                self.assertEqual(main.read_job_metadata(self.job)["error"],"color_mismatch")
+                self.assertEqual(c.get(f"/api/jobs/{self.jid}/gcode").status_code,409)
+            with mock.patch.object(main.subprocess,"run",side_effect=fake(False)):
+                r=c.post(f"/api/jobs/{self.jid}/slice",json=opts);self.assertEqual(r.status_code,200,r.text)
+                self.assertTrue(r.json()["monochrome_confirmed"])
+                self.assertEqual(r.json()["filament_slot_count"],1)
+            self.assertEqual(source.read_bytes(),original)
+            self.assertFalse(list(self.job.glob(".slice-*-*")))
+
     def test_inheritance_is_explicit_and_no_cross_machine_conditions(self):
         self.put("process/base.json",{"name":"base","infill":15})
         leaf=self.put("process/leaf.json",{"name":"leaf","inherits":"base","infill":25})

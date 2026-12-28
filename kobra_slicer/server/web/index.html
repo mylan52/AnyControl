@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="web/style.css">
   <script defer src="web/transfer.js"></script>
   <script defer src="web/model-preview.js"></script>
+  <script defer src="web/gcode-preview.js"></script>
   <script defer src="web/app.js"></script>
 </head>
 <body>
@@ -79,10 +80,13 @@
             <div id="filament-slots" class="notice" hidden>
               <strong id="filament-slot-title"></strong>
               <p id="filament-slot-colors" class="muted"></p>
-              <label class="check"><input id="confirm-slots" type="checkbox"> Appliquer le profil filament choisi à tous les emplacements du projet en conservant leurs couleurs et leur peinture.</label>
-              <small>Export G-code local uniquement. Les bobines et les couleurs réelles sont à vérifier avant impression.</small>
+              <label>Couleurs du modèle<select id="color-mode"><option value="">Choisir le mode de couleurs…</option><option value="keep">Conserver les couleurs du modèle</option><option value="monochrome">Imprimer en une seule couleur (monocouleur)</option></select></label>
+              <label id="confirm-slots-label" class="check" hidden><input id="confirm-slots" type="checkbox"> Appliquer le profil filament choisi à tous les emplacements du projet en conservant leurs couleurs et leur peinture.</label>
+              <small id="color-mode-note">Le projet original est conservé. Choisissez le mode avant tranchage.</small>
             </div>
             <p id="filament-slot-status" class="muted" role="status"></p>
+            <label>Ordre d’impression<select id="print-sequence"><option value="by layer" selected>Par couche (toutes les pièces ensemble)</option><option value="project">Respecter l’ordre du projet</option></select></label>
+            <p id="print-sequence-status" class="muted">Par couche sélectionné automatiquement. Cet ordre s’applique aux plateaux ciblés, sans modifier l’original ni désactiver les contrôles de collision.</p>
             <details><summary>Paramètres avancés</summary>
               <div class="form-grid details">
                 <label>Hauteur de couche (mm, facultative)<input id="height" type="number" step="0.001" placeholder="Profil automatique"></label>
@@ -100,7 +104,36 @@
           </form>
         </article>
       </div>
-      <article class="card result" id="result" hidden><div class="section-head"><div class="step">03</div><div><h2>Résultat</h2><p>Téléchargez un G-code par plateau.</p></div></div><div id="result-body"></div></article>
+      <article class="card result" id="result" hidden><div class="section-head"><div class="step">03</div><div><h2>Résultat</h2><p>Téléchargez un G-code par plateau.</p></div></div><div id="result-body"></div>
+        <div id="gcode-preview-inline">
+          <section id="gcode-preview" class="gcode-preview" aria-label="Visualisateur des trajectoires après tranchage" hidden>
+            <div class="section-head"><div><h3>Aperçu après tranchage · G-code</h3><p id="gcode-preview-status" aria-live="polite">Analyse du G-code stocké…</p></div></div>
+            <label>Plateau / fichier du G-code<select id="gcode-preview-plate" disabled></select></label>
+            <canvas id="gcode-canvas" tabindex="0" aria-label="Trajectoires G-code 3D : glisser ou utiliser les flèches pour tourner, molette ou pincement pour zoomer"></canvas>
+            <small>Glissez pour tourner, utilisez la molette ou pincez pour zoomer. Les lignes représentent les trajectoires, pas leur largeur réelle.</small>
+            <div class="preview-controls">
+              <button id="gcode-zoom-out" type="button" class="secondary" aria-label="Zoom arrière">−</button>
+              <button id="gcode-zoom-in" type="button" class="secondary" aria-label="Zoom avant">+</button>
+              <button id="gcode-top" type="button" class="secondary">Dessus</button>
+              <button id="gcode-fit" type="button" class="secondary">Recentrer</button>
+            </div>
+            <label id="gcode-layer-label" for="gcode-layer" aria-live="polite">Couche —</label>
+            <div class="gcode-layer-controls"><button id="gcode-layer-prev" type="button" class="secondary" aria-label="Couche précédente">−</button><input id="gcode-layer" type="range" min="1" max="1" value="1" disabled><button id="gcode-layer-next" type="button" class="secondary" aria-label="Couche suivante">+</button></div>
+            <div class="form-grid">
+              <label>Afficher les couches<select id="gcode-layer-mode"><option value="cumulative">Du début à la couche choisie</option><option value="single">Couche choisie uniquement</option></select></label>
+              <label>Coloration<select id="gcode-color-mode"><option value="feature">Type de trajet</option><option value="tool">Couleur du filament</option></select></label>
+            </div>
+            <div class="gcode-legend" aria-label="Types de trajectoires">
+              <label class="check"><span class="gcode-swatch travel"></span><input type="checkbox" data-path-kind="0"> Déplacements</label>
+              <label class="check"><span class="gcode-swatch extrusion"></span><input type="checkbox" data-path-kind="1" checked> Extrusion non classée</label>
+              <label class="check"><span class="gcode-swatch support"></span><input type="checkbox" data-path-kind="2" checked> Supports</label>
+              <label class="check"><span class="gcode-swatch prime"></span><input type="checkbox" data-path-kind="3" checked> Tour de purge</label>
+              <label class="check"><span class="gcode-swatch infill"></span><input type="checkbox" data-path-kind="4" checked> Remplissage / surfaces</label>
+              <label class="check"><span class="gcode-swatch wall"></span><input type="checkbox" data-path-kind="5" checked> Parois</label>
+            </div>
+            <p id="gcode-preview-info" class="preview-info"></p><small id="gcode-preview-notes"></small>
+          </section>
+        </div></article>
     </section>
     <section id="jobs" class="page" hidden>
       <article class="card"><div class="section-head"><div><h2>Historique des tranchages</h2><p>Modèles importés depuis l’application et l’atelier. Les tâches expirent après inactivité.</p></div><button id="reload-jobs" class="secondary">↻</button></div>
@@ -114,6 +147,14 @@
       <article class="card"><div class="section-head"><div><h2>Catalogue des profils FDM</h2><p>Inventaire réellement installé sur ce serveur.</p></div></div><label>Rechercher un modèle<input type="search" id="search" placeholder="Ex. Kobra X, 0.6"></label><div id="profiles-list" class="list"></div></article>
     </section>
   </main>
+  <dialog id="color-mode-dialog" aria-labelledby="color-mode-title">
+    <article class="transfer-panel">
+      <div class="section-head"><div><h2 id="color-mode-title">Ce modèle contient plusieurs couleurs</h2><p id="color-mode-dialog-info">Choisissez avant de trancher.</p></div></div>
+      <p>Conserver les couleurs et leur peinture, ou préparer une impression en une seule couleur avec le filament choisi ? Le fichier original restera inchangé dans les deux cas.</p>
+      <div class="actions"><button id="choose-colors-keep" type="button">Conserver les couleurs du modèle</button><button id="choose-colors-mono" type="button" class="secondary">Imprimer en une seule couleur (monocouleur)</button><button id="choose-colors-cancel" type="button" class="secondary">Plus tard</button></div>
+    </article>
+  </dialog>
+  <dialog id="gcode-preview-dialog" aria-label="Aperçu du fichier G-code"><article class="gcode-dialog-panel"><div class="section-head"><div><h2>Aperçu du fichier G-code</h2><p>Lecture seule, sans envoi à une imprimante.</p></div><button id="gcode-preview-close" type="button" class="secondary">Fermer</button></div><div id="gcode-preview-modal-host"></div></article></dialog>
   <dialog id="transfer-dialog" aria-labelledby="transfer-title">
     <article class="transfer-panel">
       <div class="section-head"><div><h2 id="transfer-title">Envoyer à une imprimante</h2><p id="transfer-info">Contrôle du fichier…</p></div><button id="transfer-close" type="button" class="secondary">Fermer</button></div>

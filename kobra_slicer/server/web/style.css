@@ -32,3 +32,25 @@ dialog{width:min(640px,calc(100% - 24px));max-height:92vh;border:1px solid var(-
 .printer-tile progress{width:100%;height:13px;accent-color:var(--accent)}.printer-file{font-size:12px;overflow-wrap:anywhere}.printer-progress-text{font-size:13px}.printers-note{margin-top:16px;font-size:12px}
 /* Absolute image box prevents intrinsic grid sizing from cropping the empty bed. */
 .printer-picture img{position:absolute;inset:0;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+
+.gcode-preview{display:flex;flex-direction:column;gap:12px;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.gcode-preview .section-head{margin-bottom:0}
+.gcode-preview canvas{width:100%;height:clamp(280px,48vw,560px);display:block;background:#0e1621;border-radius:12px;touch-action:none;cursor:grab;outline-offset:3px}
+.gcode-preview canvas:active{cursor:grabbing}.gcode-preview canvas:focus-visible{outline:3px solid var(--accent)}
+.gcode-layer-controls{display:flex;align-items:center;gap:10px}.gcode-layer-controls input{padding:0;accent-color:var(--accent)}
+.gcode-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}
+.gcode-swatch{flex:0 0 11px;height:11px;border-radius:3px;background:#48abf2}
+.gcode-swatch.travel{background:#7a91ad}.gcode-swatch.support{background:#52e67a}.gcode-swatch.prime{background:#eb8ffa}
+.gcode-swatch.infill{background:#faa64f}.gcode-swatch.wall{background:#fade54}
+#gcode-preview-dialog{width:min(980px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:0}
+#gcode-preview-dialog::backdrop{background:#0b1528b8}.gcode-dialog-panel{padding:20px}
+.gcode-preview small{line-height:1.55}.gcode-preview .preview-info{overflow-wrap:anywhere}
+@media(max-width:650px){.gcode-legend{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gcode-preview canvas{height:320px}.gcode-dialog-panel{padding:14px}}
+
+#color-mode-dialog{width:min(500px,calc(100% - 24px));border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:0}
+#color-mode-dialog::backdrop{background:#0b1528b8}
+#color-mode-dialog .actions{margin-top:16px}
+#color-mode-dialog .actions button{flex:1}
+#filament-slots{display:flex;flex-direction:column;gap:8px}
+
+@media(max-width:480px){#color-mode-dialog .actions{flex-direction:column}#color-mode-dialog .actions button{width:100%;min-height:44px}}

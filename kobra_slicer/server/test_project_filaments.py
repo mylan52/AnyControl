@@ -41,6 +41,7 @@ class SlotTests(unittest.TestCase):
             fixture(SLOTS,8),
             fixture(None,7),
             fixture(None,1,b'<model><triangle paint_color="4"/></model>'),
+            fixture(None,1,b'<model><basematerials><base displaycolor="#FF0000"/><base displaycolor="#00FF00"/></basematerials></model>'),
         ):
             with self.subTest(body=body[:10]),self.assertRaises(pf.ProjectError):self.inspect(body)
     def test_metadata_bound(self):

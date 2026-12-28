@@ -46,7 +46,6 @@ internal class ModelPreviewDialog(
     private val activity: Activity,
     private val uri: Uri,
     private val english: Boolean = false,
-    private val sameFilamentSupported: Boolean = false,
     private val onSlice: (File?, SliceProjectOptions) -> Unit
 ) {
     private var dialog: Dialog? = null
@@ -933,7 +932,7 @@ internal class ModelPreviewDialog(
                     hasTransform() && !multiPlateWarningAccepted) {
                     AlertDialog.Builder(activity)
                         .setTitle("Projet 3MF modifié")
-                        .setMessage("Les transformations exportent un maillage préparé et peuvent supprimer l'organisation multi-plateaux du projet. Pour conserver le fichier et ses plateaux, utilise « Trancher le projet 3MF original ».")
+                        .setMessage("Les transformations exportent un maillage préparé qui peut perdre la disposition multi-plateaux et les affectations filament/couleurs. Pour conserver les couleurs ou utiliser la conversion monocouleur du slicer, choisis « Trancher le projet 3MF original ».")
                         .setNegativeButton("Revenir", null)
                         .setPositiveButton("Continuer") { _, _ ->
                             multiPlateWarningAccepted = true
@@ -1881,15 +1880,20 @@ internal class ModelPreviewDialog(
             text = "Sans réorganisation, OrcaSlicer reçoit le fichier 3MF original sans disposition forcée. La réorganisation peut déplacer des pièces. Les profils Any Control restent appliqués."
             textSize = 13f
         })
-        val sameFilament = CheckBox(activity).apply {
-            text = SliceProjectOptions.confirmationLabel(english)
-            isChecked = false
-        }
-        if (sameFilamentSupported) panel.addView(sameFilament)
         panel.addView(TextView(activity).apply {
-            text = if (sameFilamentSupported) SliceProjectOptions.confirmationHint(english)
-                else if (english) "Multi-slot slicing is validated only for Kobra X 0.4 mm."
-                else "Tranchage multi-bobines validé uniquement pour Kobra X 0,4 mm."
+            text = if (english) "Print order" else "Ordre d’impression"
+            textSize = 14f
+        })
+        val order = android.widget.Spinner(activity).apply {
+            adapter = android.widget.ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item,
+                if (english) listOf("By layer (recommended)", "Preserve project settings")
+                else listOf("Par couche (recommandé)", "Conserver l’ordre du projet"))
+            setSelection(0)
+        }
+        panel.addView(order)
+        panel.addView(TextView(activity).apply {
+            text = if (english) "The order is by layer by default. If multiple filament slots are detected after import, choose how to handle the colors before slicing."
+                else "Par couche est sélectionné par défaut. Si plusieurs bobines sont détectées après import, tu choisiras le mode de couleurs avant le tranchage."
             textSize = 12f
         })
         val plate = EditText(activity).apply {
@@ -1945,7 +1949,9 @@ internal class ModelPreviewDialog(
                 }
                 optionsDialog.dismiss()
                 dialog?.dismiss()
-                onSlice(null, SliceProjectOptions(arrange.isChecked, number, sameFilament.isChecked))
+                onSlice(null, SliceProjectOptions(arrange = arrange.isChecked, plate = number,
+                    printSequence = if (order.selectedItemPosition == 1) SliceProjectOptions.PrintSequence.PROJECT
+                        else SliceProjectOptions.PrintSequence.BY_LAYER))
             }
         }
         optionsDialog.show()

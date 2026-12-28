@@ -3584,8 +3584,10 @@ class MainActivity : Activity() {
         }
     }
 
+    @Volatile private var sliceChoiceForeground = false
     override fun onResume() {
         super.onResume()
+        sliceChoiceForeground = true
         val wasMonitoring = monitorActive
         monitorActive = prefs.getBoolean("monitor_enabled", monitorActive) && !isOfflineMode() && canMonitorSelectedPrinter()
         if (!canMonitorSelectedPrinter() && prefs.getBoolean("monitor_enabled", false)) {
@@ -3615,6 +3617,7 @@ class MainActivity : Activity() {
         if (tileSelection.isPending) true else super.dispatchKeyEvent(event)
 
     override fun onPause() {
+        sliceChoiceForeground = false
         stopLiveCamera()
         if (tileSelection.cancel()) restoreCancelledTileSelection = true
         stopNfcReader()
@@ -4624,7 +4627,7 @@ class MainActivity : Activity() {
                 message("Profil ou connexion modifié. Choisis à nouveau ton fichier."); return
             }
             data?.data?.let { uri ->
-                ModelPreviewDialog(this, uri, english = appLanguage == "en", sameFilamentSupported = session.machine == SlicerMachineProfiles.LEGACY_MACHINE) { scaledFile, options ->
+                ModelPreviewDialog(this, uri, english = appLanguage == "en") { scaledFile, options ->
                     if (sameSlicerSession(session)) sliceModel(uri, scaledFile, options)
                     else { scaledFile?.delete(); message("Profil modifié : relance le tranchage.") }
                 }.show()
@@ -6942,7 +6945,7 @@ class MainActivity : Activity() {
                 val safeName = name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_")
                 source = File(cacheDir, "compare_${System.currentTimeMillis()}_$safeName")
                 contentResolver.openInputStream(uri)?.use { input ->
-                    source!!.outputStream().use { output -> input.copyTo(output) }
+                    source!!.outputStream().use { output -> SliceFileStore.copyBounded(input, output, SliceFileStore.MAX_MODEL_BYTES) }
                 } ?: throw IOException("Impossible de lire le modèle.")
                 if (source!!.length() == 0L || source!!.length() > 200L * 1024 * 1024) {
                     throw IOException("Fichier vide ou supérieur à 200 Mo.")
@@ -6951,28 +6954,57 @@ class MainActivity : Activity() {
                 val processName = profiles.process(prefs.getString(key("slicer_process"), null))
                 val filamentName = profiles.filament(prefs.getString(key("slicer_filament"), null))
                 val pricePerKg = prefs.getFloat("filament_price_per_kg", 25f).toDouble()
+                val caps = slicerHttp.newCall(request("/health")).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Service Any Slicer indisponible.")
+                    JSONObject(response.body?.string().orEmpty()).optJSONObject("capabilities")
+                }
+                val sequence = effectiveSequence(SliceProjectOptions(), caps) { sameSlicerSession(session) }
+                warnLegacyProjectColors(ext == "3mf", caps) { sameSlicerSession(session) }
+                var choice: SliceProjectOptions.ColorMode? = null
+                var contract: SliceRequestContract? = null
                 val results = mutableListOf<String>()
                 for (infill in listOf(10, 15, 20, 30)) {
                     val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                         .addFormDataPart("file", name, source!!.asRequestBody("application/octet-stream".toMediaType()))
                         .build()
-                    val uploadResponse = slicerHttp.newCall(request("/api/models", "POST", multipart)).execute()
-                    val uploadText = uploadResponse.body?.string().orEmpty()
-                    if (!uploadResponse.isSuccessful) throw IOException("Import refusé (${uploadResponse.code}) : $uploadText")
-                    val jobId = JSONObject(uploadText).getString("job_id")
+                    val jobId = slicerHttp.newCall(request("/api/models", "POST", multipart)).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException("Import refusé (${response.code}).")
+                        JSONObject(response.body?.string().orEmpty()).getString("job_id")
+                    }
+                    if (!jobId.matches(Regex("[a-f0-9]{16}"))) throw IOException("Identifiant de tâche invalide.")
+                    val slots = if (ext == "3mf" && (caps?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
+                        caps?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true)) {
+                        slicerHttp.newCall(request("/api/jobs/$jobId/filament-slots")).execute().use { response ->
+                            if (!response.isSuccessful) throw IOException("Emplacements de filament non vérifiés.")
+                            SliceProjectOptions.FilamentSlots.parse(JSONObject(response.body?.string().orEmpty()))
+                        }
+                    } else null
+                    if (contract == null) {
+                        choice = slots?.let { sliceColorChoice(it, caps, session, filamentName) }
+                    } else if (contract?.sourceSlots != slots?.count || contract?.sourceColors != slots?.colors.orEmpty()) {
+                        throw IOException("Nombre de bobines incohérent entre les comparaisons.")
+                    }
+                    val negotiated = SliceRequestContract.create(sequence.copy(confirmSameFilamentAllSlots = choice == SliceProjectOptions.ColorMode.KEEP),
+                        caps, ext == "3mf", session.machine == SlicerMachineProfiles.LEGACY_MACHINE, slots, choice, appLanguage == "en")
+                    contract = negotiated
                     val options = JSONObject().put("machine", session.machine).put("nozzle", profiles.nozzle).put("process", processName).put("filament", filamentName)
                         .put("infill", infill).put("plate", 0)
+                    negotiated.apply(options)
                     val body = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                    val sliceResponse = slicerHttp.newCall(request("/api/jobs/$jobId/slice", "POST", body)).execute()
-                    val sliceText = sliceResponse.body?.string().orEmpty()
-                    if (!sliceResponse.isSuccessful) throw IOException("Tranchage à $infill % refusé (${sliceResponse.code}) : $sliceText")
-                    profiles.requireResult(JSONObject(sliceText), processName, filamentName)
-                    val download = slicerHttp.newCall(request("/api/jobs/$jobId/gcode")).execute()
-                    if (!download.isSuccessful) throw IOException("G-code à $infill % indisponible (${download.code}).")
+                    val result = slicerHttp.newCall(request("/api/jobs/$jobId/slice", "POST", body)).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException("Tranchage à $infill % refusé (${response.code}).")
+                        JSONObject(response.body?.string().orEmpty())
+                    }
+                    profiles.requireResult(result, processName, filamentName)
+                    negotiated.requireResult(result)
                     val gcode = File(cacheDir, "compare_$jobId.gcode")
                     try {
-                        download.body?.byteStream()?.use { input -> gcode.outputStream().use { output -> input.copyTo(output) } }
-                            ?: throw IOException("G-code vide pour $infill %.")
+                        slicerHttp.newCall(request("/api/jobs/$jobId/gcode")).execute().use { download ->
+                            if (!download.isSuccessful) throw IOException("G-code à $infill % indisponible (${download.code}).")
+                            download.body?.byteStream()?.use { input -> gcode.outputStream().use { output ->
+                                SliceFileStore.copyBounded(input, output, SliceFileStore.MAX_GCODE_BYTES)
+                            } } ?: throw IOException("G-code vide pour $infill %.")
+                        }
                         if (gcode.length() == 0L) throw IOException("G-code vide pour $infill %.")
                         val metrics = readSlicedGcodeMetrics(gcode)
                         val cost = metrics.filamentGrams?.let { String.format(java.util.Locale.FRANCE, "%.2f €", it / 1000.0 * pricePerKg) }
@@ -6986,7 +7018,7 @@ class MainActivity : Activity() {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Comparaison des remplissages")
                         .setMessage("Modèle : $name\nProfil : $processName\nFilament : $filamentName\n\n" +
-                            results.joinToString("\n\n") +
+                            contract?.summary(appLanguage == "en").orEmpty() + "\n\n" + results.joinToString("\n\n") +
                             "\n\nComparaison indicative : les valeurs proviennent de quatre tranchages distincts. Aucun G-code n'a été envoyé à l'imprimante.")
                         .setPositiveButton("Fermer", null).show()
                     message("Comparaison terminée.")
@@ -6997,6 +7029,82 @@ class MainActivity : Activity() {
                 source?.delete()
             }
         }
+    }
+
+    /** A per-request choice on the main thread. A changed target, dismissal or timeout
+     * is cancellation, never consent. This is called only from slicing workers. */
+    private fun awaitSliceChoice(title: String, detail: String, choices: List<String>, current: () -> Boolean): Int {
+        val picked = java.util.concurrent.atomic.AtomicInteger(-1)
+        val done = java.util.concurrent.CountDownLatch(1)
+        val chooser = java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog?>(null)
+        val abandoned = java.util.concurrent.atomic.AtomicBoolean(false)
+        runOnUiThread {
+            if (abandoned.get() || !sliceChoiceForeground || isFinishing || isDestroyed || !current()) {
+                done.countDown()
+                return@runOnUiThread
+            }
+            val dialog = android.app.AlertDialog.Builder(this).setTitle(title).setMessage(detail)
+                .setNegativeButton(maintenanceText("Annuler", "Cancel")) { _, _ -> done.countDown() }
+                .setNeutralButton(choices[0]) { _, _ -> if (current() && sliceChoiceForeground) picked.set(0); done.countDown() }
+                .apply { if (choices.size > 1) setPositiveButton(choices[1]) { _, _ -> if (current() && sliceChoiceForeground) picked.set(1); done.countDown() } }
+                .setOnCancelListener { done.countDown() }.create()
+            dialog.setOnDismissListener { done.countDown() }
+            chooser.set(dialog)
+            dialog.show()
+        }
+        try {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5 * 60 * 1000L
+            while (!done.await(250, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                if (!current() || !sliceChoiceForeground || isFinishing || isDestroyed || android.os.SystemClock.elapsedRealtime() >= deadline)
+                    throw IOException("Choix de tranchage annulé ou expiré.")
+            }
+            if (!current() || !sliceChoiceForeground || picked.get() !in choices.indices) throw IOException("Choix de tranchage annulé.")
+            return picked.get()
+        } finally {
+            abandoned.set(true)
+            runOnUiThread { chooser.get()?.dismiss() }
+        }
+    }
+
+    private fun effectiveSequence(options: SliceProjectOptions, caps: JSONObject?, current: () -> Boolean): SliceProjectOptions {
+        if (options.printSequence != SliceProjectOptions.PrintSequence.BY_LAYER ||
+            caps?.opt(SliceProjectOptions.SEQUENCE_CAPABILITY) == true) return options
+        awaitSliceChoice(maintenanceText("Ordre par couche indisponible", "By-layer mode unavailable"),
+            maintenanceText("Ce module ne sait pas imposer et vérifier l’ordre par couche. Mets Any Slicer à jour (0.6.20-alpha minimum), ou continue explicitement avec l’ordre du projet (non vérifié).",
+                "This module cannot enforce and verify by-layer order. Update Any Slicer (0.6.20-alpha or newer), or explicitly proceed with project order (not verified)."),
+            listOf(maintenanceText("Conserver l’ordre du projet", "Preserve project order")), current)
+        return options.copy(printSequence = SliceProjectOptions.PrintSequence.PROJECT)
+    }
+
+    private fun warnLegacyProjectColors(original3mf: Boolean, caps: JSONObject?, current: () -> Boolean) {
+        if (!original3mf || caps?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
+            caps?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true) return
+        awaitSliceChoice(maintenanceText("Bobines non vérifiables", "Filament slots cannot be verified"),
+            maintenanceText("Cet ancien module ne peut pas vérifier les bobines du projet. Continue uniquement si le 3MF est prévu pour une seule bobine. Pour un modèle multicolore, mets Any Slicer à jour.",
+                "This older module cannot verify project filament slots. Continue only for a project intended for a single spool. For multi-color models, update Any Slicer."),
+            listOf(maintenanceText("Confirmer une seule bobine", "Confirm one spool")), current)
+    }
+
+    private fun sliceColorChoice(slots: SliceProjectOptions.FilamentSlots, caps: JSONObject?,
+                                 session: SlicerSession, filamentName: String): SliceProjectOptions.ColorMode? {
+        if (slots.count <= 1) return null
+        val canKeep = session.machine == SlicerMachineProfiles.LEGACY_MACHINE && caps?.opt(SliceProjectOptions.SAME_FILAMENT) == true
+        val canMono = caps?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true
+        if (!canKeep && !canMono) throw IOException(maintenanceText(
+            "Projet multi-bobines : ce module ou cette machine ne permet pas de conserver les couleurs. Mets Any Slicer à jour pour le mode monocouleur (0.6.20-alpha minimum).",
+            "Multi-slot project: this module or machine cannot retain colors. Update Any Slicer for single-color mode (0.6.20-alpha or newer)."))
+        val modes = mutableListOf<SliceProjectOptions.ColorMode>()
+        val buttons = mutableListOf<String>()
+        if (canKeep) { modes.add(SliceProjectOptions.ColorMode.KEEP); buttons.add(maintenanceText("Conserver les couleurs", "Keep colors")) }
+        if (canMono) { modes.add(SliceProjectOptions.ColorMode.MONO); buttons.add(maintenanceText("Monocouleur", "Single color")) }
+        val selection = awaitSliceChoice(maintenanceText("Couleurs du projet 3MF", "3MF project colors"),
+            slots.summary(appLanguage == "en") + "\n" + maintenanceText("Profil filament : ", "Filament profile: ") + filamentName + "\n\n" +
+            (if (canKeep) maintenanceText("Conserver les couleurs : confirme que toutes les bobines utilisent le même matériau compatible avec le profil filament sélectionné.", "Keep colors: confirm all spools use the same material compatible with the selected filament profile.") else
+                maintenanceText("Les couleurs d’origine ne peuvent pas être conservées sur cette machine.", "Original colors cannot be retained on this machine.")) +
+            "\n\n" + (if (canMono) maintenanceText("Imprimer en une seule couleur (monocouleur) : une seule bobine physique, sa couleur réelle. Les affectations de couleurs du modèle seront remplacées dans une copie, sans modifier l’original.", "Print in one color: one physical spool, its actual color. The model color assignments will be replaced in a copy, not the original.") else
+                maintenanceText("Monocouleur nécessite Any Slicer 0.6.20-alpha ou plus récent.", "Single-color mode requires Any Slicer 0.6.20-alpha or newer.")),
+            buttons) { sameSlicerSession(session) }
+        return modes[selection]
     }
 
     private fun sliceModel(uri: android.net.Uri, scaledFile: File? = null, projectOptions: SliceProjectOptions = SliceProjectOptions()) {
@@ -7045,16 +7153,15 @@ class MainActivity : Activity() {
                 val originalExt = name.substringAfterLast('.', "").lowercase()
                 if (originalExt !in listOf("stl", "3mf")) throw IOException("Choisis un fichier STL ou 3MF.")
                 projectOptions.validateSource(originalExt, scaledFile != null)
-                projectOptions.requireSupportedMachine(session.machine == SlicerMachineProfiles.LEGACY_MACHINE, appLanguage == "en")
                 val preparedExtension = scaledFile?.extension?.lowercase()?.takeIf { it in listOf("stl", "3mf") } ?: "stl"
                 val uploadName = if (scaledFile != null) name.substringBeforeLast('.', name) + "_prepare." + preparedExtension else name
                 val originalProject = originalExt == "3mf" && scaledFile == null
-                val capabilities = if (originalProject || !projectOptions.arrange || projectOptions.plate != 0 || projectOptions.confirmSameFilamentAllSlots) {
-                    slicerHttp.newCall(jobRequest("/health")).execute().use { response ->
-                        if (!response.isSuccessful) throw IOException("Le service slicer ne répond pas (HTTP ${response.code}).")
-                        JSONObject(response.body?.string().orEmpty()).optJSONObject("capabilities")
-                    }
-                } else null
+                val capabilities = slicerHttp.newCall(jobRequest("/health")).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Le service slicer ne répond pas (HTTP ${response.code}).")
+                    JSONObject(response.body?.string().orEmpty()).optJSONObject("capabilities")
+                }
+                val sequenceOptions = effectiveSequence(projectOptions, capabilities, ::sameConnection)
+                warnLegacyProjectColors(originalProject, capabilities, ::sameConnection)
                 projectOptions.requireFilamentCapability(capabilities, appLanguage == "en")
                 if ((!projectOptions.arrange && capabilities?.optBoolean("arrangement_option") != true) ||
                     (projectOptions.plate != 0 && capabilities?.optBoolean("selective_plate") != true)) {
@@ -7077,30 +7184,32 @@ class MainActivity : Activity() {
                     JSONObject(uploadText).getString("job_id")
                 }
                 if (!jobId.matches(Regex("[a-f0-9]{16}"))) throw IOException("Identifiant de tâche slicer invalide.")
-                val filamentSlots = if (originalProject && capabilities?.opt(SliceProjectOptions.SAME_FILAMENT) == true) {
+                val filamentSlots = if (uploadName.endsWith(".3mf", true) && (capabilities?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
+                    capabilities?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true)) {
                     slicerHttp.newCall(jobRequest("/api/jobs/$jobId/filament-slots")).execute().use { response ->
                         if (!response.isSuccessful) throw IOException(maintenanceText(
                             "Vérification des bobines impossible (HTTP ${response.code}). Any Slicer 0.6.17-alpha minimum est nécessaire.",
                             "Cannot check filament slots (HTTP ${response.code}). Any Slicer 0.6.17-alpha or newer is required."))
                         SliceProjectOptions.FilamentSlots.parse(JSONObject(response.body?.string().orEmpty()))
-                    }.also {
-                        if (it.count > 1 && session.machine != SlicerMachineProfiles.LEGACY_MACHINE)
-                            throw IOException(maintenanceText("Tranchage multi-bobines validé uniquement pour Kobra X 0,4 mm.", "Multi-slot slicing is validated only for Kobra X 0.4 mm."))
-                        projectOptions.requireSlotConfirmation(it, appLanguage == "en")
                     }
                 } else null
-                val slotSummary = filamentSlots?.let {
-                    it.summary(appLanguage == "en") + if (projectOptions.confirmSameFilamentAllSlots)
-                        maintenanceText(" · profil commun confirmé", " · common profile confirmed") else ""
-                }.orEmpty()
+                val processName = profiles.process(prefs.getString(key("slicer_process"), null))
+                val filamentName = profiles.filament(prefs.getString(key("slicer_filament"), null))
+                if (!originalProject && (filamentSlots?.count ?: 1) > 1)
+                    throw IOException("Le maillage préparé contient plusieurs bobines inattendues. Tranche le projet 3MF original.")
+                val colorChoice = filamentSlots?.let { sliceColorChoice(it, capabilities, session, filamentName) }
+                val acceptedOptions = sequenceOptions.copy(confirmSameFilamentAllSlots = colorChoice == SliceProjectOptions.ColorMode.KEEP)
+                val contract = SliceRequestContract.create(acceptedOptions, capabilities, originalProject,
+                    session.machine == SlicerMachineProfiles.LEGACY_MACHINE, filamentSlots, colorChoice, appLanguage == "en")
+                val slotSummary = contract.summary(appLanguage == "en") + (filamentSlots?.let {
+                    "\n" + it.summary(appLanguage == "en")
+                } ?: "")
                 runOnUiThread {
                     progressText.text = "Modèle reçu. OrcaSlicer prépare le G-code sur le Raspberry Pi 5…" +
                         (slotSummary.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: "")
                     message("Modèle reçu. Tranchage en cours sur le Pi 5…")
                 }
 
-                val processName = profiles.process(prefs.getString(key("slicer_process"), null))
-                val filamentName = profiles.filament(prefs.getString(key("slicer_filament"), null))
                 val infillValue = prefs.getInt(key("slicer_infill"), 15)
                 val nozzleTemperatureValue = prefs.getString(key("slicer_nozzle_temperature"), "Profil par défaut") ?: "Profil par défaut"
                 val bedTemperatureValue = prefs.getString(key("slicer_bed_temperature"), "Profil par défaut") ?: "Profil par défaut"
@@ -7132,20 +7241,21 @@ class MainActivity : Activity() {
                     .put("support_on_build_plate_only", supportOnBedValue)
                     .put("support_base_pattern_spacing", supportSpacingValue)
                     .put("speed_percent", prefs.getInt(key("slicer_speed_percent"), 100))
-                projectOptions.applyFilamentConfirmation(options, originalExt, scaledFile != null)
+                contract.apply(options)
                 val sliceBody = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 // Persist the job before the long request. If Android closes or the connection
                 // drops, history can query the existing job rather than launching a duplicate.
-                rememberSliceJob(name, processName, filamentName, infillValue, jobId, sliceBase, session.machine, archiveRequested)
+                rememberSliceJob(name, processName, filamentName, infillValue, jobId, sliceBase, session.machine, archiveRequested, contract)
                 runOnUiThread { progressText.text = "Tranchage en cours… Cette opération peut prendre plusieurs minutes." +
                     (slotSummary.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: "") }
                 val result = slicerHttp.newCall(jobRequest("/api/jobs/$jobId/slice", "POST", sliceBody)).execute().use { response ->
                     val sliceText = response.body?.string().orEmpty()
                     if (!response.isSuccessful) throw IOException(SliceProjectOptions.rejected(
-                        response.code, sliceText, projectOptions.confirmSameFilamentAllSlots, appLanguage == "en"))
+                        response.code, sliceText, contract.sameFilamentConfirmed, appLanguage == "en"))
                     JSONObject(sliceText)
                 }
                 profiles.requireResult(result, processName, filamentName)
+                contract.requireResult(result)
                 val archiveReceipt = SlicerArchive.parse(result, archiveRequested)
                 if (archiveRequested || archiveReceipt.status != "disabled") runOnUiThread {
                     message(archiveReceipt.message())
@@ -7356,6 +7466,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     if (progressDialog.isShowing) progressDialog.dismiss()
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     val details = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Échec du tranchage")
@@ -7456,11 +7567,12 @@ class MainActivity : Activity() {
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     } catch (_: Exception) { emptyList() }
 
-    @Synchronized private fun rememberSliceJob(name: String, process: String, filament: String, infill: Int, jobId: String, base: String, machine: String, archiveRequested: Boolean = false) {
+    @Synchronized private fun rememberSliceJob(name: String, process: String, filament: String, infill: Int, jobId: String, base: String, machine: String, archiveRequested: Boolean = false, contract: SliceRequestContract? = null) {
         try {
             val updated = org.json.JSONArray().put(JSONObject()
                 .put("machine", machine).put("model", name.take(160)).put("process", process.take(80)).put("filament", filament.take(80))
-                .put("infill", infill).put("archive_requested", archiveRequested).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis()))
+                .put("infill", infill).put("archive_requested", archiveRequested).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis())
+                .apply { contract?.let { put("slice_contract", it.toPending()) } })
             readPendingSliceJobs().filterNot { it.optString("job_id") == jobId && it.optString("slicer_base") == base }
                 .take(11).forEach { updated.put(it) }
             // Commit before starting the long request so process death doesn't lose the reference.
@@ -7509,6 +7621,7 @@ class MainActivity : Activity() {
                     if (!response.isSuccessful) throw IOException("Erreur slicer HTTP ${response.code}.")
                     JSONObject(response.body?.string().orEmpty())
                 }
+                if (result.optString("status") == "sliced") SliceRequestContract.fromPending(item)?.requireResult(result)
                 runOnUiThread {
                     progress.dismiss()
                     if (isFinishing || isDestroyed) return@runOnUiThread
@@ -8120,7 +8233,7 @@ class MainActivity : Activity() {
                 if (file.isFile) {
                     recordModelHistory(file)
                     val uri = android.net.Uri.fromFile(file)
-                    ModelPreviewDialog(this, uri, english = appLanguage == "en", sameFilamentSupported = currentSlicerSession()?.machine == SlicerMachineProfiles.LEGACY_MACHINE) { scaledFile, options -> sliceModel(uri, scaledFile, options) }.show()
+                    ModelPreviewDialog(this, uri, english = appLanguage == "en") { scaledFile, options -> sliceModel(uri, scaledFile, options) }.show()
                 } else {
                     message("Ce fichier n'est plus disponible dans la bibliothèque.")
                 }
@@ -8397,7 +8510,7 @@ class MainActivity : Activity() {
                     } else {
                         recordModelHistory(file)
                         val uri = android.net.Uri.fromFile(file)
-                        ModelPreviewDialog(this@MainActivity, uri, english = appLanguage == "en", sameFilamentSupported = currentSlicerSession()?.machine == SlicerMachineProfiles.LEGACY_MACHINE) { scaledFile, options -> sliceModel(uri, scaledFile, options) }.show()
+                        ModelPreviewDialog(this@MainActivity, uri, english = appLanguage == "en") { scaledFile, options -> sliceModel(uri, scaledFile, options) }.show()
                     }
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 controls.addView(action("Supprimer", false) {

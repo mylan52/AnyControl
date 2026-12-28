@@ -26,6 +26,8 @@ from starlette.concurrency import run_in_threadpool
 from printer_lan import PrinterLanError, monitor
 import slicer_profiles
 import project_filaments
+import project_sequence
+import project_color
 import gcode_archive
 
 ROOT = Path(os.environ.get("KOBRA_DATA_DIR", "/share/kobra_slicer"))
@@ -269,7 +271,7 @@ def health():
         "updated_at": None,
         "machine_profile": MACHINE,
         "profile_status": status,
-        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True, "confirm_same_filament_all_slots": True},
+        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True, "nozzle_selection": True, "gcode_archive": True, "confirm_same_filament_all_slots": True, "print_sequence_override": True, "color_mode": True},
     }
 
 
@@ -536,6 +538,8 @@ def profiles_data(machine):
         "machine_selection": True,
         "gcode_archive": True,
         "confirm_same_filament_all_slots": True,
+        "print_sequence_override": True,
+        "color_mode": True,
         "processes": list(presets.processes),
         "filaments": list(presets.filaments),
         "default_process": presets.default_process,
@@ -624,6 +628,23 @@ def filament_slots_data(job_id):
 def filament_slots(job_id: str, authorization: Optional[str] = Header(None)):
     authorize(authorization)
     return filament_slots_data(job_id)
+
+
+def sequence_data(job_id):
+    folder=job_folder(job_id)
+    candidates=[p for p in folder.iterdir() if p.suffix.lower() in (".stl",".3mf")]
+    if len(candidates)!=1 or candidates[0].is_symlink() or not candidates[0].is_file():
+        raise HTTPException(400,"Modèle absent ou ambigu.")
+    try:
+        return project_sequence.inspect(candidates[0]).info()
+    except project_sequence.SequenceError as exc:
+        raise HTTPException(422,str(exc)) from None
+
+
+@app.get("/api/jobs/{job_id}/print-sequence")
+def get_print_sequence(job_id: str, authorization: Optional[str] = Header(None)):
+    authorize(authorization)
+    return sequence_data(job_id)
 
 
 def slice_data(job_id, options):
@@ -716,6 +737,19 @@ def slice_data(job_id, options):
     if models[0].stat().st_size == 0:
         raise HTTPException(422, "Le fichier modèle est vide.")
 
+    print_sequence = options.get("print_sequence", project_sequence.MODE_PROJECT)
+    if not isinstance(print_sequence,str) or print_sequence not in (project_sequence.MODE_PROJECT,project_sequence.MODE_LAYER):
+        raise HTTPException(400,"Ordre d’impression invalide. Choisissez le projet ou le mode par couche.")
+    try:
+        sequence_plan=project_sequence.inspect(models[0])
+        if print_sequence==project_sequence.MODE_LAYER:
+            sequence_plan.targets(plate)
+    except project_sequence.SequenceError as exc:
+        raise HTTPException(422,str(exc)) from None
+
+    color_mode=options.get("color_mode",project_color.KEEP)
+    if not isinstance(color_mode,str) or color_mode not in (project_color.KEEP,project_color.MONO):
+        raise HTTPException(400,"Mode de couleurs invalide. Conservez les couleurs ou choisissez monocouleur.")
     confirmation = options.get("confirm_same_filament_all_slots", False)
     if not isinstance(confirmation, bool):
         raise HTTPException(400, "La confirmation des emplacements filament doit être booléenne.")
@@ -724,7 +758,8 @@ def slice_data(job_id, options):
     except (OSError, project_filaments.ProjectError) as exc:
         message = str(exc) if isinstance(exc, project_filaments.ProjectError) else "Impossible de lire les emplacements filament."
         raise HTTPException(422, message) from None
-    slot_count, colors = project["count"], project["colors"]
+    source_slot_count,source_colors=project["count"],project["colors"]
+    slot_count,colors=(1,[]) if color_mode==project_color.MONO else (source_slot_count,source_colors)
     if slot_count > 1:
         if not confirmation:
             raise HTTPException(400, f"Ce projet 3MF contient {slot_count} emplacements filament. Confirmez dans le module web l’application du profil choisi à tous les emplacements, couleurs conservées.")
@@ -749,6 +784,8 @@ def slice_data(job_id, options):
             "id": job_id, "model_filename": model_name, "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
             "process": process_name, "filament": filament_name,
             "filament_slot_count": slot_count, "filament_colors": colors,
+            "print_sequence_requested": print_sequence, "project_print_sequence": sequence_plan.info(),
+            "color_mode":color_mode,"source_filament_slot_count":source_slot_count,"source_filament_colors":source_colors,
         }
         def record_error(code, explanation):
             write_job_metadata(folder, {**identity_metadata, "status":"error", "error":code, "error_detail":explanation})
@@ -763,6 +800,7 @@ def slice_data(job_id, options):
         data_dir = CONFIG / "orca-user"
         process_settings = {}
         filament_settings = {}
+        rewritten_plates=[]
 
         command = [
             "xvfb-run", "-a", str(ORCA), str(models[0]),
@@ -772,6 +810,7 @@ def slice_data(job_id, options):
             "--load-settings", ";".join((str(process_file), str(machine_file))),
             "--load-filaments", ";".join([str(filament_file)] * slot_count),
             *([f"--filament-colour={';'.join(colors)}"] if slot_count > 1 else []),
+            *(["--print-sequence=by layer"] if print_sequence==project_sequence.MODE_LAYER else []),
             "--load-defaultfila",
             "--allow-newer-file",
             "--arrange", "1" if arrange else "0",
@@ -791,6 +830,15 @@ def slice_data(job_id, options):
                     output_dir = prepare_slice_output(folder)
                     machine_settings = slicer_profiles.prepared_machine(presets.machine_file)
                     process_settings = slicer_profiles.flatten_preset(presets.processes[process_name])
+                    # The explicit layer mode overrides global process settings.
+                    # Otherwise preserve a valid user-authored project order.
+                    if print_sequence==project_sequence.MODE_LAYER:
+                        process_settings["print_sequence"]=project_sequence.MODE_LAYER
+                    elif sequence_plan.global_sequence is not None:
+                        process_settings["print_sequence"]=sequence_plan.global_sequence
+                    if color_mode==project_color.MONO and source_slot_count>1:
+                        for key in project_color.INDEX_KEYS & process_settings.keys():
+                            process_settings[key]=project_color.remap_index(process_settings[key],source_slot_count)
                     filament_settings = slicer_profiles.prepared_filament(presets.filaments[filament_name])
                     if presets.model in ("Anycubic Kobra X", "Anycubic Kobra 4"):
                         # Both target machines ship with textured PEI. Preserve any
@@ -836,13 +884,22 @@ def slice_data(job_id, options):
                     machine_file.write_text(json.dumps(machine_settings))
                     process_file.write_text(json.dumps(process_settings))
                     filament_file.write_text(json.dumps(filament_settings))
-                    result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+                    with project_sequence.prepare(models[0],sequence_plan,plate,print_sequence,folder) as (sequence_input,rewritten_plates):
+                        with project_color.prepare(sequence_input,source_slot_count,color_mode,filament_settings,folder,machine_settings,process_settings) as slice_input:
+                            command[3]=str(slice_input)
+                            result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
                 finally:
                     for temporary in (machine_file, process_file, filament_file):
                         temporary.unlink(missing_ok=True)
         except subprocess.TimeoutExpired:
             record_error("timeout", "Tranchage interrompu après 30 minutes.")
             raise HTTPException(504, "Tranchage interrompu après 30 minutes.")
+        except project_color.ColorError as exc:
+            record_error("color_preparation",str(exc))
+            raise HTTPException(422,str(exc)) from None
+        except project_sequence.SequenceError as exc:
+            record_error("sequence_preparation",str(exc))
+            raise HTTPException(422,str(exc)) from None
         except (OSError, ValueError) as exc:
             record_error("engine_preparation", "Impossible de préparer ou démarrer OrcaSlicer.")
             raise HTTPException(503, "Impossible de préparer ou démarrer OrcaSlicer.") from None
@@ -850,6 +907,13 @@ def slice_data(job_id, options):
         (folder / "slice.log").write_text(log)
 
         if result.returncode != 0:
+            collision=project_sequence.collision_error(output_dir,log,result.returncode)
+            if collision:
+                code,message=collision
+                if code=="sequential_collision" and print_sequence==project_sequence.MODE_LAYER:
+                    message="OrcaSlicer signale encore une collision malgré le mode par couche demandé. Vérifiez ou espacez les pièces dans OrcaSlicer. Aucun contrôle de collision n’est désactivé."
+                record_error(code,message)
+                raise HTTPException(422,message)
             record_error("engine_failed", "OrcaSlicer a échoué. Consultez le journal local du module.")
             raise HTTPException(500, "OrcaSlicer a échoué. Consultez le journal local du module.")
 
@@ -883,11 +947,27 @@ def slice_data(job_id, options):
         if plate and seen_plates != {plate}:
             record_error("unexpected_plate", "OrcaSlicer n’a pas produit exclusivement le plateau demandé.")
             raise HTTPException(500, "OrcaSlicer n’a pas produit exclusivement le plateau demandé.")
+        if print_sequence==project_sequence.MODE_LAYER:
+            targets=sequence_plan.targets(plate)
+            known={p.number for p in targets}
+            expected={p.number for p in targets if p.instances}
+            if (known and not seen_plates<=known) or not expected<=seen_plates:
+                message="Le G-code ne confirme pas tous les plateaux ciblés."
+                record_error("unexpected_plate",message)
+                raise HTTPException(500,message)
+            if any(not project_sequence.gcode_confirms_layer(path) for path in gcode_files):
+                message="OrcaSlicer n’a pas confirmé le tranchage par couche. Aucun G-code n’est disponible."
+                record_error("sequence_mismatch",message)
+                raise HTTPException(500,message)
         if any(not slicer_profiles.gcode_matches_selection(
                 path, machine, presets.model, process_settings["name"], [filament_settings["name"]] * slot_count, colors if slot_count > 1 else None)
                 for path in gcode_files):
             record_error("profile_mismatch", "Le G-code ne confirme pas exactement la machine, la buse, la qualité, chaque filament ou ses couleurs.")
             raise HTTPException(500, "Le G-code ne confirme pas exactement la machine, la buse, la qualité, chaque filament ou ses couleurs.")
+        if color_mode==project_color.MONO and source_slot_count>1 and any(not project_color.gcode_confirms_mono(path) for path in gcode_files):
+            message="Le G-code ne confirme pas une impression monocouleur avec un seul profil et un seul outil. Aucun G-code n’est disponible."
+            record_error("color_mismatch",message)
+            raise HTTPException(500,message)
         gcode = gcode_files[0]
         stats = {}
         stats_file = next(iter(output_dir.glob("*statistics*.json")), None)
@@ -901,11 +981,17 @@ def slice_data(job_id, options):
             "gcode": gcode.name, "size": gcode.stat().st_size,
             "gcodes": gcodes, "plate_count": len(gcodes),
             "requested_plate": plate, "arrange": arrange,
+            "print_sequence_requested": print_sequence,
+            "project_print_sequence": sequence_plan.info(),
+            "print_sequence_confirmed": project_sequence.MODE_LAYER if print_sequence==project_sequence.MODE_LAYER else None,
+            "print_sequence_rewritten_plates": rewritten_plates,
             "machine": machine, "machine_model": presets.model, "nozzle": presets.nozzle,
             "process": process_name, "filament": filament_name,
             "process_preset": process_settings["name"], "filament_preset": filament_settings["name"],
             "filament_slot_count": slot_count, "filament_presets": [filament_settings["name"]] * slot_count,
             "filament_colors": colors,
+            "color_mode":color_mode,"source_filament_slot_count":source_slot_count,"source_filament_colors":source_colors,
+            "monochrome_confirmed":color_mode==project_color.MONO and source_slot_count>1,
             "infill": infill, "layer_height": layer_height, "infill_pattern": infill_pattern,
             "wall_loops": wall_loops, "top_shell_layers": top_layers, "bottom_shell_layers": bottom_layers,
             "speed_percent": speed_percent,

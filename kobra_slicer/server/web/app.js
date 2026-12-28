@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0,slots:null,slotsRequest:0};
+const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0,slots:null,slotsRequest:0,sequenceInfo:null};
 const bytes = n => !Number.isFinite(n) ? "—" : n >= 1024**3 ? (n/1024**3).toFixed(1)+" Gio" : n >= 1024**2 ? (n/1024**2).toFixed(1)+" Mio" : n===0?"0 octet":Math.max(1,Math.round(n/1024))+" Kio";
 const url = path => new URL("web-api/"+path,document.baseURI).href;
 const text = (tag,value,cls) => {const e=document.createElement(tag);e.textContent=value??"";if(cls)e.className=cls;return e;};
@@ -15,11 +15,17 @@ async function api(path,options={}){
 }
 function updateButtons(){
   $("upload").disabled=!state.file||state.pending||state.importing;
-  const multi=state.slots?.count>1;
-  const supported=!multi||state.profile?.machine==="Anycubic Kobra X 0.4 nozzle";
-  $("confirm-slots").disabled=state.pending||state.importing||!supported;
-  $("slice-button").disabled=!state.job||!state.profile||!state.slots||state.pending||state.importing||!supported||(multi&&!$("confirm-slots").checked);
-  if(multi&&!supported)$("filament-slot-status").textContent="Multi-emplacements actuellement validé pour Kobra X avec buse 0,4 mm uniquement.";
+  const multi=state.slots?.count>1,mode=$("color-mode").value;
+  const supported=!multi||mode==="monochrome"||state.profile?.machine==="Anycubic Kobra X 0.4 nozzle";
+  const chosen=!multi||mode==="keep"||mode==="monochrome";
+  $("color-mode").disabled=state.pending||state.importing;
+  $("print-sequence").disabled=state.pending||state.importing;
+  $("confirm-slots-label").hidden=mode!=="keep";
+  $("confirm-slots").disabled=state.pending||state.importing||!supported||mode!=="keep";
+  $("color-mode-note").textContent=mode==="monochrome"?"Une seule couleur, celle de la bobine choisie : peinture couleur retirée de la copie de tranchage, géométrie et projet original conservés.":"Export G-code multicolore local uniquement. Vérifiez les bobines et leurs couleurs réelles.";
+  $("slice-button").disabled=!state.job||!state.profile||!state.slots||state.pending||state.importing||!supported||!chosen||(multi&&mode==="keep"&&!$("confirm-slots").checked);
+  if(multi&&!chosen)$("filament-slot-status").textContent="Choisissez conserver les couleurs ou imprimer en une seule couleur.";
+  else if(multi&&!supported)$("filament-slot-status").textContent="Conserver plusieurs emplacements est actuellement validé pour Kobra X avec buse 0,4 mm uniquement. Vous pouvez choisir une impression monocouleur.";
   else if(state.slots)$("filament-slot-status").textContent="";
   $("model").disabled=state.pending||state.importing;
   for(const field of ["machine","quality","filament"])$(field).disabled=state.pending||state.importing||(!state.profile&&field!=="machine")||!state.machines.length;
@@ -56,27 +62,56 @@ async function loadProfile(){
   }catch(e){if(requested===state.profileRequest)notice(e.message,true);}
   updateButtons();
 }
+function renderPrintSequence(){
+  const sequenceInfo=state.sequenceInfo,mode=$("print-sequence").value;
+  const affected=(sequenceInfo?.plates||[]).filter(p=>p.sequence==="by object").map(p=>p.plate);
+  const detected=affected.length?" Ordre par objet détecté sur le(s) plateau(x) "+affected.join(", ")+".":sequenceInfo?.global==="by object"?" Ordre par objet détecté dans le projet.":"";
+  $("print-sequence-status").textContent=mode==="project"?"Respect de l’ordre du projet : les contrôles de collision restent actifs."+detected+(detected?" Choisissez Par couche si OrcaSlicer signale une collision.":""):"Par couche sélectionné automatiquement. Cet ordre s’applique aux plateaux ciblés, sans modifier l’original ni désactiver les contrôles de collision."+detected;
+}
+$("print-sequence").addEventListener("change",renderPrintSequence);
 function resetSlots(){
-  ++state.slotsRequest;state.slots=null;$("confirm-slots").checked=false;$("filament-slots").hidden=true;$("filament-slot-status").textContent="";
+  ++state.slotsRequest;state.slots=null;state.sequenceInfo=null;
+  $("confirm-slots").checked=false;$("color-mode").value="";$("filament-slots").hidden=true;$("filament-slot-status").textContent="";
+  $("print-sequence").value="by layer";renderPrintSequence();
+  if($("color-mode-dialog").open)$("color-mode-dialog").close();
 }
 async function loadSlots(job){
   resetSlots();const sequence=state.slotsRequest;$("filament-slot-status").textContent="Vérification des emplacements filament…";updateButtons();
   try{
-    const d=await api("jobs/"+encodeURIComponent(job)+"/filament-slots");
+    const [d,sequenceInfo]=await Promise.all([
+      api("jobs/"+encodeURIComponent(job)+"/filament-slots"),
+      api("jobs/"+encodeURIComponent(job)+"/print-sequence").catch(()=>null)
+    ]);
     if(sequence!==state.slotsRequest||state.job!==job)return;
     if(!Number.isInteger(d.count)||d.count<1||d.count>19||!Array.isArray(d.colors)||(d.count>1&&d.colors.length!==d.count))throw Error("Emplacements filament non confirmés.");
     state.slots=d;
     $("filament-slots").hidden=d.count===1;
     $("filament-slot-title").textContent=d.count+" emplacements filament détectés";
     $("filament-slot-colors").textContent=d.colors.map((c,i)=>(i+1)+" : "+c).join(" · ");
+    state.sequenceInfo=sequenceInfo;
+    renderPrintSequence();
+    if(d.count>1){$("import-status").textContent="Modèle importé. Choisissez le mode de couleurs avant tranchage.";}
+    if(d.count>1&&state.page==="slice"){
+      $("color-mode-dialog-info").textContent=d.count+" emplacements filament détectés.";
+      if(!$("color-mode-dialog").open)$("color-mode-dialog").showModal();
+    }
   }catch(e){if(sequence===state.slotsRequest)$("filament-slot-status").textContent=e.message;}
   finally{if(sequence===state.slotsRequest)updateButtons();}
 }
+function chooseColor(mode){
+  $("color-mode").value=mode;$("confirm-slots").checked=false;
+  if(state.slots?.count>1)$("import-status").textContent=mode==="keep"?"Couleurs conservées. Confirmez le profil filament.":mode==="monochrome"?"Mode monocouleur sélectionné.":"Modèle importé. Choisissez le mode de couleurs avant tranchage.";
+  if($("color-mode-dialog").open)$("color-mode-dialog").close();updateButtons();
+}
+$("choose-colors-keep").addEventListener("click",()=>chooseColor("keep"));
+$("choose-colors-mono").addEventListener("click",()=>chooseColor("monochrome"));
+$("choose-colors-cancel").addEventListener("click",()=>chooseColor(""));
+$("color-mode").addEventListener("change",()=>chooseColor($("color-mode").value));
 $("confirm-slots").addEventListener("change",updateButtons);
 $("filament").addEventListener("change",()=>{$("confirm-slots").checked=false;updateButtons();});
 function chooseFile(file){
   if(state.pending||state.importing)return;
-  state.job=null;resetSlots();window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
+  state.job=null;window.GcodePreview.reset();resetSlots();window.ModelPreview.reset();$("plate").value="0";state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
   $("file-info").textContent=state.file?state.file.name+" · "+bytes(state.file.size):"Aucun modèle STL / 3MF valide";
   $("import-status").textContent="";$("slice-status").textContent="";$("result").hidden=true;updateButtons();
 }
@@ -90,6 +125,12 @@ $("upload").addEventListener("click",async()=>{
   finally{state.importing=false;updateButtons();}
 });
 function download(path,label){const a=text("a",label,"download");a.href=url(path);a.download="";return a;}
+function jobGcodeSources(job){
+  return (job.gcodes||[]).filter(g=>Number.isInteger(g.plate)&&g.plate>0&&g.plate<=99).map(g=>({label:"Plateau "+g.plate,path:"jobs/"+encodeURIComponent(job.id)+"/gcode-preview?plate="+encodeURIComponent(g.plate)}));
+}
+function gcodePreviewButton(sources,asModal=true){
+  const button=text("button","Aperçu G-code","secondary");button.type="button";button.addEventListener("click",()=>window.GcodePreview.show(sources,asModal));return button;
+}
 function renderResult(d){
   $("result").hidden=false;const root=$("result-body");root.replaceChildren();
   root.append(text("h3",d.machine||"Modèle"),text("p",(d.model_filename||"")+" · "+(d.plate_count||0)+" plateau(x)"));
@@ -99,8 +140,12 @@ function renderResult(d){
     actions.append(download(gcodePath,"Plateau "+item.plate+" · "+bytes(item.size)));
     if(d.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:d.model_filename||item.filename,plate:item.plate,size:item.size,machine:d.machine,job:d.id}));
   }
+  const sources=jobGcodeSources(d);if(sources.length)actions.append(gcodePreviewButton(sources,false));
   root.append(actions);
+  if(sources.length)window.GcodePreview.show(sources,false);
   if(d.filament_slot_count>1)root.append(text("p",d.filament_slot_count+" emplacements confirmés · "+d.filament+" · téléchargement local uniquement."));
+  if(d.monochrome_confirmed)root.append(text("p","Monocouleur confirmé : un seul filament, géométrie originale conservée."));
+  if(d.print_sequence_confirmed==="by layer")root.append(text("p","Ordre par couche confirmé dans le G-code."));
   const stats=d.statistics?.summary;
   if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){
     const minutes=Math.ceil(stats.time/60), duration=minutes>=60?Math.floor(minutes/60)+" h "+minutes%60+" min":minutes+" min";
@@ -111,15 +156,21 @@ function renderResult(d){
   if(d.archive?.status==="disabled")root.append(text("p","Archivage non demandé."));
 }
 $("slice-form").addEventListener("submit",async e=>{
-  e.preventDefault();if(!state.profile||!state.job||state.pending||!state.slots||(state.slots.count>1&&!$("confirm-slots").checked))return;
+  e.preventDefault();if(!state.profile||!state.job||state.pending||!state.slots||$("slice-button").disabled)return;
   const profile=state.profile, id=state.job;
   const options={machine:profile.machine,nozzle:profile.nozzle,process:$("quality").value,filament:$("filament").value,infill:Number($("infill").value),infill_pattern:$("pattern").value,wall_loops:Number($("walls").value),speed_percent:Number($("speed").value),plate:Number($("plate").value),supports:$("supports").checked,arrange:$("arrange").checked,archive_gcode:$("archive").checked};
-  if(state.slots.count>1)options.confirm_same_filament_all_slots=true;
+  options.print_sequence=$("print-sequence").value;
+  if(state.slots.count>1){
+    options.color_mode=$("color-mode").value;
+    if(options.color_mode==="keep")options.confirm_same_filament_all_slots=true;
+  }
   for(const [field,key] of [["height","layer_height"],["nozzle-temp","nozzle_temperature"],["bed-temp","bed_temperature"]])if($(field).value!=="")options[key]=Number($(field).value);
-  state.pending=true;updateButtons();notice("");$("result").hidden=true;
+  state.pending=true;updateButtons();notice("");window.GcodePreview.reset();$("result").hidden=true;
   $("slice-status").replaceChildren(el("span","busy"),document.createTextNode("Tranchage en cours… La tâche reste visible dans l’historique."));
-  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle)throw new Error("Résultat non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";}
-  catch(e){$("slice-status").textContent="Résultat non confirmé. Consultez l’historique avant de réessayer.";notice(e.message,true);}
+  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle||(options.print_sequence==="by layer"&&d.print_sequence_confirmed!=="by layer"))throw new Error("Résultat ou ordre d’impression non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";if(state.page==="slice")$("result").scrollIntoView({block:"start"});}
+  catch(e){$("slice-status").textContent="Tranchage bloqué : "+e.message;notice(e.message,true);
+    if(e.message.includes("collision en impression par objet")&&state.page==="slice")$("print-sequence").scrollIntoView({block:"center"});}
+
   finally{state.pending=false;updateButtons();overview();}
 });
 function badge(status){return text("span",statuses[status]||"Inconnu","badge "+(status==="sliced"?"ok":status==="error"||status==="interrupted"?"error":""));}
@@ -137,7 +188,8 @@ async function listJobs(){
         actions.append(download(gcodePath,"Plateau "+gc.plate));
         if(job.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:job.filename,plate:gc.plate,size:gc.size,machine:job.machine,job:job.id}));
       }
-      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      if(job.status==="sliced"&&jobGcodeSources(job).length)actions.append(gcodePreviewButton(jobGcodeSources(job)));
+      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;window.GcodePreview.reset();$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
       row.append(actions);root.append(row);
     }
     if(!d.items.length)root.append(text("p","Aucun tranchage sur cette page."));
@@ -151,7 +203,8 @@ async function listArchives(){
       const path="archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename);
       const plate=Number(/-plateau-(\d{2})\.gcode$/.exec(f.filename)?.[1])||1;
       actions.append(download(path,f.filename),transferButton({path,name:f.filename,plate,size:f.size}));
-    }row.append(info,actions);root.append(row);}
+    }const sources=a.files.map(f=>({label:f.filename,path:"archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename)+"/preview"}));
+    if(sources.length)actions.append(gcodePreviewButton(sources));row.append(info,actions);root.append(row);}
     if(!d.items.length)root.append(text("p","Aucune archive permanente. Activez la sauvegarde lors d’un tranchage."));
     pager("archives",d.total);
   }catch(e){root.replaceChildren(text("p",e.message,"muted"));}
@@ -161,7 +214,7 @@ function renderProfiles(){
   for(const m of state.machines){if(!m.machine.toLowerCase().includes(q))continue;matches++;const row=el("div","row"),info=el("div"),b=text("button","Utiliser","secondary");info.append(text("h3",m.model+" · "+m.nozzle+" mm"),text("p",m.process_count+" qualités · "+m.filament_count+" filaments · "+m.layer_height_min+"–"+m.layer_height_max+" mm"));b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}$("machine").value=m.machine;loadProfile();show("slice");});row.append(info,b);root.append(row);}
   if(!matches)root.append(text("p","Aucun profil correspondant."));
 }
-function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice")window.ModelPreview.resize();if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();if(page==="printers")loadPrinters();}
+function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="slice"){window.ModelPreview.resize();window.GcodePreview.resize();}if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();if(page==="printers")loadPrinters();}
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>show(tab.dataset.page));
 $("machine").addEventListener("change",loadProfile);$("search").addEventListener("input",renderProfiles);
 $("reload-jobs").addEventListener("click",listJobs);$("reload-archives").addEventListener("click",listArchives);
