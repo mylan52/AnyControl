@@ -1,3 +1,8 @@
+## 1.7.46-alpha
+- Slicer : intitulés permanents et lisibles en thème clair et sombre, valeurs des curseurs mises à jour en direct, profils personnalisés identifiés.
+- État des composants : utilise la même adresse automatique que le slicer, vérifie le service puis les profils authentifiés de la machine active, et affiche la version réelle du module.
+- Module 0.6.12-alpha : suffixe alpha aligné avec l’application, aucun changement de moteur ni de profils.
+
 ## 1.7.45-alpha
 - Notification persistante de surveillance et widget : l’état est traduit (« Au repos », « Impression en cours », etc.), sans progression artificielle au repos. Les règles de surveillance et les états bruts restent inchangés.
 - Statut LAN : vérifie toutes les imprimantes enregistrées en arrière-plan au démarrage (registre partagé par connexion, jamais de jeton LAN direct) ; résultats indépendants par appareil, relance manuelle globale et annulation des réponses obsolètes.
