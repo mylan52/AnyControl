@@ -1,7 +1,7 @@
-# Kobra X Remote - Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
+# Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
-Version actuelle : **0.6.16-alpha** (tableau des imprimantes détectées, visualisateur 3D, transfert G-code assisté et atelier web Ingress).
+Version actuelle : **0.6.17-alpha** (renommage du module en Any Slicer, atelier web, imprimantes détectées et tranchage inchangés).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -10,9 +10,13 @@ L’add-on 0.6.13-alpha expose les couples FDM machine/buse exacts installés, p
 
 > **Important :** le bouton ouvre la boîte de dialogue officielle d'ajout de dépôt Home Assistant. Le dépôt GitHub est public et peut être ajouté à la boutique Home Assistant. Si l'add-on reste installé localement depuis `/addons/kobra_slicer`, Home Assistant ne suit toutefois pas ses commits comme une installation issue de la boutique.
 
-## Atelier web Any Control (0.6.14-alpha)
+## Renommage à partir de 0.6.17-alpha
 
-Dans **Paramètres → Applications (modules complémentaires) → Kobra X Remote - Slicer**, ouvrir **Ouvrir l’interface Web** ; le panneau Any Control peut aussi être affiché dans la barre latérale. L’atelier utilise Ingress Home Assistant pour les administrateurs, sans jeton à recopier et sans ouverture de port Internet.
+L’ancien module « Kobra X Remote - Slicer » devient « Any Slicer ». Le slug `kobra_x_slicer`, le port 8098, la configuration, les chemins de stockage, les routes API et la compatibilité avec Any Control sont conservés. Une installation existante se met à jour normalement, sans désinstallation ni création d’un second module.
+
+## Atelier web Any Slicer (depuis 0.6.14-alpha)
+
+Dans **Paramètres → Applications (modules complémentaires) → Any Slicer**, ouvrir **Ouvrir l’interface Web** ; le panneau Any Slicer peut aussi être affiché dans la barre latérale. L’atelier utilise Ingress Home Assistant pour les administrateurs, sans jeton à recopier et sans ouverture de port Internet.
 
 - État du moteur, version, nombre de couples imprimante/buse disponibles, tâches actives et espace disque.
 - Import STL/3MF, choix exact imprimante/buse, qualité et filament, paramètres de tranchage, sauvegarde facultative ; téléchargement par plateau.
@@ -48,7 +52,7 @@ Installer le dossier comme add-on local :
 
 1. Copier le dossier complet `kobra_slicer` dans le dossier `/addons/` de Home Assistant, de façon à obtenir `/addons/kobra_slicer/config.yaml`, `Dockerfile`, `build.yaml`, `run.sh` et `server/main.py`.
 2. Dans Home Assistant, ouvrir **Paramètres → Add-ons → Boutique des add-ons**, puis utiliser le menu en haut à droite et **Recharger**.
-3. Ouvrir la section des add-ons locaux, sélectionner **Kobra X Remote - Slicer**, puis installer.
+3. Ouvrir la section des add-ons locaux, sélectionner **Any Slicer**, puis installer.
 4. Dans l’application Android, renseigner un jeton d’accès longue durée Home Assistant valide ; le slicer le vérifie auprès de l’API Core. L’ancien jeton propre au slicer n’est plus utilisé.
 5. Vérifier l’option `ha_api_url` dans les réglages de l’add-on (adresse Core de Home Assistant, par exemple `http://homeassistant:8123/api/` ou l’adresse LAN privée et le port réellement utilisés). L’ancienne adresse est conservée par défaut pour les installations existantes. Démarrer l'add-on. La première construction de l'image peut prendre un certain temps sur le Raspberry Pi 5.
 6. Depuis le téléphone connecté à Tailscale, renseigner l’adresse Tailscale de **votre** Home Assistant, avec le port `8098`, dans le champ URL du slicer.

@@ -11,6 +11,8 @@ try{
  const page=await browser.newPage({viewport:{width:1360,height:950},colorScheme:"light",acceptDownloads:true});
  const errors=[];page.on("pageerror",e=>errors.push(String(e)));
  await page.goto(base);
+ assert.equal(await page.title(),"Any Slicer · Atelier");
+ assert.equal(await page.locator(".eyebrow").innerText(),"ANY SLICER");
  await eventually(async()=>await page.locator("#machine-count").innerText()==="45");
  await eventually(async()=>await page.locator("#quality option").count()>0);
  await page.click('[data-page="printers"]');
