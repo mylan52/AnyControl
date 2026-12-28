@@ -733,10 +733,15 @@ class MainActivity : Activity() {
                 root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
                 val preheatMachine = expectedSlicerMachine()
                 val preheatModel = selectedModel?.id
-                root.addView(availableFeature("Préchauffage intelligent",
+                root.addView(availableFeature(maintenanceText("Préchauffage intelligent", "Smart preheating"),
                     SmartPreheatPolicy.canPrepare(preheatMachine) || SmartPreheatPolicy.supportsIdle(preheatModel) || SmartPreheatPolicy.canConfirmManual(preheatModel)) { showSmartPreheat() })
                 if (!SmartPreheatPolicy.supportsIdle(preheatModel) && SmartPreheatPolicy.canPrepare(preheatMachine))
-                    root.addView(label("Prépare les températures ou utilise les consignes Home Assistant au repos si tu as confirmé leur fonctionnement sur cette imprimante.", 11f, paletteMuted()))
+                    root.addView(label(maintenanceText("Prépare les températures ou utilise les consignes Home Assistant au repos si tu as confirmé leur fonctionnement sur cette imprimante.",
+                        "Prepare temperatures, or use Home Assistant setpoints at idle if you have confirmed they work on this printer."), 11f, paletteMuted()))
+                root.addView(availableFeature(maintenanceText("Débouchage de la buse", "Nozzle unclogging"),
+                    PrinterMaintenancePolicy.applicable(preheatModel)) { showNozzleMaintenance() })
+                root.addView(availableFeature(maintenanceText("Retirer une pièce oubliée", "Remove a forgotten print"),
+                    PrinterMaintenancePolicy.applicable(preheatModel)) { showPrintRemoval() })
                 root.addView(action("Plage silencieuse des notifications", false) { showQuietHoursPreferences() })
                 root.addView(availableFeature(
                     if (monitorActive && canMonitor) "Désactiver les alertes automatiques" else "Activer les alertes automatiques", canMonitor
@@ -9044,7 +9049,9 @@ class MainActivity : Activity() {
             "Caméra, zoom et captures" to "Caméra",
             "Slicer et modèles 3D" to "Slicer",
             "Apparence et surveillance" to "Réglages",
-            "Préchauffage intelligent" to "preheat",
+            maintenanceText("Préchauffage intelligent", "Smart preheating") to "preheat",
+            maintenanceText("Débouchage de la buse", "Nozzle unclogging") to "unclog",
+            maintenanceText("Retirer une pièce oubliée", "Remove a forgotten print") to "remove_print",
             "Historique et statistiques" to "history",
             "Galerie des captures" to "gallery"
         )
@@ -9071,6 +9078,8 @@ class MainActivity : Activity() {
             dialog.dismiss()
             when (entries.firstOrNull { it.first == selected }?.second) {
                 "preheat" -> showSmartPreheat()
+                "unclog" -> showNozzleMaintenance()
+                "remove_print" -> showPrintRemoval()
                 "history" -> showPrinterHistory()
                 "gallery" -> showCameraGallery()
                 else -> {
@@ -9085,110 +9094,329 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun maintenanceText(fr: String, en: String): String = if (appLanguage == "en") en else fr
+
+    private fun heatingDescription(heating: SmartPreheatPolicy.Heating, preset: SmartPreheatPolicy.Preset): String =
+        listOfNotNull(
+            if (heating.nozzle) maintenanceText("Buse", "Nozzle") + " ${preset.nozzle} °C" else null,
+            if (heating.bed) maintenanceText("Plateau", "Bed") + " ${preset.bed} °C" else null
+        ).joinToString(" · ")
+
+    private val maintenanceHeatBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun showSmartPreheat() {
         val profile = activePrinterProfile()
         val modelId = selectedPrinterModel()?.id
         val machine = expectedSlicerMachine()
         val connection = currentRefreshConnection()
         val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
-        // The target may be displayed as a candidate; a manual confirmation is required before dispatch.
-        val target = SmartPreheatPolicy.target(modelId, profile, manualConfirmed = manualCandidate)
         if (!SmartPreheatPolicy.canPrepare(machine) && !SmartPreheatPolicy.supportsIdle(modelId) && !manualCandidate) {
-            message("Aucun profil de tranchage ou de préchauffage exact pour ce modèle.")
-            return
+            message(maintenanceText("Aucun profil exact pour ce modèle.", "No exact profile for this model.")); return
         }
         val name = profile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
-        val compatible = SmartPreheatPolicy.supportsIdle(modelId)
+        val online = printerIsConnected && !isOfflineMode()
+        fun candidate(h: SmartPreheatPolicy.Heating) = SmartPreheatPolicy.target(modelId, profile, manualCandidate, h)
         fun sameSelection() = sameProfile(activePrinterProfile(), profile) && expectedSlicerMachine() == machine &&
             selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection
-        val explanation = when {
-            target == null -> "Les entités de température et d’état de cette imprimante ne sont pas confirmées. Détecte-les avant de préchauffer." + if (machine != null) " Tu peux déjà préparer le prochain tranchage." else ""
-            !printerIsConnected || isOfflineMode() -> "Imprimante hors ligne ou non vérifiée." + if (machine != null) " Tu peux préparer les températures sans lancer le préchauffage." else ""
-            !compatible -> "Le préchauffage au repos n’est pas officiellement confirmé pour ce modèle. Si tu as déjà réussi à chauffer cette imprimante au repos depuis Home Assistant, tu peux utiliser ces mêmes consignes. Un refus de Home Assistant arrêtera immédiatement l’action."
-            else -> "Préchauffage au repos compatible. L’imprimante et les limites seront vérifiées avant toute commande."
-        }
         val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
         val context = builder.context
         val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
-        SlicerSettingsViews.title(content, explanation, secondary = true)
-        SlicerSettingsViews.title(content, "Choisis le filament")
+        SlicerSettingsViews.title(content, maintenanceText(
+            "Choisis ce que tu veux chauffer. Seules les consignes choisies seront envoyées. Les autres restent inchangées.",
+            "Choose what to heat. Only selected setpoints will be sent; others stay unchanged."), secondary = true)
+        val heatingOptions = SmartPreheatPolicy.Heating.entries
+        val heatingIds = heatingOptions.map { View.generateViewId() }
+        val heatingOptionsView = android.widget.RadioGroup(context).apply { orientation = android.widget.RadioGroup.VERTICAL }
+        for ((i, h) in heatingOptions.withIndex()) heatingOptionsView.addView(android.widget.RadioButton(context).apply {
+            id = heatingIds[i]
+            text = when (h) {
+                SmartPreheatPolicy.Heating.NOZZLE -> maintenanceText("Buse seule", "Nozzle only")
+                SmartPreheatPolicy.Heating.BED -> maintenanceText("Plateau seul", "Bed only")
+                SmartPreheatPolicy.Heating.BOTH -> maintenanceText("Buse et plateau", "Nozzle and bed")
+            }
+        })
+        content.addView(heatingOptionsView)
+        SlicerSettingsViews.title(content, maintenanceText("Choisis le filament", "Choose filament"))
         val materials = android.widget.RadioGroup(context).apply { orientation = android.widget.RadioGroup.VERTICAL }
         val materialIds = SmartPreheatPolicy.presets.map { View.generateViewId() }
-        for ((index, preset) in SmartPreheatPolicy.presets.withIndex()) {
-            materials.addView(android.widget.RadioButton(context).apply {
-                id = materialIds[index]
-                text = "${preset.material} · buse ${preset.nozzle} °C / plateau ${preset.bed} °C"
-            })
-        }
+        for ((index, preset) in SmartPreheatPolicy.presets.withIndex()) materials.addView(android.widget.RadioButton(context).apply {
+            id = materialIds[index]; text = "${preset.material} · " + heatingDescription(SmartPreheatPolicy.Heating.BOTH, preset)
+        })
         materials.check(materialIds.first())
         content.addView(materials)
-        SlicerSettingsViews.title(content, "Valeurs indicatives : vérifie la bobine, le plateau et les limites de l’imprimante. Le profil de filament du slicer ne change pas.", secondary = true)
-        val manualConfirm = if (manualCandidate && target != null && printerIsConnected && !isOfflineMode()) {
-            CheckBox(context).apply {
-                text = "Je confirme avoir déjà chauffé cette imprimante au repos depuis Home Assistant (température réelle en hausse)."
-                isChecked = false
-                content.addView(this)
-            }
+        val detail = label("", 12f, paletteMuted())
+        content.addView(detail)
+        SlicerSettingsViews.title(content, maintenanceText(
+            "Valeurs indicatives : vérifie la bobine et les limites de l’imprimante. Le profil de filament reste inchangé.",
+            "Indicative temperatures: check the spool and printer limits. The filament profile is unchanged."), secondary = true)
+        val manualConfirm = if (manualCandidate && online) CheckBox(context).apply {
+            text = maintenanceText("J’ai déjà chauffé au repos cet élément avec les commandes Home Assistant de cette imprimante (température réelle en hausse).",
+                "I have already heated the selected element at idle on this printer using Home Assistant (actual temperature rose).")
+            isChecked = false
+            content.addView(this)
         } else null
-        val dialog = builder.setTitle("Préchauffage intelligent · $name")
-            .setView(ScrollView(context).apply { addView(content) }).setNegativeButton("Fermer", null)
-        if (machine != null) dialog.setNeutralButton("Préparer le tranchage") { _, _ ->
-            val preset = SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId)) ?: return@setNeutralButton
-            if (!sameSelection()) { message("Imprimante modifiée. Recommence."); return@setNeutralButton }
-            prefs.edit()
-                .putString(SlicerMachineProfiles.preferenceKey("slicer_nozzle_temperature", machine), preset.nozzle.toString())
-                .putString(SlicerMachineProfiles.preferenceKey("slicer_bed_temperature", machine), preset.bed.toString()).apply()
-            message("Températures enregistrées pour le prochain tranchage de $name. Aucun chauffage lancé.")
+        fun selected() = heatingOptions.getOrNull(heatingIds.indexOf(heatingOptionsView.checkedRadioButtonId))
+        fun chosenPreset() = SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId))
+        builder.setTitle(maintenanceText("Préchauffage intelligent", "Smart preheating") + " · $name")
+            .setView(ScrollView(context).apply { addView(content) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
+        if (machine != null) builder.setNeutralButton(maintenanceText("Préparer le tranchage", "Prepare slicing")) { _, _ ->
+            val h = selected() ?: return@setNeutralButton
+            val preset = chosenPreset() ?: return@setNeutralButton
+            if (!sameSelection()) { message(maintenanceText("Imprimante modifiée. Recommence.", "Printer changed. Try again.")); return@setNeutralButton }
+            prefs.edit().apply {
+                if (h.nozzle) putString(SlicerMachineProfiles.preferenceKey("slicer_nozzle_temperature", machine), preset.nozzle.toString())
+                if (h.bed) putString(SlicerMachineProfiles.preferenceKey("slicer_bed_temperature", machine), preset.bed.toString())
+            }.apply()
+            message(maintenanceText("Consigne(s) choisie(s) enregistrée(s). Aucun chauffage lancé.", "Selected setpoint(s) saved. No heating started."))
         }
-        if (target != null && profile != null && printerIsConnected && !isOfflineMode()) {
-            dialog.setPositiveButton(if (compatible) "Préchauffer" else "Préchauffer via HA") { _, _ ->
-                val manualConfirmed = manualConfirm?.isChecked == true
-                if (!SmartPreheatPolicy.canUseIdle(modelId, manualConfirmed)) return@setPositiveButton
-                val preset = SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId)) ?: return@setPositiveButton
-                if (!sameSelection() || !requirePrinterConnection()) return@setPositiveButton
-                android.app.AlertDialog.Builder(this).setTitle("Confirmer le préchauffage de $name")
-                    .setMessage("Chauffer la buse à ${preset.nozzle} °C et le plateau à ${preset.bed} °C ? Vérifie que l’imprimante est libre et surveillée.")
-                    .setNegativeButton("Annuler", null)
-                    .setPositiveButton("Préchauffer") { _, _ ->
-                        requestSensitiveCommandAccess {
-                            if (sameSelection() && requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection, manualConfirmed)
+        if (profile != null && online) builder.setPositiveButton(maintenanceText("Préchauffer", "Preheat")) { _, _ ->
+            val h = selected() ?: return@setPositiveButton
+            val target = candidate(h) ?: return@setPositiveButton
+            val manual = manualConfirm?.isChecked == true
+            val preset = chosenPreset() ?: return@setPositiveButton
+            if (!SmartPreheatPolicy.canUseIdle(modelId, manual) || !sameSelection() || !requirePrinterConnection()) return@setPositiveButton
+            android.app.AlertDialog.Builder(this)
+                .setTitle(maintenanceText("Confirmer le préchauffage de ", "Confirm preheating of ") + name)
+                .setMessage(heatingDescription(h, preset) + "\n\n" + maintenanceText(
+                    "Vérifie que la machine est libre et surveillée. Seules les consignes affichées seront modifiées.",
+                    "Ensure the printer is clear and supervised. Only the displayed setpoints will be changed."))
+                .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
+                .setPositiveButton(maintenanceText("Préchauffer", "Preheat")) { _, _ ->
+                    requestSensitiveCommandAccess {
+                        if (sameSelection() && requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection, manual, h)
+                    }
+                }.show()
+        }
+        val shown = builder.create()
+        shown.show()
+        fun update() {
+            val h = selected()
+            val preset = chosenPreset()
+            detail.text = when {
+                h == null -> maintenanceText("Sélectionne un élément.", "Select an element.")
+                !online -> maintenanceText("Imprimante hors ligne : préparation du tranchage uniquement.", "Printer offline: prepare slicing only.")
+                candidate(h) == null -> maintenanceText("Entité(s) choisie(s) non confirmée(s). Détecte-les avant de chauffer.", "Selected entities unverified. Detect them before heating.")
+                else -> preset?.let { heatingDescription(h, it) }.orEmpty()
+            }
+            shown.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.isEnabled = h != null && machine != null
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = h != null &&
+                candidate(h) != null && SmartPreheatPolicy.canUseIdle(modelId, manualConfirm?.isChecked == true)
+        }
+        heatingOptionsView.setOnCheckedChangeListener { _, _ -> manualConfirm?.isChecked = false; update() }
+        materials.setOnCheckedChangeListener { _, _ -> update() }
+        manualConfirm?.setOnCheckedChangeListener { _, _ -> update() }
+        update()
+    }
+
+    private fun showNozzleMaintenance() {
+        val profile = activePrinterProfile()
+        val modelId = selectedPrinterModel()?.id
+        val connection = currentRefreshConnection()
+        if (!PrinterMaintenancePolicy.applicable(modelId)) {
+            message(maintenanceText("Disponible uniquement pour une imprimante FDM identifiée.", "Available only for an identified FDM printer.")); return
+        }
+        val name = profile?.optString("name").orEmpty().ifBlank { "Anycubic" }
+        val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
+        val target = SmartPreheatPolicy.target(modelId, profile, manualCandidate, SmartPreheatPolicy.Heating.NOZZLE)
+        val sensor = profile?.let { mappedEntity(it, "nozzle") }
+        val available = target != null && sensor != null && profile != null && printerIsConnected && !isOfflineMode()
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        SlicerSettingsViews.title(panel, maintenanceText("Assistance manuelle, sans extrusion ni mouvement automatique.", "Manual assistance, no automatic extrusion or movement."), secondary = true)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "1. Vérifie le trajet du filament, le ventilateur du dissipateur (hotend), le ventilateur de pièce et la sonde de température. Si l’un est défectueux ou une alarme apparaît, ne chauffe pas.",
+            "1. Check the filament path, hotend heatsink fan, part cooling fan and temperature sensor. If any is faulty or an alarm appears, do not heat."))
+        val options = listOf(maintenanceText("Filament inconnu / mélangé", "Unknown / mixed filament")) + PrinterMaintenancePolicy.materials.map { it.name }
+        val spinner = Spinner(context).apply {
+            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options)
+        }
+        panel.addView(spinner)
+        val guidance = label("", 13f, paletteText()); panel.addView(guidance)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "2. Suis la procédure officielle de ton modèle pour retirer le filament. Ne force pas et ne touche jamais la buse chaude. Si l’obstruction persiste, arrête, laisse refroidir et contacte l’assistance.",
+            "2. Follow your model's official filament removal procedure. Never force it or touch a hot nozzle. If still blocked, stop, let it cool and contact support."))
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "3. Après l’intervention, annule la chauffe depuis l’écran de l’imprimante et laisse-la refroidir. L’app ne lance aucun nettoyage automatique.",
+            "3. After the procedure, cancel heating from the printer screen and let it cool. The app does not run automatic cleaning."))
+        val safety = CheckBox(context).apply {
+            text = maintenanceText("Filament identifié, température permise par la bobine et l’imprimante, ventilateurs et sonde fonctionnels, aucune anomalie, je reste à côté.",
+                "Known filament, spool and printer permit temperature, fans and sensor working, no fault, I will remain beside the printer.")
+            panel.addView(this)
+        }
+        val manual = if (manualCandidate) CheckBox(context).apply {
+            text = maintenanceText("J’ai déjà chauffé la buse de cette imprimante au repos via Home Assistant.",
+                "I have already heated this printer's nozzle at idle using Home Assistant."); panel.addView(this)
+        } else null
+        if (!available) SlicerSettingsViews.title(panel, maintenanceText(
+            "Chauffage indisponible : vérifie la connexion et les entités de la buse et d’état.", "Heating unavailable: check connection and nozzle/status entities."), secondary = true)
+        fun material() = PrinterMaintenancePolicy.materials.getOrNull(spinner.selectedItemPosition - 1)
+        builder.setTitle(maintenanceText("Débouchage de la buse", "Nozzle unclogging") + " · $name")
+            .setView(ScrollView(context).apply { addView(panel) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
+        if (available && profile != null && target != null && sensor != null) builder.setPositiveButton(maintenanceText("Chauffer la buse", "Heat nozzle")) { _, _ ->
+            val m = material() ?: return@setPositiveButton
+            val confirmed = manual?.isChecked == true
+            if (!safety.isChecked || !SmartPreheatPolicy.canUseIdle(modelId, confirmed) ||
+                !sameProfile(activePrinterProfile(), profile) || selectedPrinterModel()?.id != modelId ||
+                currentRefreshConnection() != connection || !requirePrinterConnection()) return@setPositiveButton
+            android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Confirmer : buse seule", "Confirm: nozzle only"))
+                .setMessage("$name · ${m.name} · ${m.suggested} °C\n\n" + maintenanceText(
+                    "Le plateau reste inchangé. Aucun mouvement ni extrusion. Surveille la température réelle et annule la chauffe en cas d’anomalie.",
+                    "Bed unchanged. No movement or extrusion. Monitor actual temperature and cancel heating if anything is abnormal."))
+                .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
+                .setPositiveButton(maintenanceText("Chauffer", "Heat")) { _, _ ->
+                    requestSensitiveCommandAccess {
+                        if (sameProfile(activePrinterProfile(), profile) && currentRefreshConnection() == connection &&
+                            selectedPrinterModel()?.id == modelId && requirePrinterConnection())
+                            applySmartPreheat(profile, modelId, target, SmartPreheatPolicy.Preset(m.name, m.suggested, 0), connection,
+                                confirmed, SmartPreheatPolicy.Heating.NOZZLE, m, sensor)
+                    }
+                }.show()
+        }
+        val shown = builder.create(); shown.show()
+        fun update() {
+            val m = material()
+            guidance.text = if (m == null) maintenanceText("Ne chauffe pas un filament inconnu. Identifie-le d’abord.", "Do not heat unknown filament. Identify it first.")
+                else "${m.name} · ${m.normalRange.first}–${m.normalRange.last} °C · " + maintenanceText("suggestion : ", "suggested: ") + "${m.suggested} °C"
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = available && m != null && safety.isChecked &&
+                SmartPreheatPolicy.canUseIdle(modelId, manual?.isChecked == true)
+        }
+        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { safety.isChecked = false; update() }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) { update() }
+        }
+        safety.setOnCheckedChangeListener { _, _ -> update() }
+        manual?.setOnCheckedChangeListener { _, _ -> update() }
+        update()
+    }
+
+    private fun showPrintRemoval() {
+        val profile = activePrinterProfile()
+        val modelId = selectedPrinterModel()?.id
+        if (!PrinterMaintenancePolicy.applicable(modelId)) {
+            message(maintenanceText("Disponible uniquement pour une imprimante FDM identifiée.", "Available only for an identified FDM printer.")); return
+        }
+        val connection = currentRefreshConnection()
+        val target = PrinterMaintenancePolicy.coolingTarget(modelId, profile)
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        SlicerSettingsViews.title(panel, maintenanceText("Ne réchauffe pas une pièce de matière inconnue. Aucun mouvement, raclage ou chauffage n’est envoyé.", "Do not reheat an unknown material. No motion, scraping or heating is sent."), secondary = true)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "1. Annule les consignes de chauffe sur l’écran de la machine, laisse le refroidissement se terminer et vérifie que la machine est au repos. Vérifie les températures ci-dessous.",
+            "1. Cancel heating setpoints on the printer screen; let cooling finish and ensure the printer is idle. Check temperatures below."))
+        val status = label(maintenanceText("Températures non vérifiées", "Temperatures not checked"), 14f, paletteText()); panel.addView(status)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "2. Attends que la buse ET le plateau soient à température ambiante. Éteins l’imprimante. Si le plateau est amovible et flexible selon le constructeur, retire-le puis fléchis-le doucement loin de la machine. N’essaie pas de décoller une pièce en forçant.",
+            "2. Wait until BOTH nozzle and bed are at room temperature. Switch off the printer. If the manufacturer specifies a removable flexible plate, remove it and gently flex away from the printer. Do not force a stuck print."))
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "3. Vérifie l’absence de résidus, nettoie selon le manuel, puis remets la plaque bien à plat et alignée sur ses repères.",
+            "3. Check for residue, clean according to the manual, and reinstall the plate flat and aligned with its locating marks."))
+        builder.setTitle(maintenanceText("Retirer une pièce oubliée", "Remove a forgotten print"))
+            .setView(ScrollView(context).apply { addView(panel) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
+        if (profile != null && target != null) builder.setPositiveButton(maintenanceText("Vérifier", "Check"), null)
+        val shown = builder.create()
+        shown.show()
+        if (profile == null || target == null) {
+            status.text = maintenanceText("Entités manquantes : vérification impossible. Détecte-les dans le profil ou consulte l’écran de la machine.", "Missing entities: cannot verify. Detect them in the profile or check the printer screen.")
+            return
+        }
+        val button = shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+        fun stillCurrent() = !isFinishing && !isDestroyed && !tileSelection.isPending && !isOfflineMode() &&
+            printerIsConnected && verifiedRefreshConnection == connection && currentRefreshConnection() == connection &&
+            sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId
+        fun check() {
+            if (!stillCurrent()) { status.text = maintenanceText("Imprimante hors ligne ou profil modifié. Vérification bloquée.", "Printer offline or profile changed. Check blocked."); return }
+            button.isEnabled = false
+            status.text = maintenanceText("Lecture des températures et de l’état…", "Reading temperatures and status…")
+            // All operations in this assistant are GET/read-only.
+            thread {
+                val result = runCatching {
+                    val client = http.newBuilder().retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
+                    val registry = HomeAssistantRegistry.read(client, profile.optString("ha_host"), profile.optString("ha_token"))
+                    if (!PrinterMaintenancePolicy.verifiedCooling(modelId, target, registry)) throw IOException("Unverified entities")
+                    PrinterMaintenancePolicy.coolingStatus(target, { entity ->
+                        if (!stillCurrent()) throw IOException("Profile changed")
+                        client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                            if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+                            JSONObject(it.body?.string().orEmpty())
                         }
-                    }.show()
+                    }, ::stillCurrent)
+                }
+                runOnUiThread {
+                    if (!shown.isShowing || isFinishing || isDestroyed) return@runOnUiThread
+                    button.isEnabled = true
+                    val observation = result.getOrNull()
+                    if (!stillCurrent() || observation == null) {
+                        status.text = maintenanceText("État ou températures non confirmés : ne retire pas la pièce.", "Status or temperatures unverified: do not remove the print.")
+                        return@runOnUiThread
+                    }
+                    val indication = when (observation.status) {
+                        PrinterMaintenancePolicy.CoolingStatus.COOL -> maintenanceText("Températures basses et consignes à zéro. Confirme à la machine qu’elle est entièrement refroidie puis éteins-la.", "Low readings and zero setpoints. Confirm the whole printer is cool, then switch it off.")
+                        PrinterMaintenancePolicy.CoolingStatus.WAIT -> maintenanceText("Attends le refroidissement complet.", "Wait until fully cooled.")
+                        PrinterMaintenancePolicy.CoolingStatus.HEATING_ENABLED -> maintenanceText("Une chauffe reste active. Annule-la sur la machine puis attends.", "A heating setpoint is still active. Cancel it on the printer, then wait.")
+                        PrinterMaintenancePolicy.CoolingStatus.NOT_IDLE -> maintenanceText("Imprimante non confirmée au repos. Ne retire pas la pièce.", "Printer not verified idle. Do not remove the print.")
+                        PrinterMaintenancePolicy.CoolingStatus.UNKNOWN -> maintenanceText("Températures inconnues. Ne retire pas la pièce.", "Unknown temperatures. Do not remove the print.")
+                    }
+                    fun fmt(v: Double?) = v?.let { String.format(java.util.Locale.getDefault(), "%.1f °C", it) } ?: "—"
+                    status.text = indication + "\n" + maintenanceText("Mesure / consigne", "Actual / setpoint") + "\n" + maintenanceText("Buse", "Nozzle") + ": " + fmt(observation.nozzle) +
+                        " / " + fmt(observation.nozzleTarget) + "\n" + maintenanceText("Plateau", "Bed") + ": " + fmt(observation.bed) + " / " + fmt(observation.bedTarget)
+                }
             }
         }
-        val shown = dialog.create()
-        shown.show()
-        manualConfirm?.let { checkbox -> SlicerSettingsViews.requireConfirmation(shown, checkbox) }
+        button.setOnClickListener { check() }; check()
     }
 
     private fun applySmartPreheat(profile: JSONObject, modelId: String?, target: SmartPreheatPolicy.Target,
-                                  preset: SmartPreheatPolicy.Preset, connection: RefreshConnection, manualConfirmed: Boolean) {
+                                  preset: SmartPreheatPolicy.Preset, connection: RefreshConnection, manualConfirmed: Boolean,
+                                  heating: SmartPreheatPolicy.Heating,
+                                  material: PrinterMaintenancePolicy.Material? = null, nozzleSensor: String? = null) {
         fun stillCurrent() = !isFinishing && !isDestroyed && !tileSelection.isPending && !isOfflineMode() &&
             printerIsConnected && verifiedRefreshConnection == connection && currentRefreshConnection() == connection &&
             sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId
         if (!stillCurrent()) return
-        message("Vérification de l’imprimante avant préchauffage…")
+        if (!maintenanceHeatBusy.compareAndSet(false, true)) {
+            message(maintenanceText("Une chauffe est déjà en cours de vérification.", "A heating request is already being checked.")); return
+        }
+        message(maintenanceText("Vérification de l’imprimante avant chauffage…", "Checking printer before heating…"))
         thread {
             try {
                 val client = http.newBuilder().retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
                 val registry = HomeAssistantRegistry.read(client, profile.optString("ha_host"), profile.optString("ha_token"))
-                if (!SmartPreheatPolicy.verified(modelId, target, registry, manualConfirmed)) throw IOException("Modèle, intégration ou entités non confirmés.")
-                SmartPreheatPolicy.apply(preset, target, readState = { entity ->
-                    if (!stillCurrent()) throw IOException("Profil modifié.")
-                    client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
-                        if (!it.isSuccessful) throw IOException("État non disponible (HTTP ${it.code}).")
+                if (!SmartPreheatPolicy.verified(modelId, target, registry, manualConfirmed, heating)) throw IOException("Unverified model or entities")
+                fun read(entity: String): JSONObject {
+                    if (!stillCurrent()) throw IOException("Profile changed")
+                    return client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                        if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
                         JSONObject(it.body?.string().orEmpty())
                     }
-                }, stillCurrent = ::stillCurrent, write = { entity, value ->
+                }
+                if (material != null && (heating != SmartPreheatPolicy.Heating.NOZZLE || nozzleSensor == null ||
+                    !PrinterMaintenancePolicy.verifiedNozzleSensor(modelId, target, nozzleSensor, registry) ||
+                    !PrinterMaintenancePolicy.normalForAssistedHeating(material, read(nozzleSensor), preset.nozzle)))
+                    throw IOException("Unverified nozzle temperature or material")
+                SmartPreheatPolicy.apply(preset, target, readState = ::read, stillCurrent = ::stillCurrent, write = { entity, value ->
+                    if (material != null) {
+                        if (nozzleSensor == null || !PrinterMaintenancePolicy.normalForAssistedHeating(material, read(nozzleSensor), value))
+                            throw IOException("Nozzle temperature inconsistent")
+                        if (read(target.printing).optString("state") != "off" ||
+                            !SmartPreheatPolicy.idle(read(target.status).optString("state"))) throw IOException("Printer not idle")
+                    }
+                    if (!stillCurrent()) throw IOException("Profile changed")
                     val payload = JSONObject().put("entity_id", entity).put("value", value)
                     client.newCall(profileRequest(profile, "/api/services/number/set_value", payload)).execute().use {
-                        if (!it.isSuccessful) throw IOException("Home Assistant a refusé la consigne (HTTP ${it.code}).")
+                        if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code}")
                     }
-                })
-                runOnUiThread { if (stillCurrent()) { message("Consignes acceptées par Home Assistant. Vérifie les températures réelles sur l’imprimante."); refresh() } }
+                }, heating = heating)
+                runOnUiThread { if (stillCurrent()) {
+                    message(maintenanceText("Consigne(s) acceptée(s) par Home Assistant. Surveille la température réelle sur l’imprimante.",
+                        "Setpoint(s) accepted by Home Assistant. Monitor actual temperature on the printer.")); refresh()
+                } }
             } catch (e: Exception) {
-                runOnUiThread { if (!isFinishing && !isDestroyed) message("Préchauffage : ${e.message ?: "non confirmé"}") }
-            }
+                runOnUiThread { if (!isFinishing && !isDestroyed) message(maintenanceText(
+                    "Chauffage interrompu ou non confirmé. Vérifie les consignes sur l’imprimante ; aucune relance automatique.",
+                    "Heating interrupted or unverified. Check setpoints on the printer; no automatic retry.")) }
+            } finally { maintenanceHeatBusy.set(false) }
         }
     }
 
