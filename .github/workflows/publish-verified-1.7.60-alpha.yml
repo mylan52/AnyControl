@@ -1,0 +1,59 @@
+name: Publish verified Any Control 1.7.60-alpha
+on:
+  push:
+    branches: [dot/publish-1.7.60-alpha]
+    paths: ['.github/workflows/publish-verified-1.7.60-alpha.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'mylan52/AnyControl'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish previously validated APK (no build)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: d5e56c8924b98624f789be66cc3a3319b5c6a042
+          SOURCE_RUN: '52405957250'
+          EXPECTED_APK_SHA: 59bb0d2bb99cbec782ee9a0d74fed214765837b9399878c21de10193a31e3d98
+          RELEASE_TAG: v1.7.60-alpha
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.7.59-alpha
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          mkdir -p dist
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name KobraXRemote-debug-apk --dir dist
+          test -s dist/app-debug.apk
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/app-debug.apk | sha256sum --check
+          mv dist/app-debug.apk dist/AnyRemote-1.7.60-alpha.apk
+          (cd dist && sha256sum AnyRemote-1.7.60-alpha.apk > AnyRemote-1.7.60-alpha.apk.sha256)
+          cat > dist/notes.md <<'NOTES'
+          ## Any Control 1.7.60-alpha
+          - Import automatique des heures cumulées Home Assistant pour chaque imprimante associée, depuis le menu Maintenance.
+          - Sources séparées et validées ; synchronisation au démarrage, au premier plan et en surveillance active.
+          - Les heures locales déjà comptabilisées sont conservées si elles dépassent le total serveur ; aucune addition d’un même travail aux deux compteurs.
+          - Les sources cumulatives natives ou explicitement configurées dans Home Assistant sont acceptées ; les durées restantes, mensuelles, erronées ou restaurées ne sont pas cumulées.
+          - 53 tests JVM ciblés, tests Android (dont persistance isolée des compteurs), lint, compilation CI et certificat historique vérifiés. Aucun essai physique ni installation sur téléphone.
+          - Any Slicer 0.6.24-alpha reste inchangé. Mettre uniquement l’APK à jour.
+
+          EN: per-printer cumulative read-only Home Assistant hours sync, absolute readings and independent local ledgers, with invalid/ambiguous data rejected.
+          Code : https://github.com/mylan52/AnyControl/pull/59
+          Compilation : https://github.com/mylan52/AnyControl/actions/runs/52405957250
+          NOTES
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" \
+            --title "Any Control 1.7.60-alpha" --notes-file dist/notes.md --latest \
+            dist/AnyRemote-1.7.60-alpha.apk dist/AnyRemote-1.7.60-alpha.apk.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)" = "$SOURCE_COMMIT"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name as $tag | select(.draft == false and .prerelease == false) | $tag' | grep -Fx "$RELEASE_TAG"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'AnyRemote-1.7.60-alpha.apk' --dir dist/verified
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/verified/AnyRemote-1.7.60-alpha.apk | sha256sum --check
