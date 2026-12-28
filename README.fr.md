@@ -20,7 +20,7 @@
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
 
-> **Dernières versions alpha :** [Any Control 1.7.52-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.52-alpha) et **Any Slicer 0.6.17-alpha**. Installer l’APK depuis les Releases ou vérifier les mises à jour dans l’application. Dépôt renommé en AnyControl, avec le même identifiant et le même historique. Conserver l’entrée actuelle de la boutique Home Assistant pour les installations existantes (ancienne URL Git redirigée) ; utiliser la nouvelle URL pour une nouvelle installation. Le tag de publication identifie le code Android ; l’add-on est distribué depuis la branche main du dépôt.
+> **Dernières versions alpha :** [Any Control 1.7.53-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.53-alpha) et **Any Slicer 0.6.17-alpha**. Installer l’APK depuis les Releases ou vérifier les mises à jour dans l’application. Dépôt renommé en AnyControl, avec le même identifiant et le même historique. Conserver l’entrée actuelle de la boutique Home Assistant pour les installations existantes (ancienne URL Git redirigée) ; utiliser la nouvelle URL pour une nouvelle installation. Le tag de publication identifie le code Android ; l’add-on est distribué depuis la branche main du dépôt.
 >
 > **Fonctionnement actuel :** connexion Home Assistant unique pour toutes les imprimantes, tranchage local OrcaSlicer, atelier web, aperçus 3D et G-code et fonctions d’impression compatibles. La télémétrie LAN directe Anycubic reste désactivée. Le transfert dépend de l’imprimante et de l’intégration vérifiées.
 
@@ -76,6 +76,7 @@ Le dépôt contient l'application Android et l'add-on situé dans `kobra_slicer/
 - Lecteur G-code passif avec navigation par couche, simulation et affichage séparé des supports.
 - Export G-code et transfert conditionnel via une intégration compatible vérifiée, après confirmation explicite ; les destinations non vérifiées restent bloquées.
 - Widgets de statut imprimante, thèmes clair/sombre, disposition tablette et notifications facultatives en arrière-plan.
+- Détection automatique de la caméra et de l’éclairage caméra par association exacte de l’appareil Home Assistant ; les candidats ambigus nécessitent une confirmation.
 - Aperçu des caméras Home Assistant, instantanés, timelapse GIF local et galerie.
 - Analyse caméra informative facultative avec un modèle de vision Ollama hébergé localement ; l'IA ne commande jamais l'imprimante.
 - Historique local des événements, échantillons de température, estimations et export JSON.

@@ -20,7 +20,7 @@
 
 [![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
 
-> **Latest alpha pair:** [Any Control 1.7.52-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.52-alpha) and **Any Slicer 0.6.17-alpha**. Install the APK from Releases or check for updates inside the app. The repository has been renamed to AnyControl; its identity, releases and history are unchanged. Existing Home Assistant store installations should keep their current repository entry (the original Git URL redirects); use the new URL for fresh installs. The release tag identifies the Android source; the add-on is distributed from the repository's main branch.
+> **Latest alpha pair:** [Any Control 1.7.53-alpha](https://github.com/mylan52/AnyControl/releases/tag/v1.7.53-alpha) and **Any Slicer 0.6.17-alpha**. Install the APK from Releases or check for updates inside the app. The repository has been renamed to AnyControl; its identity, releases and history are unchanged. Existing Home Assistant store installations should keep their current repository entry (the original Git URL redirects); use the new URL for fresh installs. The release tag identifies the Android source; the add-on is distributed from the repository's main branch.
 >
 > **Current scope:** one Home Assistant connection for all printers, local OrcaSlicer slicing, browser-based workshop, model and G-code previews, and supported printer workflows. Direct Anycubic LAN telemetry remains disabled. Upload and printing capabilities depend on the verified printer and integration; not all models support transfer.
 
@@ -76,6 +76,7 @@ The repository contains the Android application and the `kobra_slicer/` add-on. 
 - Provides a passive G-code viewer with layer navigation, simulation and separate support display.
 - Provides G-code export and conditional transfer through a verified compatible integration, with explicit confirmation; unverified targets remain blocked.
 - Provides printer status widgets, dark/light themes, tablet layout and optional background notifications.
+- Automatic printer camera and camera-light discovery using the exact Home Assistant device association; ambiguous candidates require confirmation.
 - Supports configurable Home Assistant camera previews, snapshots, local GIF timelapses and a local gallery.
 - Can optionally use a locally hosted Ollama vision model for informational camera analysis; AI output never controls the printer.
 - Keeps local print-event history, temperature samples, estimates and JSON export.
