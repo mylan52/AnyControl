@@ -693,21 +693,20 @@ class MainActivity : Activity() {
                 ) { toggleMonitoring() })
                 root.addView(label("La surveillance utilise un service Android au premier plan et continue en arrière-plan. Android 15 limite ce type de service à 6 h par période de 24 h ; si le système l’arrête, rouvre l'application pour réactiver la surveillance.", 11f, Color.LTGRAY))
             }
-            addDashboardSection("lan", "SURVEILLANCE LAN DIRECTE") {
-                root.addView(label("SURVEILLANCE LAN DIRECTE — LECTURE SEULE", 15f, Color.CYAN, true))
+            addDashboardSection("lan", "STATUT LAN") {
+                val english = appLanguage == "en"
                 printerLanText = label(
-                    "Statut LAN direct désactivé par sécurité : le bootstrap Anycubic transmet actuellement un jeton en HTTP non chiffré. Aucun contact avec l'imprimante.",
-                    14f,
-                    Color.WHITE
+                    if (english) "Local network: not checked" else "Réseau local : non vérifié",
+                    14f, paletteText()
                 )
                 root.addView(printerLanText)
-                root.addView(action("Pourquoi le statut LAN direct est désactivé ?", false) {
-                    message("Le bootstrap Anycubic /info → /ctrl utilise HTTP non chiffré. Le certificat MQTT ne protège pas cet échange. Aucun appel n'est envoyé à l'imprimante.")
+                root.addView(action(if (english) "Refresh LAN status" else "Actualiser le statut LAN", false) {
+                    refreshPrinterStatus()
                 })
                 root.addView(label(
-                    "Le certificat client seul ne sécurise pas le bootstrap HTTP. Le statut restera bloqué tant qu'un échange initial chiffré et authentifié n'aura pas été vérifié.",
-                    12f,
-                    Color.LTGRAY
+                    if (english) "Read-only: checks the printer's local port and the Anycubic Home Assistant integration separately. Direct MQTT telemetry remains disabled; no LAN token is requested."
+                    else "Lecture seule : vérifie séparément le port réseau de l’imprimante et son état via l’intégration Anycubic Home Assistant. La télémétrie MQTT directe reste désactivée ; aucun jeton LAN n’est demandé.",
+                    12f, paletteMuted()
                 ))
             }
         }
@@ -4152,96 +4151,59 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * Interroge uniquement l'API de télémétrie LAN du slicer.
-     * Aucun endpoint de commande ou d'impression n'est appelé ici.
-     */
+    /** Diagnostic direct TCP, sans requête HTTP/MQTT vers l'imprimante.
+     * L'état détaillé reste fourni par le capteur Anycubic local de HA. */
+    private var lanStatusInFlight: TextView? = null
+
     private fun refreshPrinterStatus() {
-        if (isOfflineMode()) { message("Mode hors ligne : statut LAN non actualisé."); return }
-        if (!::printerLanText.isInitialized) return
-
-        val base = (prefs.getString("slicer_url", "http://100.119.86.121:8098") ?: "").trimEnd('/')
-        val apiToken = prefs.getString("token", "") ?: ""
-        if (base.isBlank() || apiToken.isBlank()) {
-            printerLanText.text = "Configure d'abord l'adresse et le jeton API dans « Trancher un STL / 3MF »."
+        if (!::printerLanText.isInitialized || tileSelection.isPending) return
+        val view = printerLanText
+        val english = appLanguage == "en"
+        fun wording(fr: String, en: String) = if (english) en else fr
+        if (isOfflineMode()) {
+            view.text = wording("Mode hors ligne : statut LAN non vérifié.", "Offline mode: LAN status not checked.")
             return
         }
-        if (!isAllowedSlicerUrl(base)) {
-            printerLanText.text = "URL refusée : réseau privé ou Tailscale requis sur le port 8098."
+        val profile = activePrinterProfile()
+        val deviceId = profile?.optString("ha_device_id").orEmpty()
+        if (profile == null || deviceId.isBlank()) {
+            view.text = wording("Associe d’abord l’imprimante à Home Assistant avec « Détecter automatiquement les entités ».","First link the printer to Home Assistant using automatic entity detection.")
             return
         }
-
-        printerLanText.text = "Interrogation du statut LAN… (lecture seule)"
+        val base = profile.optString("ha_host").trimEnd('/')
+        val token = profile.optString("ha_token")
+        val expectedModel = profile.optString("model_name").ifBlank { selectedPrinterModel()?.name.orEmpty() }
+        val statusId = mappedEntity(profile, "status").orEmpty()
+        if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) {
+            view.text = wording("Configuration Home Assistant manquante.", "Home Assistant configuration missing.")
+            return
+        }
+        if (lanStatusInFlight === view) return
+        lanStatusInFlight = view
+        view.text = wording("Vérification du réseau local…", "Checking local network…")
+        fun current() = !tileSelection.isPending && !isOfflineMode() && sameProfile(activePrinterProfile(), profile)
         thread {
-            try {
-                val monitorRequest = Request.Builder()
-                    .url("$base/api/printer/status")
-                    .header("Authorization", "Bearer $apiToken")
-                    .header("Accept", "application/json")
-                    .get()
-                    .build()
-
-                val response = slicerHttp.newCall(monitorRequest).execute()
-                val raw = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    val detail = try {
-                        JSONObject(raw).optString("detail", "Réponse API invalide.")
-                    } catch (_: Exception) {
-                        "Réponse API invalide."
+            val result = try {
+                val registry = HomeAssistantRegistry.read(http, base, token)
+                val target = PrinterLanStatus.resolve(registry, deviceId, expectedModel, statusId)
+                    ?: throw IOException(wording("Association Anycubic ou capteur d’état non confirmé.", "Anycubic association or status sensor not confirmed."))
+                if (!current()) throw IOException("Profil modifié.")
+                val direct = PrinterLanStatus.probe(target.address)
+                if (!current()) throw IOException("Profil modifié.")
+                val state = try {
+                    http.newCall(profileRequest(profile, "/api/states/${target.statusEntity}")).execute().use { response ->
+                        if (!response.isSuccessful) null else PrinterLanStatus.reportedState(JSONObject(response.body?.string().orEmpty()), target.statusEntity)
                     }
-                    throw IOException("API ${response.code} : $detail")
-                }
-
-                val data = JSONObject(raw)
-                val connected = data.optBoolean("connected", false)
-                val progressValue = data.opt("progress")?.toString()?.takeIf {
-                    it != "null" && it.isNotBlank()
-                } ?: "—"
-                val nozzle = data.opt("nozzle_temp")?.toString()?.takeIf { it != "null" } ?: "—"
-                val nozzleTarget = data.opt("nozzle_target")?.toString()?.takeIf { it != "null" } ?: "—"
-                val bed = data.opt("bed_temp")?.toString()?.takeIf { it != "null" } ?: "—"
-                val bedTarget = data.opt("bed_target")?.toString()?.takeIf { it != "null" } ?: "—"
-                val firmware = data.optString("firmware", "—").ifBlank { "—" }
-                val state = data.optString("state", "inconnu")
-                val filename = data.optString("filename", "—").ifBlank { "—" }
-
-                val summary = buildString {
-                    append(if (connected) "LAN : connecté" else "LAN : non connecté")
-                    append("\nModèle : ")
-                    append(data.optString("model", "Anycubic Kobra X"))
-                    append("\nFirmware : ")
-                    append(firmware)
-                    append("\nÉtat : ")
-                    append(state)
-                    append("\nProgression : ")
-                    append(progressValue)
-                    append("\nBuse : ")
-                    append(nozzle)
-                    append(" / ")
-                    append(nozzleTarget)
-                    append(" °C")
-                    append("\nPlateau : ")
-                    append(bed)
-                    append(" / ")
-                    append(bedTarget)
-                    append(" °C")
-                    append("\nFichier : ")
-                    append(filename)
-                    data.optString("error").takeIf { it.isNotBlank() && it != "null" }?.let {
-                        append("\nInformation : ")
-                        append(it)
-                    }
-                }
-
-                runOnUiThread {
-                    printerLanText.text = summary
-                    message(if (connected) "Statut LAN Kobra X actualisé." else "Statut reçu, connexion LAN non confirmée.")
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    printerLanText.text = "Statut LAN indisponible : ${e.message}\nSi l'imprimante est éteinte, ce résultat est normal. Aucun ordre n'a été envoyé."
-                    message("Lecture LAN impossible.")
-                }
+                } catch (_: Exception) { null }
+                PrinterLanStatus.describe(target.address, direct, state, english)
+            } catch (_: Exception) {
+                wording("Statut LAN non vérifié : vérifie l’association et la connexion Home Assistant.",
+                    "LAN status not checked: verify the Home Assistant association and connection.")
+            }
+            runOnUiThread {
+                if (lanStatusInFlight === view) lanStatusInFlight = null
+                if (isFinishing || isDestroyed || printerLanText !== view || !current()) return@runOnUiThread
+                view.text = result
             }
         }
     }

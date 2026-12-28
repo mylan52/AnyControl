@@ -8,7 +8,7 @@ object PrinterEntityDiscovery {
     data class Device(
         val id: String, val model: String, val manufacturer: String, val name: String,
         val disabled: Boolean = false, val viaDeviceId: String = "",
-        val identifiers: Set<Pair<String, String>> = emptySet()
+        val identifiers: Set<Pair<String, String>> = emptySet(), val configurationUrl: String = ""
     )
     data class Entity(val id: String, val deviceId: String, val originalName: String = "", val translationKey: String = "", val disabled: Boolean = false, val platform: String = "")
     data class Role(val domain: String, val aliases: List<String>)
