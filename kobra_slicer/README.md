@@ -1,7 +1,7 @@
 # Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
-Version actuelle : **0.6.21-alpha** (ordre d’impression par couche sélectionné automatiquement dans l’atelier web ; compatibilité monocouleur Bambu Studio 02.09.01.70/P2S conservée).
+Version actuelle : **0.6.22-alpha** (annulation ciblée, ordre original par plateau, profils/couleurs source, estimations par plateau, compatibilité du module et catalogue de préchauffage exact).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -167,6 +167,35 @@ La prise en charge multi-emplacements est validée numériquement pour la **Kobr
 Validation hors ligne : un projet synthétique peint 3MF à 7 emplacements et 7 couleurs a tranché avec OrcaSlicer 2.5.4 via l’API de l’atelier après accord explicite. Les 7 identifiants du profil exact, les 7 couleurs et l'ordre ont été vérifiés ; la tour de purge était activée et les changements T0/T6 présents. Aucune impression n’a été lancée.
 
 **English:** Multi-slot 3MF projects require explicit confirmation that the selected material preset applies to every slot. The original model and its color/painting assignments are not modified; every ordered filament preset and color is verified in the generated G-code. Currently validated for Kobra X with 0.4 mm nozzle only (7-slot offline fixture; up to 19 declared slots). Download-only; multi-slot printer transfer is blocked. Legacy single-filament requests remain compatible.
+
+## Atelier et profils de préchauffage (0.6.22-alpha)
+
+- Avant tranchage : l’ordre global et l’ordre original de chaque plateau sont affichés, y compris les avertissements « Par objet ». Par couche reste le choix automatique ; aucun contrôle de collision n’est désactivé.
+- Les emplacements filament sont affichés dans leur ordre d’origine, avec pastille de couleur et nom du profil source si disponibles. Un profil étranger reste informatif et n’est pas appliqué à l’imprimante cible.
+- L’atelier signale automatiquement lorsqu’une version du module inférieure à 0.6.22 ou une capacité nécessaire n’est pas confirmée ; il n’invente pas une compatibilité.
+- Les résultats et leur historique comparent **les estimations OrcaSlicer** de durée et de masse filament de chaque G-code/plateau indépendamment. Il ne s’agit pas du temps ni de la consommation mesurés sur une impression physique. Une valeur absente ou ambiguë reste inconnue.
+
+### Annulation
+
+Le bouton Annuler le tranchage apparaît pendant la tâche. Il demande l’annulation de cette tâche uniquement, y compris si elle attend le moteur. Le serveur réserve au maximum huit tranchages actifs/en attente, et signale une file pleine (HTTP 429). Il ne tue jamais des processus par nom, ne commande pas d’imprimante et ne touche pas aux autres travaux. Le processus Orca de cette invocation est isolé dans sa propre session. L’annulation désactive les téléchargements de sortie provisoire et aucun archivage n’est effectué après une annulation acceptée. Une archive déjà validée lors d’un précédent tranchage reste intacte ; si le nouveau résultat a déjà été validé, l’annulation est refusée.
+
+`POST /api/jobs/{job_id}/cancel` (Bearer Home Assistant) et `POST /web-api/jobs/{job_id}/cancel` (Ingress admin) retournent `{"id":"…","status":"cancel_requested"}` ou `"cancelled"`. Une demande répétée reste idempotente ; une tâche non active ou déjà terminée renvoie HTTP 409. L’état d’annulation est retrouvé via `GET /api/jobs/{job_id}`, l’atelier et l’historique ; une annulation acceptée est enregistrée, et une tâche interrompue sans confirmation par redémarrage n’est pas présentée comme terminée. La réponse de la requête de tranchage annulée est HTTP 409 avec un message explicite.
+
+### Tous les profils filament compatibles
+
+`GET /api/profiles?machine=<machine exacte>` ajoute `filament_preheat_profiles` : une entrée par profil `filaments`, dans le même ordre, avec `name`, `material`, `nozzle_temperature`, `bed_temperature` (°C) et `bed_type`. La température normale du profil filament épinglé est lue après résolution de son héritage, et non la température initiale ni celle d’un modèle voisin. Les températures restent dans les plafonds du modèle documenté et de l’application ; une plage incohérente, une valeur non unique, une limite inconnue ou une surface non confirmée donnent `null`. Kobra X et Kobra 4 utilisent le PEI texturé de série comme le tranchage. Pour les autres machines, seul un type de plateau exact déclaré et commun est exploité. Aucun profil ni appareil n'est chauffé par cet endpoint, et une température de profil ne constitue pas une confirmation de compatibilité physique du matériau, du plateau, de la buse ou de la bobine.
+
+Les 45 couples machine/buse exacts comportent 415 associations filament vérifiées avec les profils officiels OrcaSlicer 2.5.4 et le paquet Anycubic épinglé. 281 températures de buse et 132 températures de plateau sont déterminables ; 101 associations disposent des deux. Les 415 noms restent présents, même lorsque des températures sont inconnues. Exemple : Kobra X/Kobra 4, PLA 205/60 °C et PETG 230/75 °C ; certains profils ABS/ASA/PVA ont une valeur de buse hors de leur propre plage et ne sont pas proposés comme cible automatique.
+
+### Contrat API complémentaire
+
+- `/health.capabilities` : `slice_cancellation`, `source_filament_profiles`, `plate_metrics`, `filament_preheat_profiles` sont vrais.
+- `GET /api/jobs/{job_id}/filament-slots` : `source_profiles` et `source_colors` sont des tableaux ordonnés de longueur `count`, valeurs inconnues à `null`. Le champ précédent `colors` conserve sa sémantique.
+- Chaque élément `gcodes` retourne `print_time_seconds` et `filament_used_grams`, estimations du fichier correspondant ou `null`. Les anciens champs et le comportement de tranchage des clients historiques restent inchangés.
+
+Validation locale : 151 tests Python, 15 tests JavaScript, navigateur Chromium ordinateur/mobile avec tranchages réels OrcaSlicer 2.5.4 Kobra X/Kobra 4, deux plateaux et projet peint sept couleurs, affichage des estimations exactes, avertissement de compatibilité simulé et annulation via le bouton. Le scénario réel `tools/web-test/cancel_real_http.py` a annulé un processus Orca actif et une tâche en attente, tout en laissant une troisième tâche produire 167394 octets de G-code avec des estimations de 321 s et 0,64 g. Aucun G-code annulé disponible ni archive créée. Aucun ordre réel à une imprimante.
+
+**English:** 0.6.22-alpha displays the source order per plate, original filament names/colour chips, actual Orca estimates per generated plate and a version/capability warning. Cancellation is scoped to the current job's own process session, handles both queued and running work, prevents cancelled output/archive publication, reports persistent states, and leaves other jobs intact. The eight-job capacity keeps cancellation reachable. Historical API clients remain compatible. The authenticated profile catalogue provides all 415 exact compatible filament associations across 45 machine/nozzle combinations, with nullable normal nozzle/bed targets read from the pinned manufacturer/Orca presets. Unknown surfaces, model limits or inconsistent preset ranges stay null, and no heating operation is exposed. Tested locally with real OrcaSlicer 2.5.4 and desktop/mobile Chromium, including cancellation, unchanged source, and independent plate estimates; no printer commands were sent. 
 
 ## Ordre par couche automatique (0.6.21-alpha)
 

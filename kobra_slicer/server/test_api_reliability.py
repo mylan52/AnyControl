@@ -209,7 +209,7 @@ class SliceLifecycleTests(unittest.TestCase):
             self.assertIn(self.job_id, main.ACTIVE_JOBS)
             return self.simulate({"plate_1.gcode": b"; fixture"})(command, **kwargs)
 
-        with mock.patch.object(main.subprocess, "run", side_effect=engine):
+        with mock.patch.object(main, "run_slice_process", side_effect=engine):
             self.assertEqual(main.slice_model(self.job_id, {}, AUTH["Authorization"])["status"], "sliced")
         self.assertNotIn(self.job_id, main.ACTIVE_JOBS)
         self.assertEqual(self.process_file.read_bytes(), original_process)
@@ -217,7 +217,7 @@ class SliceLifecycleTests(unittest.TestCase):
 
     def test_multi_plate_outputs_are_sorted_and_downloadable(self):
         outputs = {"plate_10.gcode": b"; plate ten", "plate_2.gcode": b"; plate two"}
-        with mock.patch.object(main.subprocess, "run", side_effect=self.simulate(outputs)):
+        with mock.patch.object(main, "run_slice_process", side_effect=self.simulate(outputs)):
             result = main.slice_model(self.job_id, {}, AUTH["Authorization"])
         self.assertEqual([x["plate"] for x in result["gcodes"]], [2, 10])
         with TestClient(main.app) as client:
@@ -231,7 +231,7 @@ class SliceLifecycleTests(unittest.TestCase):
             self.assertNotIn("--ensure-on-bed", command)
             self.assertEqual(command[command.index("--slice") + 1], "2")
             return self.simulate({"custom-name.gcode": b"; selected plate"})(command, **kwargs)
-        with mock.patch.object(main.subprocess, "run", side_effect=engine):
+        with mock.patch.object(main, "run_slice_process", side_effect=engine):
             result = main.slice_model(self.job_id, {"arrange": False, "plate": 2}, AUTH["Authorization"])
         self.assertEqual(result["requested_plate"], 2)
         self.assertFalse(result["arrange"])
@@ -243,14 +243,14 @@ class SliceLifecycleTests(unittest.TestCase):
 
     def test_wrong_plate_output_is_not_accepted(self):
         for outputs in ({"plate_1.gcode": b"; wrong"}, {"plate_2.gcode": b"; correct", "plate_3.gcode": b"; extra"}):
-            with self.subTest(outputs=outputs), mock.patch.object(main.subprocess, "run", side_effect=self.simulate(outputs)):
+            with self.subTest(outputs=outputs), mock.patch.object(main, "run_slice_process", side_effect=self.simulate(outputs)):
                 with self.assertRaises(main.HTTPException) as error:
                     main.slice_model(self.job_id, {"plate": 2}, AUTH["Authorization"])
                 self.assertEqual(error.exception.status_code, 500)
                 self.assertEqual(main.read_job_metadata(self.job)["error"], "unexpected_plate")
 
     def test_arrangement_type_is_strict(self):
-        with mock.patch.object(main.subprocess, "run") as engine:
+        with mock.patch.object(main, "run_slice_process") as engine:
             with self.assertRaises(main.HTTPException) as error:
                 main.slice_model(self.job_id, {"arrange": "false"}, AUTH["Authorization"])
             self.assertEqual(error.exception.status_code, 400)
@@ -259,7 +259,7 @@ class SliceLifecycleTests(unittest.TestCase):
     def test_empty_or_ambiguous_gcode_does_not_mark_job_sliced(self):
         for outputs in ({"plate_1.gcode": b""},
                         {"plate_1.gcode": b"; fixture", "other_plate_1.gcode": b"; duplicate"}):
-            with self.subTest(outputs=outputs), mock.patch.object(main.subprocess, "run",
+            with self.subTest(outputs=outputs), mock.patch.object(main, "run_slice_process",
                     side_effect=self.simulate(outputs)):
                 with self.assertRaises(main.HTTPException) as error:
                     main.slice_model(self.job_id, {}, AUTH["Authorization"])
@@ -270,7 +270,7 @@ class SliceLifecycleTests(unittest.TestCase):
     def test_timeout_restores_presets_and_releases_job(self):
         original_process = self.process_file.read_bytes()
         original_filament = self.filament_file.read_bytes()
-        with mock.patch.object(main.subprocess, "run", side_effect=subprocess.TimeoutExpired("fixture", 1800)):
+        with mock.patch.object(main, "run_slice_process", side_effect=subprocess.TimeoutExpired("fixture", 1800)):
             with self.assertRaises(main.HTTPException) as error:
                 main.slice_model(self.job_id, {}, AUTH["Authorization"])
         self.assertEqual(error.exception.status_code, 504)
@@ -299,7 +299,7 @@ class SliceLifecycleTests(unittest.TestCase):
 
     def test_legacy_empty_model_is_rejected_without_engine(self):
         self.model.write_bytes(b"")
-        with mock.patch.object(main.subprocess, "run") as engine:
+        with mock.patch.object(main, "run_slice_process") as engine:
             with self.assertRaises(main.HTTPException) as error:
                 main.slice_model(self.job_id, {}, AUTH["Authorization"])
         self.assertEqual(error.exception.status_code, 422)

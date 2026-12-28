@@ -54,3 +54,7 @@ dialog{width:min(640px,calc(100% - 24px));max-height:92vh;border:1px solid var(-
 #filament-slots{display:flex;flex-direction:column;gap:8px}
 
 @media(max-width:480px){#color-mode-dialog .actions{flex-direction:column}#color-mode-dialog .actions button{width:100%;min-height:44px}}
+
+.filament-chip {display:inline-flex;align-items:center;gap:.45rem;padding:.4rem;border:1px solid currentColor;border-radius:.5rem;overflow-wrap:anywhere;max-width:100%}
+.filament-swatch {width:1rem;height:1rem;flex:none;border:1px solid currentColor;border-radius:50%}
+.plate-comparison {margin-top:1rem}

@@ -29,6 +29,7 @@
       <button type="button" class="tab" data-page="archives">Archives G-code</button>
       <button type="button" class="tab" data-page="profiles">Profils</button>
     </nav>
+    <p id="compatibility-status" class="muted" role="status"></p>
     <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
     <section id="printers" class="page" hidden>
       <article class="card">
@@ -79,13 +80,14 @@
             </div>
             <div id="filament-slots" class="notice" hidden>
               <strong id="filament-slot-title"></strong>
-              <p id="filament-slot-colors" class="muted"></p>
-              <label>Couleurs du modèle<select id="color-mode"><option value="">Choisir le mode de couleurs…</option><option value="keep">Conserver les couleurs du modèle</option><option value="monochrome">Imprimer en une seule couleur (monocouleur)</option></select></label>
+              <div id="filament-slot-colors" class="actions"></div>
+              <div id="multi-color-options" hidden><label>Couleurs du modèle<select id="color-mode"><option value="">Choisir le mode de couleurs…</option><option value="keep">Conserver les couleurs du modèle</option><option value="monochrome">Imprimer en une seule couleur (monocouleur)</option></select></label>
               <label id="confirm-slots-label" class="check" hidden><input id="confirm-slots" type="checkbox"> Appliquer le profil filament choisi à tous les emplacements du projet en conservant leurs couleurs et leur peinture.</label>
-              <small id="color-mode-note">Le projet original est conservé. Choisissez le mode avant tranchage.</small>
+              <small id="color-mode-note">Le projet original est conservé. Choisissez le mode avant tranchage.</small></div>
             </div>
             <p id="filament-slot-status" class="muted" role="status"></p>
             <label>Ordre d’impression<select id="print-sequence"><option value="by layer" selected>Par couche (toutes les pièces ensemble)</option><option value="project">Respecter l’ordre du projet</option></select></label>
+            <div id="original-print-order" class="muted"></div>
             <p id="print-sequence-status" class="muted">Par couche sélectionné automatiquement. Cet ordre s’applique aux plateaux ciblés, sans modifier l’original ni désactiver les contrôles de collision.</p>
             <details><summary>Paramètres avancés</summary>
               <div class="form-grid details">
@@ -100,6 +102,7 @@
             <label class="check"><input id="archive" type="checkbox"> Sauvegarder les G-code sur le serveur</label>
             <p class="muted">L’archivage est facultatif. Aucun mouvement ni lancement d’impression n’est effectué.</p>
             <button type="submit" id="slice-button" disabled>Trancher le modèle</button>
+            <button type="button" class="secondary" id="cancel-slice" hidden disabled>Annuler le tranchage</button>
             <div id="slice-status" aria-live="polite" class="muted"></div>
           </form>
         </article>
