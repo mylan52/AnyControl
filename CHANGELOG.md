@@ -1,3 +1,7 @@
+## 1.7.44-alpha
+- Corrige le menu « Personnaliser le tableau de bord » : cases à cocher visibles, flèches haut/bas, ordre par défaut et tout afficher. Enregistrer applique immédiatement l’ordre et la visibilité ; Annuler conserve les réglages.
+- Corrige le déplacement d’une section vers le bas et rend le glisser-déposer disponible depuis son en-tête, sans actualiser la connexion de l’imprimante.
+
 ## 1.7.43-alpha
 - Affiche les températures de la buse et du plateau en °C dans État et progression, sur tous les profils. Conversion des unités déclarées °F/K et valeurs indisponibles sans unité. Données brutes et historique inchangés.
 - Réactive le statut LAN en lecture seule : adresse privée récupérée du registre de l’imprimante associée, test TCP direct sans données et état distinct via l’intégration locale Home Assistant. Aucun bootstrap HTTP ni identifiant MQTT.

@@ -171,6 +171,7 @@ class MainActivity : Activity() {
     private lateinit var tokenInput: EditText
     private lateinit var feedback: TextView
     private lateinit var printerLanText: TextView
+    private var activeDashboardSections: LinearLayout? = null
     private var pendingGcodeFile: File? = null
     private var pendingTimelapseFile: File? = null
     private var pendingProfileBackupPassword: CharArray? = null
@@ -542,7 +543,12 @@ class MainActivity : Activity() {
 
         fun addDashboardSection(key: String, title: String, content: () -> Unit) {
             val card = dashboardCard().apply { tag = key }
-            card.addView(label("☰  $title", 13f, paletteAccent(), true))
+            val header = label("☰  $title", 13f, paletteAccent(), true)
+            header.setOnLongClickListener {
+                if (activeDashboardSections !== dashboardSections || card.parent !== dashboardSections) false
+                else card.startDragAndDrop(ClipData.newPlainText("dashboard-section", key), View.DragShadowBuilder(card), card, 0)
+            }
+            card.addView(header)
             val body = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(2, 0, 2, 2)
@@ -555,7 +561,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(action("Personnaliser le tableau de bord", true) {
-            showDashboardCustomization(dashboardSections)
+            showDashboardCustomization()
         })
 
         addDashboardSection("printers", "MES IMPRIMANTES") {
@@ -724,31 +730,22 @@ class MainActivity : Activity() {
             root.addView(action("Actualiser les données de cette imprimante", false) { refresh() })
         }
 
-        fun persistDashboardOrder() {
-            val order = (0 until dashboardSections.childCount).mapNotNull { dashboardSections.getChildAt(it).tag as? String }
-            prefs.edit().putString("dashboard_section_order", order.joinToString(",")).apply()
-        }
-
         dashboardSectionViews.values.forEach { section ->
-            section.setOnLongClickListener {
-                val key = section.tag as? String ?: return@setOnLongClickListener false
-                val clip = ClipData.newPlainText("dashboard-section", key)
-                section.startDragAndDrop(clip, View.DragShadowBuilder(section), section, 0)
-            }
             section.setOnDragListener { target, event ->
+                val dragged = event.localState as? View
                 when (event.action) {
-                    android.view.DragEvent.ACTION_DRAG_STARTED -> true
+                    android.view.DragEvent.ACTION_DRAG_STARTED ->
+                        activeDashboardSections === dashboardSections && dragged != null &&
+                            dragged.parent === dashboardSections && target.parent === dashboardSections
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> { target.alpha = 0.72f; true }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> { target.alpha = 1f; true }
                     android.view.DragEvent.ACTION_DROP -> {
                         target.alpha = 1f
-                        val dragged = event.localState as? View
-                        if (dragged != null && dragged !== target && dragged.parent === dashboardSections) {
-                            val from = dashboardSections.indexOfChild(dragged)
-                            val to = dashboardSections.indexOfChild(target)
-                            dashboardSections.removeView(dragged)
-                            dashboardSections.addView(dragged, (if (from < to) to - 1 else to).coerceIn(0, dashboardSections.childCount))
-                            persistDashboardOrder()
+                        val from = dragged?.tag as? String
+                        val to = target.tag as? String
+                        if (activeDashboardSections === dashboardSections && dragged?.parent === dashboardSections &&
+                            target.parent === dashboardSections && from != null && to != null && from != to) {
+                            saveDashboardLayout(readDashboardLayout().moveTo(from, to))
                         }
                         true
                     }
@@ -758,20 +755,18 @@ class MainActivity : Activity() {
             }
         }
 
-        val savedOrder = (prefs.getString("dashboard_section_order", "") ?: "")
-            .split(",").filter { it.isNotBlank() }
-        val orderedKeys = PrinterMenuPolicy.dashboardOrder(savedOrder)
-        val hiddenSections = prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toSet() ?: emptySet()
+        val layout = readDashboardLayout()
         var sectionAnimationIndex = 0
-        orderedKeys.forEach { key ->
+        layout.order.forEach { key ->
             val section = dashboardSectionViews.getValue(key)
-            section.visibility = if (key in hiddenSections) View.GONE else View.VISIBLE
+            section.visibility = if (key in layout.hidden) View.GONE else View.VISIBLE
             dashboardSections.addView(section)
-            if (animateTransitions && key !in hiddenSections) {
+            if (animateTransitions && key !in layout.hidden) {
                 animateEntrance(section, sectionAnimationIndex * 45L, 10f, 210L)
                 sectionAnimationIndex++
             }
         }
+        activeDashboardSections = dashboardSections
         root = dashboardPage
         root.addView(dashboardSections)
         root = pages.getValue("Impression")
@@ -3353,6 +3348,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activeDashboardSections = null
         aceTileScanEpoch++
         aceTileViews.clear()
         aceTileResults.clear()
@@ -8861,42 +8857,27 @@ class MainActivity : Activity() {
     private fun paletteSurface(): Int = if (darkTheme) Color.rgb(23, 32, 47) else Color.rgb(255, 255, 255)
     private fun paletteRaised(): Int = if (darkTheme) Color.rgb(31, 43, 61) else Color.rgb(232, 238, 246)
 
-    private fun showDashboardCustomization(container: LinearLayout) {
-        val sectionNames = linkedMapOf(
-            "printers" to "Mes imprimantes et bibliothèque",
-            "status" to "État et progression",
-            "tools" to "Outils de l’imprimante",
-            "alerts" to "Surveillance et alertes",
-            "lan" to "Surveillance LAN directe",
-            "profile" to "Profil de l’imprimante"
-        )
-        val keys = (0 until container.childCount)
-            .mapNotNull { container.getChildAt(it).tag as? String }
-        val labels = keys.map { sectionNames[it] ?: it }.toTypedArray()
-        val hidden = prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toMutableSet() ?: mutableSetOf()
-        val checked = BooleanArray(keys.size) { keys[it] !in hidden }
+    private fun readDashboardLayout(): DashboardLayout = DashboardLayout.from(
+        prefs.getString("dashboard_section_order", "").orEmpty().split(",").filter { it.isNotBlank() },
+        prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toSet().orEmpty()
+    )
 
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Personnaliser le tableau de bord")
-            .setMessage("Coche les sections à afficher. Pour changer leur ordre, maintiens leur en-tête puis fais-les glisser.")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            .setNeutralButton("Tout afficher") { _, _ ->
-                prefs.edit().putStringSet("dashboard_hidden_sections", emptySet()).apply()
-                for (i in 0 until container.childCount) container.getChildAt(i).visibility = View.VISIBLE
-            }
-            .setNegativeButton("Annuler", null)
-            .setPositiveButton("Enregistrer") { _, _ ->
-                val updatedHidden = keys.filterIndexed { index, _ -> !checked[index] }.toSet()
-                prefs.edit().putStringSet("dashboard_hidden_sections", updatedHidden).apply()
-                for (i in 0 until container.childCount) {
-                    val section = container.getChildAt(i)
-                    section.visibility = if ((section.tag as? String) in updatedHidden) View.GONE else View.VISIBLE
-                }
-                message("Personnalisation du tableau de bord enregistrée.")
-            }
-            .show()
+    private fun saveDashboardLayout(layout: DashboardLayout) {
+        prefs.edit()
+            .putString("dashboard_section_order", layout.order.joinToString(","))
+            .putStringSet("dashboard_hidden_sections", layout.hidden.toSet())
+            .apply()
+        // The dashboard may have been rebuilt during the dialog by profile discovery.
+        // Apply to the live container, retaining existing views and printer connection.
+        val container = activeDashboardSections ?: return
+        DashboardLayoutViews.apply(container, layout)
+    }
+
+    private fun showDashboardCustomization() {
+        DashboardCustomizationDialog.show(this, readDashboardLayout(), appLanguage == "en", darkTheme) { layout ->
+            saveDashboardLayout(layout)
+            message(if (appLanguage == "en") "Dashboard customization saved." else "Personnalisation du tableau de bord enregistrée.")
+        }
     }
 
     private fun dashboardCard(): LinearLayout = LinearLayout(this).apply {
