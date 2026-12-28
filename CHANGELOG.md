@@ -1,3 +1,66 @@
+## 1.7.46-alpha
+- Slicer : intitulés permanents et lisibles en thème clair et sombre, valeurs des curseurs mises à jour en direct, profils personnalisés identifiés.
+- État des composants : utilise la même adresse automatique que le slicer, vérifie le service puis les profils authentifiés de la machine active, et affiche la version réelle du module.
+- Module 0.6.12-alpha : suffixe alpha aligné avec l’application, aucun changement de moteur ni de profils.
+
+## 1.7.45-alpha
+- Notification persistante de surveillance et widget : l’état est traduit (« Au repos », « Impression en cours », etc.), sans progression artificielle au repos. Les règles de surveillance et les états bruts restent inchangés.
+- Statut LAN : vérifie toutes les imprimantes enregistrées en arrière-plan au démarrage (registre partagé par connexion, jamais de jeton LAN direct) ; résultats indépendants par appareil, relance manuelle globale et annulation des réponses obsolètes.
+- Réactive le slicer sur les modèles Anycubic FDM disposant d’un profil machine 0,4 mm exact. Les qualités et filaments proviennent de la machine confirmée par le serveur ; paramètres distincts par machine. L’ancienne API reste compatible Kobra X seulement.
+- Add-on 0.6.11 : importe automatiquement les profils officiels Kobra 4 depuis le paquet constructeur vérifié ; 4 buses, 24 qualités et 56 filaments installés, 76 tranchages individuels Orca 2.5.4 hors ligne réussis. L’application sélectionne uniquement la buse stock 0,4 mm.
+- La génération de G-code est distincte de son transfert à l’imprimante. Les modèles sans profil exact et les imprimantes résine ne sont pas activés. Aucun ordre physique envoyé.
+
+## 1.7.44-alpha
+- Corrige le menu « Personnaliser le tableau de bord » : cases à cocher visibles, flèches haut/bas, ordre par défaut et tout afficher. Enregistrer applique immédiatement l’ordre et la visibilité ; Annuler conserve les réglages.
+- Corrige le déplacement d’une section vers le bas et rend le glisser-déposer disponible depuis son en-tête, sans actualiser la connexion de l’imprimante.
+
+## 1.7.43-alpha
+- Affiche les températures de la buse et du plateau en °C dans État et progression, sur tous les profils. Conversion des unités déclarées °F/K et valeurs indisponibles sans unité. Données brutes et historique inchangés.
+- Réactive le statut LAN en lecture seule : adresse privée récupérée du registre de l’imprimante associée, test TCP direct sans données et état distinct via l’intégration locale Home Assistant. Aucun bootstrap HTTP ni identifiant MQTT.
+
+## 1.7.42-alpha
+- État et progression : le statut est affiché une seule fois, traduit dans la langue de l’application (« Au repos », « Impression en cours », « En pause »…).
+- Au repos, les données de l’ancienne impression (fichier, temps restant, progression, filament consommé) et la barre de progression sont masquées ; les températures et ventilateurs restent visibles.
+- Les données inconnues ne sont plus présentées comme des valeurs réelles. Le traitement interne des données, l’historique, les commandes et la vérification des connexions restent inchangés.
+
+## 1.7.41-alpha
+- Les tuiles Combo affichent la photo de l’imprimante et les miniatures ACE Pro / ACE 2 Pro uniquement selon les appareils et entités disponibles associés à ce profil, sans se fier au nom de la tuile. Les modèles non Combo compatibles bénéficient aussi de la détection.
+- Le changeur intégré de la Kobra X n’est pas assimilé à un ACE 2 Pro externe. Les unités préenregistrées indisponibles restent non confirmées ; plusieurs accessoires sont comptés par type.
+- Lecture seule des registres et états Home Assistant, vérification de l’appareil parent et des identifiants Anycubic ; les associations ambiguës ou contradictoires ne sont pas attribuées automatiquement.
+- La variante Combo d’un même modèle conserve son association existante, sinon l’application propose la détection des entités. Actualisation asynchrone sans reconstruction du tableau de bord.
+
+## 1.7.40-alpha
+- Vérifie réellement GitHub à chaque démarrage, même si une vérification manuelle précédente date de moins de 30 minutes.
+- Garde le cache de succès de 30 minutes pour le bouton manuel normal et conserve « Vérifier quand même ».
+- Les requêtes réelles contournent le cache HTTP ; un échec ou une vérification interrompue ne réaffiche pas un ancien résultat comme actuel.
+- Un résultat d’une ancienne instance de l’application ne remplace pas celui d’une vérification plus récente.
+- Catalogue : les 43 illustrations ont été contrôlées ; 15 vues ont été remplacées/retouchées pour montrer les imprimantes seules, sans impression sur le plateau ni figurine décorative à côté. Fonds transparents, modèles Combo et boîtiers conservés.
+
+## 1.7.39-alpha
+- Réponse visuelle immédiate à l’appui sur une tuile, avant la reconstruction de l’écran ; la vérification réseau reste en arrière-plan.
+- Ne rejoue plus les animations d’apparition du tableau de bord lors du changement de profil et reste sur Accueil. Les animations habituelles restent ailleurs.
+- Les commandes de l’ancienne imprimante sont bloquées pendant la transition ; les réponses réseau obsolètes sont ignorées et la nouvelle connexion reste à vérifier.
+- Mise en cache de la couleur du thème pendant la construction de l’interface et suppression du second fondu lors de l’enrichissement des entités.
+
+## 1.7.38-alpha
+- Un appui sur la tuile sélectionne directement l’imprimante ; un nouvel appui sur la tuile active ne réinitialise pas sa surveillance.
+- Une roue dentée en haut à droite ouvre uniquement les actions de gestion : modèle/photo, détection des entités et suppression avec confirmation. La tuile d’ajout reste inchangée dans son fonctionnement.
+- Le bouton de réglage est indépendant de la sélection, avec une cible tactile de 48 dp et un libellé d’accessibilité.
+
+## 1.7.37-alpha
+- Ajoute « Vérifier quand même » au dialogue de vérification récente : une requête GitHub réelle peut être relancée à la demande sans supprimer le cache automatique de 30 minutes.
+- Réactive sur les profils associés (Kobra 4, Kobra X, autres modèles compatibles) le diagnostic, l’historique, les statistiques, les notifications, les rappels de maintenance et la surveillance en arrière-plan.
+- Ajoute les modes silencieux/standard/sport si le sélecteur Home Assistant propose exactement ces modes ; scénarios d’éclairage limités aux lampes associées à la machine.
+- Timelapse et analyse IA locale utilisent la caméra de la machine sélectionnée. Les alertes caméra et thermiques restent facultatives, limitées aux entités associées et enregistrées par profil.
+- Actualise automatiquement les associations existantes lorsque l’application est mise à jour, sans utiliser les entités de la Kobra X pour une autre imprimante.
+- Le tranchage Kobra 4, le préchauffage au repos, l’envoi G-code et le refroidissement automatique ne sont pas activés sans prise en charge documentée et validée.
+
+## 1.7.36-alpha
+- Conserve les cinq onglets et les mêmes sections du tableau de bord quel que soit le profil.
+- Replace les commandes détectées dans Impression et Caméra, sans repli sur les entités historiques de la Kobra X.
+- Affiche les fonctions non prises en charge en grisé ; garde les outils locaux, la bibliothèque et le stock accessibles.
+- Permet les réglages numériques détectés uniquement si leurs unités et leurs limites Home Assistant sont vérifiées ; l’envoi G-code partagé reste bloqué.
+
 ## 1.7.33-alpha
 - Vérifie les mises à jour GitHub à chaque démarrage de l’application, en arrière-plan.
 - La vérification ne bloque pas l’ouverture et reste silencieuse si le téléphone est hors ligne ou si aucune nouvelle version n’est disponible.
