@@ -5532,7 +5532,8 @@ class MainActivity : Activity() {
         override fun toString(): String = "AceTileTarget(redacted)"
     }
 
-    private val aceTileViews = mutableMapOf<AceTileTarget, LinearLayout>()
+    private data class AceTileBinding(val row: LinearLayout, val visual: PrinterComboTileViews)
+    private val aceTileViews = mutableMapOf<AceTileTarget, AceTileBinding>()
     private val aceTileResults = mutableMapOf<AceTileTarget, AceAccessoryDiscovery.Result>()
     private var lastAceTargets: List<AceTileTarget> = emptyList()
     private var lastAceScanAt = 0L
@@ -5583,7 +5584,8 @@ class MainActivity : Activity() {
     }
 
     /** Read registry once per endpoint/credential, check only the owned child sensors.
-     * The whole accessory update is asynchronous, and redraws only the accessory rows. */
+     * The whole accessory update is asynchronous; redraw only each tile's accessory
+     * row and photo/subtitle when the verified hardware presentation changes. */
     private fun refreshAceTileAccessories(force: Boolean = false) {
         if (isFinishing || isDestroyed || isOfflineMode()) return
         val targets = scannableAceTargets()
@@ -5642,7 +5644,19 @@ class MainActivity : Activity() {
     }
 
     private fun updateAceTileRows() {
-        for ((target, row) in aceTileViews) renderAceTileRow(row, target)
+        for ((target, binding) in aceTileViews) {
+            renderAceTileVisual(binding, target)
+            renderAceTileRow(binding.row, target)
+        }
+    }
+
+    private fun renderAceTileVisual(binding: AceTileBinding, target: AceTileTarget) {
+        val model = AnycubicPrinterCatalog.find(target.modelId)
+        val result = aceTileResults[target].takeUnless { isOfflineMode() }
+        val appearance = PrinterComboPresentation.resolve(model, "fdm", result)
+        binding.visual.render(appearance, ::tr) { text, highlighted ->
+            label(text, if (highlighted) 10f else 11f, if (highlighted) paletteAccent() else paletteMuted(), true)
+        }
     }
 
     private fun renderAceTileRow(row: LinearLayout, target: AceTileTarget) {
@@ -5955,6 +5969,7 @@ class MainActivity : Activity() {
             imageUrl: String?,
             active: Boolean,
             accessory: AceTileTarget? = null,
+            fallbackModelName: String = "",
             onSettings: (() -> Unit)? = null,
             onClick: (LinearLayout, TextView) -> Unit
         ) {
@@ -5990,12 +6005,23 @@ class MainActivity : Activity() {
                 contentDescription = "Illustration $title"
                 setBackgroundColor(Color.TRANSPARENT)
                 setPadding(pad, pad, pad, pad)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    (104 * resources.displayMetrics.density).toInt()
-                )
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setImageResource(localDrawableRes ?: R.drawable.ic_printer_fallback_fdm)
             }
+            val photoStrip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (104 * resources.displayMetrics.density).toInt())
+                addView(photo)
+            }
+            val composition = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                visibility = View.GONE
+            }
+            photoStrip.addView(composition, LinearLayout.LayoutParams(
+                (62 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
             // The gear is an independent, accessible touch target; the rest of the
             // card selects the printer. Reserve its header on every tile for alignment.
             val density = resources.displayMetrics.density
@@ -6044,7 +6070,7 @@ class MainActivity : Activity() {
             card.addView(header, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
-            card.addView(photo)
+            card.addView(photoStrip)
             if (localDrawableRes == null && !imageUrl.isNullOrBlank()) {
                 loadPrinterTileImage(photo, imageUrl)
             }
@@ -6053,18 +6079,22 @@ class MainActivity : Activity() {
                 maxLines = 2
                 setPadding(2, 8, 2, 2)
             })
-            card.addView(label(subtitle, 11f, if (active) paletteAccent() else paletteMuted(), active).apply {
+            val subtitleView = label(subtitle, 11f, if (active) paletteAccent() else paletteMuted(), active).apply {
                 gravity = Gravity.CENTER
-                maxLines = 2
+                maxLines = 3
                 setPadding(2, 2, 2, 0)
-            })
+            }
+            card.addView(subtitleView)
             if (accessory != null) {
                 val accessoryRow = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     setPadding(1, 4, 1, 0)
                 }
-                aceTileViews[accessory] = accessoryRow
+                val binding = AceTileBinding(accessoryRow, PrinterComboTileViews(
+                    photo, composition, subtitleView, active, fallbackModelName))
+                aceTileViews[accessory] = binding
+                renderAceTileVisual(binding, accessory)
                 renderAceTileRow(accessoryRow, accessory)
                 card.addView(accessoryRow, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -6098,6 +6128,7 @@ class MainActivity : Activity() {
                 tileImageUrl,
                 isActive,
                 accessory = aceTileTarget(profile),
+                fallbackModelName = modelName,
                 onSettings = { findSavedPrinterProfile(name)?.let { showPrinterTileActions(it) } }
             ) { card, badge ->
                 if (PrinterMenuPolicy.shouldSelectTile(name, prefs.getString("active_printer_profile", "").orEmpty())) {

@@ -174,8 +174,10 @@ class AceAccessoryDiscoveryTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"entity_id":"sensor.owned_slot","state":"PLA"}"""))
             server.enqueue(MockResponse().setBody("""{"entity_id":"sensor.other_slot","state":"PETG"}"""))
+            server.enqueue(MockResponse().setBody("""{"entity_id":"sensor.owned_slot","state":"PLA","attributes":{"restored":true}}"""))
             val base = server.url("/").toString()
             assertEquals("PLA", Ace.readState(OkHttpClient(), base, "test-token", "sensor.owned_slot"))
+            assertNull(Ace.readState(OkHttpClient(), base, "test-token", "sensor.owned_slot"))
             assertNull(Ace.readState(OkHttpClient(), base, "test-token", "sensor.owned_slot"))
             assertNull(Ace.readState(OkHttpClient(), base, "test-token", "switch.no"))
             val first = server.takeRequest()
@@ -183,7 +185,8 @@ class AceAccessoryDiscoveryTest {
             assertEquals("/api/states/sensor.owned_slot", first.path)
             assertEquals("Bearer test-token", first.getHeader("Authorization"))
             assertEquals("GET", server.takeRequest().method)
-            assertEquals(2, server.requestCount)
+            assertEquals("GET", server.takeRequest().method)
+            assertEquals(3, server.requestCount)
         }
     }
 }

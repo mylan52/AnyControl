@@ -139,7 +139,8 @@ internal object AceAccessoryDiscovery {
                 .header("Authorization", "Bearer $token").header("Accept", "application/json").get().build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) null else JSONObject(response.body?.string().orEmpty()).let {
-                    if (it.optString("entity_id") == entityId && !it.isNull("state")) it.optString("state") else null
+                    if (it.optString("entity_id") == entityId && !it.isNull("state") &&
+                        it.optJSONObject("attributes")?.optBoolean("restored", false) != true) it.optString("state") else null
                 }
             }
         } catch (_: Exception) { null }

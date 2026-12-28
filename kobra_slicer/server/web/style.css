@@ -58,3 +58,11 @@ dialog{width:min(640px,calc(100% - 24px));max-height:92vh;border:1px solid var(-
 .filament-chip {display:inline-flex;align-items:center;gap:.45rem;padding:.4rem;border:1px solid currentColor;border-radius:.5rem;overflow-wrap:anywhere;max-width:100%}
 .filament-swatch {width:1rem;height:1rem;flex:none;border:1px solid currentColor;border-radius:50%}
 .plate-comparison {margin-top:1rem}
+
+/* ACE telemetry belongs to its owning printer; no controls are exposed here. */
+.ace-section{border-top:1px solid var(--line);display:grid;gap:8px;padding-top:10px;overflow-wrap:anywhere}
+.ace-section h4{margin:0;font-size:13px}.ace-unit{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;min-width:0}
+.ace-unit>.badge{justify-self:start;white-space:normal}.ace-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ace-metrics>div,.ace-slot>div{display:grid;gap:2px;min-width:0}.ace-metrics strong,.ace-slot strong{font-size:12px}
+.ace-slots{display:grid;grid-template-columns:1fr;gap:6px}.ace-slot{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:6px}
+.ace-color{width:18px;height:18px;border:1px solid var(--muted);border-radius:5px;flex:none}.ace-color.unknown{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 6px)}

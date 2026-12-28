@@ -276,6 +276,44 @@ $("refresh").addEventListener("click",()=>{overview();if(!state.pending&&!state.
 const printerStates={idle:"Au repos",printing:"Impression en cours",preheating:"Préchauffage",auto_leveling:"Nivellement",vibrating:"Calibration des vibrations",flow_calibrating:"Calibration du débit",pausing:"Mise en pause",paused:"En pause",resuming:"Reprise",resumed:"Reprise",finished:"Terminée",finish:"Terminée",completed:"Terminée",stopping:"Arrêt en cours",stopped:"Arrêtée",stoped:"Arrêtée",busy:"Occupée",error:"Erreur",offline:"Hors ligne"};
 let printersPending=false,printersLast=0,printerRows=[];
 const printerTemp=value=>Number.isFinite(value)?value.toLocaleString("fr-FR")+" °C":"—";
+const aceNames={integrated:"Changeur multicolore intégré",ace_pro:"ACE Pro",ace_2_pro:"ACE 2 Pro",unknown:"Unité multicolore · type inconnu"};
+const aceMinutes=value=>Number.isFinite(value)?(value>=60?Math.floor(value/60)+" h "+value%60+" min":value+" min"):"—";
+const aceBool=value=>value===true?"Activé":value===false?"Désactivé":"—";
+function renderAccessories(d){
+  const area=el("section","ace-section");
+  area.append(text("h4","Unités multicolores et ACE"));
+  const units=Array.isArray(d.accessories)?d.accessories:[];
+  if(!units.length)area.append(text("small","Aucune unité détectée pour cette imprimante."));
+  for(const a of units){
+    const box=el("div","ace-unit");
+    const title=aceNames[a.kind]||aceNames.unknown;
+    box.append(text("strong",title+(a.kind!=="integrated"&&Number.isInteger(a.index)&&a.index>=0?" · #"+(a.index+1):"")));
+    const reported=a.availability==="reported";
+    box.append(text("span",reported?"Détecté dans Home Assistant":"Enregistré · présence non confirmée","badge "+(reported?"ok":"")));
+    if(!reported){box.append(text("small","En attente de données de l’unité."));area.append(box);continue;}
+    const metrics=el("div","ace-metrics");
+    const fields=[["Emplacement actif",a.loaded_slot===null||a.loaded_slot===undefined?"—":String(a.loaded_slot).toLowerCase()==="none"?"Aucun":String(a.loaded_slot)],["Alimentation auto",aceBool(a.auto_feed)]];
+    if(a.kind!=="integrated")fields.push(["Température",printerTemp(a.temperature)],["Humidité",Number.isFinite(a.humidity)?a.humidity.toLocaleString("fr-FR")+" %":"—"],["Séchage",a.drying===true?"En cours":a.drying===false?"Arrêté":"—"],["Temps restant",aceMinutes(a.drying_remaining)]);
+    for(const [label,value] of fields){const metric=el("div");metric.append(text("small",label),text("strong",value));metrics.append(metric);}
+    box.append(metrics);
+    const slots=el("div","ace-slots");
+    for(const slot of Array.isArray(a.slots)?a.slots:[]){
+      const spool=el("div","ace-slot");
+      const dot=el("span","ace-color");
+      if(slot.status==="loaded"&&/^#[a-fA-F0-9]{6}$/.test(slot.color||""))dot.style.backgroundColor=slot.color;
+      else dot.classList.add("unknown");
+      dot.setAttribute("aria-label",slot.color&&/^#[a-fA-F0-9]{6}$/.test(slot.color)?slot.color:"Couleur inconnue");
+      const details=el("div");
+      const name=slot.status==="empty"?"Vide":slot.status==="loaded"?(slot.material||"Matière inconnue"):"Indisponible";
+      details.append(text("strong","Bobine "+slot.slot+" · "+name));
+      if(slot.status==="loaded")details.append(text("small",(slot.color&&/^#[a-fA-F0-9]{6}$/.test(slot.color)?slot.color+" · ":"")+(Number.isFinite(slot.remaining)?slot.remaining.toLocaleString("fr-FR")+" % restants":"Quantité inconnue")));
+      spool.append(dot,details);slots.append(spool);
+    }
+    box.append(slots);area.append(box);
+  }
+  if(d.accessories_uncertain>0)area.append(text("small","Association non confirmée : "+d.accessories_uncertain+" unité(s) ignorée(s)."));
+  return area;
+}
 function renderPrinters(items){
   const root=$("printers-list");const choices=new Map([...root.querySelectorAll("select[data-printer]")].map(s=>[s.dataset.printer,s.value]));const focused=document.activeElement?.dataset?.printer;root.replaceChildren();
   if(!items.length){root.append(text("p","Aucune imprimante Anycubic détectée dans le registre Home Assistant."));return;}
@@ -301,6 +339,7 @@ function renderPrinters(items){
       card.append(text("p",d.progress.toLocaleString("fr-FR")+" %"+time,"printer-progress-text"),bar);
     }
     if(d.filename)card.append(text("p",d.filename,"printer-file"));
+    card.append(renderAccessories(d));
     const profiles=state.machines.filter(m=>m.model===d.model);
     if(profiles.length){
       const label=el("label");label.append(document.createTextNode("Diamètre de buse à utiliser"));
@@ -323,7 +362,8 @@ async function loadPrinters(){
     if(!Array.isArray(data.items)||!Number.isFinite(Date.parse(data.checked_at)))throw new Error("Liste non confirmée.");
     printerRows=data.items;
     $("printers-tab-count").textContent="("+data.items.length+")";
-    $("printers-status").textContent=data.items.length+" imprimante(s) détectée(s) · Actualisé à "+new Date(data.checked_at).toLocaleTimeString("fr-FR");
+    const confirmed=data.items.reduce((n,d)=>n+(Array.isArray(d.accessories)?d.accessories.filter(a=>a.availability==="reported").length:0),0);
+    $("printers-status").textContent=data.items.length+" imprimante(s) détectée(s) · "+confirmed+" unité(s) multicolore(s) confirmée(s) par HA · Actualisé à "+new Date(data.checked_at).toLocaleTimeString("fr-FR");
     renderPrinters(data.items);
   }catch(e){
     printerRows=[];$("printers-list").replaceChildren();$("printers-tab-count").textContent="";

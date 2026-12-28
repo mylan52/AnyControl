@@ -219,8 +219,8 @@ object AnycubicPrinterCatalog {
             R.drawable.ic_printer_fallback_fdm
         }
 
-    /** Runtime tiles use the bare printer, not a marketing bundle picture.
-     * A model with no exact standalone image gets a neutral illustration. */
+    /** Bare-printer fallback when no external accessory is verified. Runtime
+     * Combo presentation is derived separately; saved model/profile IDs never change. */
     fun standaloneDrawable(model: AnycubicPrinterModel?, technology: String?): Int {
         if (model == null) return fallbackDrawableRes(technology)
         val bareId = AceAccessoryDiscovery.standaloneModelId(model.id)

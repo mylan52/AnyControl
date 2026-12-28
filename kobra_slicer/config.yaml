@@ -1,5 +1,5 @@
 name: "Any Slicer"
-version: "0.6.23-alpha"
+version: "0.6.24-alpha"
 slug: "kobra_x_slicer"
 description: "Module de tranchage OrcaSlicer multi-imprimantes Anycubic pour Any Control. Mises à jour gérées par Home Assistant Supervisor."
 url: "https://github.com/mylan52/AnyControl"
