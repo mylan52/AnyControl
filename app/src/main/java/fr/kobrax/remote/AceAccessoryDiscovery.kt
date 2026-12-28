@@ -145,5 +145,46 @@ internal object AceAccessoryDiscovery {
         } catch (_: Exception) { null }
     }
 
+    data class LoadedMaterials(val names: List<String>, val unknown: Int, val unavailable: Boolean)
+
+    /** Read current material attributes only from verified owned slot entities. Empty slots
+     * are excluded, offline/unknown slots do not manufacture a preset. */
+    fun loadedMaterials(target: Target, registry: HomeAssistantRegistry.Snapshot,
+                        claimedByOther: Set<String> = emptySet(), read: (String) -> JSONObject?): LoadedMaterials {
+        val exactParent = resolveParent(target,registry,claimedByOther)?.takeIf {
+            it.manufacturer.equals("Anycubic",true) && it.viaDeviceId.isBlank() && it.identifiers.any { id -> id.first == "anycubic" && id.second.isNotBlank() } &&
+                registry.devices.count { device -> device.id == it.id } == 1
+        } ?: return LoadedMaterials(emptyList(),0,true)
+        val result = detect(target, registry, claimedByOther) { id -> read(id)?.takeIf { it.optString("entity_id") == id }?.optString("state") }
+        val names = linkedMapOf<String,String>()
+        var unknown = 0
+        var unavailable = result.status in setOf(Status.UNVERIFIED, Status.UNAVAILABLE, Status.AMBIGUOUS) || result.unverified > 0
+        val parent = exactParent
+        val aceSlots = result.confirmed.flatMap { box -> box.sensorIds.filter { id ->
+            registry.entities.singleOrNull { it.id == id }?.let { sensorRank(it) == 3 && it.platform == "anycubic" } == true
+        } }
+        val directSlots = parent?.let { device ->
+            val serials = device.identifiers.filter { it.first == "anycubic" }.map { it.second }
+            registry.entities.filter { entity ->
+                entity.deviceId == device.id && !entity.disabled && entity.platform == "anycubic" && idPattern.matches(entity.id) &&
+                    registry.entities.count { it.id == entity.id } == 1 &&
+                    (entity.translationKey == "external_spool" || (entity.translationKey.isBlank() && normal(entity.originalName) == "external spool")) &&
+                    (entity.uniqueId.isBlank() || serials.any { entity.uniqueId.equals("${it}_external_spool",true) })
+            }.map { it.id }
+        }.orEmpty()
+        for (id in (aceSlots + directSlots).distinct()) {
+            val state = read(id)
+            if (state == null || state.optString("entity_id") != id) { unavailable = true; continue }
+            val value = state.optString("state").trim().lowercase(Locale.ROOT)
+            if (value in setOf("empty","none","not loaded","no filament")) continue
+            if (value in setOf("","unavailable","unknown","null","offline","disconnected","—")) { unavailable = true; continue }
+            val material = state.optJSONObject("attributes")?.optString("material").orEmpty().trim()
+            if (material.isEmpty() || material.lowercase(Locale.ROOT) in setOf("none","unknown","null","unavailable","empty") ||
+                material.length > 50 || material.any { it.isISOControl() }) { unknown++; continue }
+            names.putIfAbsent(material.uppercase(Locale.ROOT),material)
+        }
+        return LoadedMaterials(names.values.toList(),unknown,unavailable)
+    }
+
     fun totals(result: Result): Map<Kind, Int> = result.confirmed.groupingBy { it.kind }.eachCount()
 }

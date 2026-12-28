@@ -42,7 +42,7 @@ internal data class SliceProjectOptions(
         }
     }
 
-    data class FilamentSlots(val count: Int, val colors: List<String>) {
+    data class FilamentSlots(val count: Int, val colors: List<String>, val sourceProfiles: List<String?> = emptyList(), val sourceColorsBySlot: List<String?> = emptyList()) {
         fun summary(english: Boolean): String =
             (if (english) "$count filament slot(s)" else "$count emplacement(s) de filament") +
                 if (colors.isEmpty()) "" else " · " + colors.joinToString(", ")
@@ -58,7 +58,15 @@ internal data class SliceProjectOptions(
                 val colors = (0 until array.length()).mapNotNull { i ->
                     (array.opt(i) as? String)?.takeIf { it.matches(Regex("^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")) }
                 }
-                return FilamentSlots(count, colors)
+                val sourceProfiles = response.optJSONArray("source_profiles")?.let { names ->
+                    if (names.length() != count) throw IOException("Profils filament source incohérents.")
+                    (0 until count).map { SlicerEnhancements.safeProfile(names.opt(it)) }
+                }.orEmpty()
+                val orderedColors = response.optJSONArray("source_colors")?.let { values ->
+                    if (values.length() != count) throw IOException("Couleurs source incohérentes.")
+                    (0 until count).map { i -> (values.opt(i) as? String)?.takeIf { it.matches(Regex("^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")) } }
+                } ?: colors.takeIf { it.size == count }.orEmpty()
+                return FilamentSlots(count, colors, sourceProfiles, orderedColors)
             }
         }
     }

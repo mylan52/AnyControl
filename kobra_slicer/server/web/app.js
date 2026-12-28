@@ -1,12 +1,12 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0,slots:null,slotsRequest:0,sequenceInfo:null};
+const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0,slots:null,slotsRequest:0,sequenceInfo:null,canCancel:false,cancelStatus:null,cancelBusy:false,sliceGeneration:0};
 const bytes = n => !Number.isFinite(n) ? "—" : n >= 1024**3 ? (n/1024**3).toFixed(1)+" Gio" : n >= 1024**2 ? (n/1024**2).toFixed(1)+" Mio" : n===0?"0 octet":Math.max(1,Math.round(n/1024))+" Kio";
 const url = path => new URL("web-api/"+path,document.baseURI).href;
 const text = (tag,value,cls) => {const e=document.createElement(tag);e.textContent=value??"";if(cls)e.className=cls;return e;};
 const el = (tag,cls) => text(tag,"",cls);
 const notice=(message,error=false)=>{$("notice").hidden=!message;$("notice").textContent=message;$("notice").className=error?"notice error":"notice";};
-const statuses={uploaded:"Importé",slicing:"Tranchage en cours",sliced:"Tranché",error:"Erreur",interrupted:"Interrompu"};
+const statuses={uploaded:"Importé",slicing:"Tranchage en cours",sliced:"Tranché",error:"Erreur",interrupted:"Interrompu",cancel_requested:"Annulation demandée",cancelled:"Annulé"};
 async function api(path,options={}){
   const headers=new Headers(options.headers||{}); headers.set("X-Any-Control","1");
   const response=await fetch(url(path),{...options,headers,credentials:"same-origin",cache:"no-store"});
@@ -14,6 +14,9 @@ async function api(path,options={}){
   return response.json();
 }
 function updateButtons(){
+  $("cancel-slice").hidden=!state.pending||!state.canCancel;
+  $("cancel-slice").disabled=state.cancelBusy||state.cancelStatus!=="slicing";
+  $("cancel-slice").textContent=state.cancelStatus==="cancel_requested"?"Annulation demandée…":"Annuler le tranchage";
   $("upload").disabled=!state.file||state.pending||state.importing;
   const multi=state.slots?.count>1,mode=$("color-mode").value;
   const supported=!multi||mode==="monochrome"||state.profile?.machine==="Anycubic Kobra X 0.4 nozzle";
@@ -34,7 +37,12 @@ function setConnection(ok){
   $("connection").textContent=ok?"Connecté à HA":"Service indisponible";$("connection").className="pill "+(ok?"ok":"bad");
 }
 async function overview(){
-  try{const d=await api("overview");setConnection(true);$("engine").textContent=d.ok?"Opérationnel":"À vérifier";$("version").textContent="Module "+d.addon_version;$("active").textContent=d.active;$("storage").textContent=bytes(d.storage.free);$("capacity").textContent="Sur "+bytes(d.storage.total);$("limit").textContent="STL · 3MF · "+d.max_upload_mb+" Mo maximum";}catch(e){setConnection(false);$("engine").textContent="Indisponible";$("active").textContent="—";$("storage").textContent="—";}
+  try{const d=await api("overview");setConnection(true);state.canCancel=d.capabilities?.slice_cancellation===true;
+    const missing=["slice_cancellation","print_sequence_override","color_mode","source_filament_profiles","plate_metrics","filament_preheat_profiles"].filter(k=>d.capabilities?.[k]!==true);
+    const parsed=/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(d.addon_version||"");
+    const versionOK=!!parsed&&(Number(parsed[1])>0||(Number(parsed[2])>6)||(Number(parsed[2])===6&&Number(parsed[3])>=22));
+    $("compatibility-status").textContent=missing.length||!versionOK?"Module incompatible ou ancien ("+(d.addon_version||"version inconnue")+"). Mettez Any Slicer à jour dans Home Assistant pour les fonctions récentes.":"";
+    updateButtons();$("engine").textContent=d.ok?"Opérationnel":"À vérifier";$("version").textContent="Module "+d.addon_version;$("active").textContent=d.active;$("storage").textContent=bytes(d.storage.free);$("capacity").textContent="Sur "+bytes(d.storage.total);$("limit").textContent="STL · 3MF · "+d.max_upload_mb+" Mo maximum";}catch(e){state.canCancel=false;updateButtons();setConnection(false);$("compatibility-status").textContent="Compatibilité du module non confirmée."; $("engine").textContent="Indisponible";$("active").textContent="—";$("storage").textContent="—";}
 }
 function fillSelect(id,values,selected){
   const sel=$(id);sel.replaceChildren(...values.map(v=>{const o=text("option",typeof v==="string"?v:v.label);o.value=typeof v==="string"?v:v.value;return o;}));
@@ -65,6 +73,12 @@ async function loadProfile(){
 function renderPrintSequence(){
   const sequenceInfo=state.sequenceInfo,mode=$("print-sequence").value;
   const affected=(sequenceInfo?.plates||[]).filter(p=>p.sequence==="by object").map(p=>p.plate);
+  const root=$("original-print-order");root.replaceChildren();
+  if(sequenceInfo){
+    const labels={"by layer":"Par couche","by object":"Par objet — risque de collision"};
+    root.append(text("p","Ordre global d’origine : "+(labels[sequenceInfo.global]||"Non renseigné")));
+    for(const entry of sequenceInfo.plates||[])root.append(text("p","Plateau "+entry.plate+" : "+(labels[entry.sequence]||"Non renseigné"),entry.sequence==="by object"?"badge error":""));
+  }else root.append(text("p","Ordre d’origine non confirmé."));
   const detected=affected.length?" Ordre par objet détecté sur le(s) plateau(x) "+affected.join(", ")+".":sequenceInfo?.global==="by object"?" Ordre par objet détecté dans le projet.":"";
   $("print-sequence-status").textContent=mode==="project"?"Respect de l’ordre du projet : les contrôles de collision restent actifs."+detected+(detected?" Choisissez Par couche si OrcaSlicer signale une collision.":""):"Par couche sélectionné automatiquement. Cet ordre s’applique aux plateaux ciblés, sans modifier l’original ni désactiver les contrôles de collision."+detected;
 }
@@ -85,9 +99,14 @@ async function loadSlots(job){
     if(sequence!==state.slotsRequest||state.job!==job)return;
     if(!Number.isInteger(d.count)||d.count<1||d.count>19||!Array.isArray(d.colors)||(d.count>1&&d.colors.length!==d.count))throw Error("Emplacements filament non confirmés.");
     state.slots=d;
-    $("filament-slots").hidden=d.count===1;
-    $("filament-slot-title").textContent=d.count+" emplacements filament détectés";
-    $("filament-slot-colors").textContent=d.colors.map((c,i)=>(i+1)+" : "+c).join(" · ");
+    $("filament-slots").hidden=false;$("multi-color-options").hidden=d.count===1;
+    $("filament-slot-title").textContent=d.count===1?"1 emplacement filament détecté":d.count+" emplacements filament détectés";
+    const chips=$("filament-slot-colors");chips.replaceChildren();
+    for(let i=0;i<d.count;i++){
+      const label=el("span","filament-chip"),color=d.source_colors?.[i]||d.colors[i];
+      if(typeof color==="string"&&/^#[a-fA-F0-9]{6}(?:[a-fA-F0-9]{2})?$/.test(color)){const swatch=el("span","filament-swatch");swatch.style.backgroundColor=color.slice(0,7);swatch.setAttribute("aria-label",color);label.append(swatch);}
+      label.append(text("span",(i+1)+" · "+(typeof d.source_profiles?.[i]==="string"?d.source_profiles[i]:"Profil d’origine non renseigné")+(color?" · "+color:" · couleur inconnue")));chips.append(label);
+    }
     state.sequenceInfo=sequenceInfo;
     renderPrintSequence();
     if(d.count>1){$("import-status").textContent="Modèle importé. Choisissez le mode de couleurs avant tranchage.";}
@@ -131,6 +150,37 @@ function jobGcodeSources(job){
 function gcodePreviewButton(sources,asModal=true){
   const button=text("button","Aperçu G-code","secondary");button.type="button";button.addEventListener("click",()=>window.GcodePreview.show(sources,asModal));return button;
 }
+function plateComparison(gcodes){
+  const root=el("div","plate-comparison");
+  root.append(text("h3","Comparaison par plateau — estimations OrcaSlicer"));
+  for(const gc of gcodes||[]){
+    const seconds=gc.print_time_seconds,grams=gc.filament_used_grams;
+    const duration=Number.isFinite(seconds)?Math.floor(seconds/3600)+" h "+Math.floor(seconds%3600/60)+" min "+Math.round(seconds%60)+" s":"Durée inconnue";
+    root.append(text("p","Plateau "+gc.plate+" · "+duration+" · "+(Number.isFinite(grams)?grams.toFixed(2)+" g":"Masse inconnue")));
+  }
+  return root;
+}
+async function requestCancel(id){
+  if(!state.canCancel)return;
+  state.cancelBusy=true;updateButtons();
+  try{
+    const d=await api("jobs/"+encodeURIComponent(id)+"/cancel",{method:"POST"});
+    if(d.id!==id||!["cancel_requested","cancelled"].includes(d.status))throw Error("Annulation non confirmée.");
+    if(state.pending&&state.job===id){state.cancelStatus=d.status;$("slice-status").textContent=d.status==="cancelled"?"Tranchage annulé.":"Annulation demandée…";}
+    if(state.page==="jobs")listJobs();
+  }catch(e){notice(e.message,true);}
+  finally{state.cancelBusy=false;updateButtons();}
+}
+$("cancel-slice").addEventListener("click",()=>requestCancel(state.job));
+async function monitorPending(id,generation){
+  while(state.pending&&state.job===id&&state.sliceGeneration===generation){
+    try{
+      const data=await api("jobs/"+encodeURIComponent(id));
+      if(state.pending&&state.job===id&&state.sliceGeneration===generation){state.cancelStatus=data.status;updateButtons();}
+    }catch{}
+    await new Promise(resolve=>setTimeout(resolve,300));
+  }
+}
 function renderResult(d){
   $("result").hidden=false;const root=$("result-body");root.replaceChildren();
   root.append(text("h3",d.machine||"Modèle"),text("p",(d.model_filename||"")+" · "+(d.plate_count||0)+" plateau(x)"));
@@ -146,6 +196,7 @@ function renderResult(d){
   if(d.filament_slot_count>1)root.append(text("p",d.filament_slot_count+" emplacements confirmés · "+d.filament+" · téléchargement local uniquement."));
   if(d.monochrome_confirmed)root.append(text("p","Monocouleur confirmé : un seul filament, géométrie originale conservée."));
   if(d.print_sequence_confirmed==="by layer")root.append(text("p","Ordre par couche confirmé dans le G-code."));
+  root.append(plateComparison(d.gcodes));
   const stats=d.statistics?.summary;
   if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){
     const minutes=Math.ceil(stats.time/60), duration=minutes>=60?Math.floor(minutes/60)+" h "+minutes%60+" min":minutes+" min";
@@ -165,13 +216,13 @@ $("slice-form").addEventListener("submit",async e=>{
     if(options.color_mode==="keep")options.confirm_same_filament_all_slots=true;
   }
   for(const [field,key] of [["height","layer_height"],["nozzle-temp","nozzle_temperature"],["bed-temp","bed_temperature"]])if($(field).value!=="")options[key]=Number($(field).value);
-  state.pending=true;updateButtons();notice("");window.GcodePreview.reset();$("result").hidden=true;
+  state.pending=true;state.cancelStatus=null;updateButtons();monitorPending(id,++state.sliceGeneration);notice("");window.GcodePreview.reset();$("result").hidden=true;
   $("slice-status").replaceChildren(el("span","busy"),document.createTextNode("Tranchage en cours… La tâche reste visible dans l’historique."));
   try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle||(options.print_sequence==="by layer"&&d.print_sequence_confirmed!=="by layer"))throw new Error("Résultat ou ordre d’impression non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";if(state.page==="slice")$("result").scrollIntoView({block:"start"});}
-  catch(e){$("slice-status").textContent="Tranchage bloqué : "+e.message;notice(e.message,true);
+  catch(e){if(e.message.includes("Tranchage annulé"))$("slice-status").textContent="Tranchage annulé.";else {$("slice-status").textContent="Tranchage bloqué : "+e.message;notice(e.message,true);}
     if(e.message.includes("collision en impression par objet")&&state.page==="slice")$("print-sequence").scrollIntoView({block:"center"});}
 
-  finally{state.pending=false;updateButtons();overview();}
+  finally{state.pending=false;state.cancelStatus=null;updateButtons();overview();}
 });
 function badge(status){return text("span",statuses[status]||"Inconnu","badge "+(status==="sliced"?"ok":status==="error"||status==="interrupted"?"error":""));}
 function pager(section,total){
@@ -189,7 +240,9 @@ async function listJobs(){
         if(job.filament_slot_count===1)actions.append(transferButton({path:gcodePath,name:job.filename,plate:gc.plate,size:gc.size,machine:job.machine,job:job.id}));
       }
       if(job.status==="sliced"&&jobGcodeSources(job).length)actions.append(gcodePreviewButton(jobGcodeSources(job)));
-      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;window.GcodePreview.reset();$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="cancelled"||job.status==="error"||job.status==="sliced"){const b=text("button",job.status==="sliced"?"Aperçu / reprendre":"Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;window.GcodePreview.reset();$("plate").value="0";window.ModelPreview.load(state.job);loadSlots(state.job);$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent=job.status==="sliced"?"Modèle et aperçu récupérés. Un nouveau tranchage remplacera les G-code temporaires.":"Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      if(job.status==="slicing"&&state.canCancel){const cancel=text("button","Annuler le tranchage","secondary");cancel.type="button";cancel.addEventListener("click",()=>requestCancel(job.id));actions.append(cancel);}
+      if(job.gcodes?.length&&job.status==="sliced")info.append(plateComparison(job.gcodes));
       row.append(actions);root.append(row);
     }
     if(!d.items.length)root.append(text("p","Aucun tranchage sur cette page."));

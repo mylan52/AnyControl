@@ -6498,6 +6498,23 @@ class MainActivity : Activity() {
         }
     }
 
+    private data class SlicerHealthObservation(val session: SlicerSession, val text: String, val at: Long)
+    @Volatile private var slicerHealthObservation: SlicerHealthObservation? = null
+    private fun observeSlicerHealth(session: SlicerSession, health: JSONObject) {
+        if (sameSlicerSession(session)) slicerHealthObservation = SlicerHealthObservation(session,
+            SlicerEnhancements.healthSummary(health, appLanguage == "en"), android.os.SystemClock.elapsedRealtime())
+    }
+    private fun checkSlicerHealth(session: SlicerSession): JSONObject {
+        if (!sameSlicerSession(session)) throw IOException("Connexion modifiée.")
+        return http.newCall(slicerRequestFor(session.base, session.connection.token, "/health")).execute().use {
+            if (!it.isSuccessful) throw IOException("Service Any Slicer indisponible.")
+            JSONObject(it.body?.string().orEmpty()).also { health ->
+                if (health.optString("engine") != "OrcaSlicer") throw IOException("Service Any Slicer non identifié.")
+                observeSlicerHealth(session, health)
+            }
+        }
+    }
+
     private fun showSlicerSettings() {
         val session = currentSlicerSession()
         if (session == null) { message("Profil de tranchage FDM exact non validé pour cette imprimante."); return }
@@ -6510,7 +6527,11 @@ class MainActivity : Activity() {
             show()
         }
         thread {
-            val result = runCatching { loadSlicerProfiles(session) }
+            val result = runCatching {
+                val profiles = loadSlicerProfiles(session)
+                runCatching { checkSlicerHealth(session) }.onFailure { slicerHealthObservation = null }
+                profiles
+            }
             runOnUiThread {
                 slicerSettingsLoading = false
                 waiting.dismiss()
@@ -6558,6 +6579,9 @@ class MainActivity : Activity() {
         val slicerConnected = true // authenticated machine-specific handshake just succeeded
         var settingsDialog: android.app.AlertDialog? = null
         heading(initialProfiles.model)
+        val healthObservation = slicerHealthObservation?.takeIf { it.session == session &&
+            android.os.SystemClock.elapsedRealtime() - it.at < 60_000L }
+        hint(healthObservation?.text ?: maintenanceText("Version et capacités Any Slicer non vérifiées.", "Any Slicer version and capabilities unverified."))
         heading("Buse installée : ${initialProfiles.nozzle.replace('.', ',')} mm")
         panel.addView(action("Changer la buse installée", false) {
             if (sameSlicerSession(session)) {
@@ -6932,6 +6956,12 @@ class MainActivity : Activity() {
             return slicerRequestFor(session.base, session.connection.token, path, method, body)
         }
         message("Comparaison des remplissages en cours sur le Raspberry Pi…")
+        val comparisonProgress = android.app.AlertDialog.Builder(this).setTitle("Comparaison des remplissages")
+            .setMessage("Préparation…").setCancelable(false).setNeutralButton("Annuler le tranchage",null).create()
+        comparisonProgress.show()
+        val comparisonCancel = comparisonProgress.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+        comparisonCancel.isEnabled = false
+        comparisonCancel.visibility = View.GONE
         thread {
             var source: File? = null
             try {
@@ -6954,15 +6984,13 @@ class MainActivity : Activity() {
                 val processName = profiles.process(prefs.getString(key("slicer_process"), null))
                 val filamentName = profiles.filament(prefs.getString(key("slicer_filament"), null))
                 val pricePerKg = prefs.getFloat("filament_price_per_kg", 25f).toDouble()
-                val caps = slicerHttp.newCall(request("/health")).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("Service Any Slicer indisponible.")
-                    JSONObject(response.body?.string().orEmpty()).optJSONObject("capabilities")
-                }
+                val caps = checkSlicerHealth(session).optJSONObject("capabilities")
                 val sequence = effectiveSequence(SliceProjectOptions(), caps) { sameSlicerSession(session) }
                 warnLegacyProjectColors(ext == "3mf", caps) { sameSlicerSession(session) }
                 var choice: SliceProjectOptions.ColorMode? = null
                 var contract: SliceRequestContract? = null
                 val results = mutableListOf<String>()
+                var expectedPlates: List<Int>? = null
                 for (infill in listOf(10, 15, 20, 30)) {
                     val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                         .addFormDataPart("file", name, source!!.asRequestBody("application/octet-stream".toMediaType()))
@@ -6991,30 +7019,51 @@ class MainActivity : Activity() {
                         .put("infill", infill).put("plate", 0)
                     negotiated.apply(options)
                     val body = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                    runOnUiThread {
+                        comparisonProgress.setMessage("Tranchage à $infill %…")
+                        if (caps?.opt(SlicerEnhancements.CANCEL) == true) {
+                            comparisonCancel.visibility = View.VISIBLE; comparisonCancel.isEnabled = true
+                            comparisonCancel.setOnClickListener {
+                                requestSliceCancellation(session, jobId, { comparisonProgress.setMessage(it) })
+                            }
+                        }
+                    }
                     val result = slicerHttp.newCall(request("/api/jobs/$jobId/slice", "POST", body)).execute().use { response ->
                         if (!response.isSuccessful) throw IOException("Tranchage à $infill % refusé (${response.code}).")
                         JSONObject(response.body?.string().orEmpty())
                     }
+                    runOnUiThread { comparisonCancel.isEnabled = false; comparisonCancel.visibility = View.GONE }
                     profiles.requireResult(result, processName, filamentName)
                     negotiated.requireResult(result)
-                    val gcode = File(cacheDir, "compare_$jobId.gcode")
-                    try {
-                        slicerHttp.newCall(request("/api/jobs/$jobId/gcode")).execute().use { download ->
-                            if (!download.isSuccessful) throw IOException("G-code à $infill % indisponible (${download.code}).")
-                            download.body?.byteStream()?.use { input -> gcode.outputStream().use { output ->
-                                SliceFileStore.copyBounded(input, output, SliceFileStore.MAX_GCODE_BYTES)
-                            } } ?: throw IOException("G-code vide pour $infill %.")
-                        }
-                        if (gcode.length() == 0L) throw IOException("G-code vide pour $infill %.")
-                        val metrics = readSlicedGcodeMetrics(gcode)
-                        val cost = metrics.filamentGrams?.let { String.format(java.util.Locale.FRANCE, "%.2f €", it / 1000.0 * pricePerKg) }
-                            ?: "indisponible"
-                        results.add("$infill % : durée ${metrics.durationText}, filament ${metrics.filamentText}, coût $cost")
-                    } finally {
-                        gcode.delete()
+                    val plateMetrics = SlicerEnhancements.plates(result)
+                    val foundPlates = plateMetrics.map { it.plate }
+                    if (expectedPlates != null && expectedPlates != foundPlates) throw IOException("Plateaux différents entre configurations ; comparaison non fiable.")
+                    expectedPlates = foundPlates
+                    for (plate in plateMetrics) {
+                        if (!sameSlicerSession(session)) throw IOException("Profil modifié.")
+                        val gcode = File(cacheDir, "compare_${jobId}_${plate.plate}.gcode")
+                        try {
+                            var duration = plate.seconds?.let { "${(it / 60).toLong()} min" }
+                            var grams = plate.grams
+                            if (duration == null || grams == null) {
+                                slicerHttp.newCall(request("/api/jobs/$jobId/gcode?plate=${plate.plate}")).execute().use { download ->
+                                    if (!download.isSuccessful) throw IOException("G-code du plateau ${plate.plate} indisponible.")
+                                    download.body?.byteStream()?.use { input -> SliceFileStore.install(input,gcode,plate.size) }
+                                        ?: throw IOException("G-code vide.")
+                                }
+                                val measured = readSlicedGcodeMetrics(gcode)
+                                if (duration == null) duration = measured.durationText
+                                if (grams == null) grams = measured.filamentGrams
+                            }
+                            val weight = grams?.let { String.format(java.util.Locale.FRANCE, "%.1f g", it) } ?: "Non indiqué"
+                            val cost = grams?.let { String.format(java.util.Locale.FRANCE, "%.2f €", it / 1000.0 * pricePerKg) } ?: "indisponible"
+                            results.add("Plateau ${plate.plate} · $infill % : durée ${duration ?: "Non indiquée"}, filament $weight, coût $cost")
+                        } finally { gcode.delete() }
                     }
                 }
                 runOnUiThread {
+                    comparisonProgress.dismiss()
+                    if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Comparaison des remplissages")
                         .setMessage("Modèle : $name\nProfil : $processName\nFilament : $filamentName\n\n" +
@@ -7024,7 +7073,7 @@ class MainActivity : Activity() {
                     message("Comparaison terminée.")
                 }
             } catch (e: Exception) {
-                runOnUiThread { message("Comparaison impossible : ${e.message}") }
+                runOnUiThread { comparisonProgress.dismiss(); if (!isFinishing && !isDestroyed) message("Comparaison interrompue : ${e.message}") }
             } finally {
                 source?.delete()
             }
@@ -7033,7 +7082,7 @@ class MainActivity : Activity() {
 
     /** A per-request choice on the main thread. A changed target, dismissal or timeout
      * is cancellation, never consent. This is called only from slicing workers. */
-    private fun awaitSliceChoice(title: String, detail: String, choices: List<String>, current: () -> Boolean): Int {
+    private fun awaitSliceChoice(title: String, detail: CharSequence, choices: List<String>, current: () -> Boolean): Int {
         val picked = java.util.concurrent.atomic.AtomicInteger(-1)
         val done = java.util.concurrent.CountDownLatch(1)
         val chooser = java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog?>(null)
@@ -7064,6 +7113,41 @@ class MainActivity : Activity() {
             abandoned.set(true)
             runOnUiThread { chooser.get()?.dismiss() }
         }
+    }
+
+    private fun requestSliceCancellation(session: SlicerSession, jobId: String, text: (String) -> Unit, done: () -> Unit = {}) {
+        if (!sameSlicerSession(session) || !jobId.matches(Regex("[a-f0-9]{16}"))) return
+        android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Annuler le tranchage ?", "Cancel slicing?"))
+            .setMessage(maintenanceText("Seule cette tâche Any Slicer sera annulée. Aucune commande ne sera envoyée à l’imprimante.", "Only this Any Slicer job will be cancelled. No printer command will be sent."))
+            .setNegativeButton(maintenanceText("Retour", "Back"), null)
+            .setPositiveButton(maintenanceText("Annuler le tranchage", "Cancel slicing")) { _, _ ->
+                thread {
+                    try {
+                        if (checkSlicerHealth(session).optJSONObject("capabilities")?.opt(SlicerEnhancements.CANCEL) != true)
+                            throw IOException("Ce module ne prend pas en charge l’annulation.")
+                        fun call(path: String, method: String = "GET"): JSONObject {
+                            if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+                            val body = if (method == "POST") "{}".toRequestBody("application/json".toMediaType()) else null
+                            return http.newCall(slicerRequestFor(session.base, session.connection.token, "/api/jobs/$jobId$path", method, body)).execute().use {
+                                if (!it.isSuccessful) throw IOException("Annulation non confirmée (HTTP ${it.code}). Vérifie l’historique.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                        }
+                        val active = call("")
+                        if (active.optString("id") != jobId || active.optString("machine") != session.machine ||
+                            active.optString("status") !in setOf("slicing","cancel_requested"))
+                            throw IOException("La tâche active n’est plus confirmée ; vérifie l’historique.")
+                        val status = SlicerEnhancements.cancellationReceipt(call("/cancel", "POST"),jobId)
+                        runOnUiThread {
+                            if (sameSlicerSession(session)) {
+                                text(if (status == "cancelled") maintenanceText("Tranchage annulé.", "Slicing cancelled.")
+                                else maintenanceText("Annulation demandée ; confirmation en attente.", "Cancellation requested; awaiting confirmation."))
+                                done()
+                            }
+                        }
+                    } catch (e: Exception) { runOnUiThread { if (sameSlicerSession(session)) text(e.message ?: "Annulation non confirmée.") } }
+                }
+            }.show()
     }
 
     private fun effectiveSequence(options: SliceProjectOptions, caps: JSONObject?, current: () -> Boolean): SliceProjectOptions {
@@ -7097,13 +7181,30 @@ class MainActivity : Activity() {
         val buttons = mutableListOf<String>()
         if (canKeep) { modes.add(SliceProjectOptions.ColorMode.KEEP); buttons.add(maintenanceText("Conserver les couleurs", "Keep colors")) }
         if (canMono) { modes.add(SliceProjectOptions.ColorMode.MONO); buttons.add(maintenanceText("Monocouleur", "Single color")) }
-        val selection = awaitSliceChoice(maintenanceText("Couleurs du projet 3MF", "3MF project colors"),
-            slots.summary(appLanguage == "en") + "\n" + maintenanceText("Profil filament : ", "Filament profile: ") + filamentName + "\n\n" +
+        val detected = (1..slots.count).joinToString("\n") { i ->
+            val color = slots.sourceColorsBySlot.getOrNull(i - 1) ?: maintenanceText("couleur inconnue", "unknown color")
+            val profile = slots.sourceProfiles.getOrNull(i - 1) ?: maintenanceText("profil inconnu", "unknown profile")
+            "${i}. ● $color · $profile"
+        }
+        val choiceDetail = slots.summary(appLanguage == "en") + "\n" + detected + "\n" + maintenanceText("Profil filament : ", "Filament profile: ") + filamentName + "\n\n" +
             (if (canKeep) maintenanceText("Conserver les couleurs : confirme que toutes les bobines utilisent le même matériau compatible avec le profil filament sélectionné.", "Keep colors: confirm all spools use the same material compatible with the selected filament profile.") else
                 maintenanceText("Les couleurs d’origine ne peuvent pas être conservées sur cette machine.", "Original colors cannot be retained on this machine.")) +
             "\n\n" + (if (canMono) maintenanceText("Imprimer en une seule couleur (monocouleur) : une seule bobine physique, sa couleur réelle. Les affectations de couleurs du modèle seront remplacées dans une copie, sans modifier l’original.", "Print in one color: one physical spool, its actual color. The model color assignments will be replaced in a copy, not the original.") else
-                maintenanceText("Monocouleur nécessite Any Slicer 0.6.20-alpha ou plus récent.", "Single-color mode requires Any Slicer 0.6.20-alpha or newer.")),
-            buttons) { sameSlicerSession(session) }
+                maintenanceText("Monocouleur nécessite Any Slicer 0.6.20-alpha ou plus récent.", "Single-color mode requires Any Slicer 0.6.20-alpha or newer."))
+        val styled = android.text.SpannableString(choiceDetail)
+        if (slots.sourceColorsBySlot.size == slots.count) {
+            var from = 0
+            for (color in slots.sourceColorsBySlot) {
+                val point = choiceDetail.indexOf("●", from)
+                if (point < 0) break
+                from = point + 1
+                val rgb = color?.removePrefix("#")?.take(6) ?: continue
+                runCatching { Color.parseColor("#$rgb") }.getOrNull()?.let { shade ->
+                    styled.setSpan(android.text.style.ForegroundColorSpan(shade),point,point+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+        }
+        val selection = awaitSliceChoice(maintenanceText("Couleurs du projet 3MF", "3MF project colors"), styled, buttons) { sameSlicerSession(session) }
         return modes[selection]
     }
 
@@ -7139,8 +7240,12 @@ class MainActivity : Activity() {
             .setTitle("Tranchage du modèle")
             .setView(progressContent)
             .setCancelable(false)
+            .setNeutralButton(maintenanceText("Annuler le tranchage","Cancel slicing"), null)
             .create()
         progressDialog.show()
+        val cancelButton = progressDialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+        cancelButton.isEnabled = false
+        cancelButton.visibility = View.GONE
         thread {
             var temp: File? = null
             try {
@@ -7156,10 +7261,8 @@ class MainActivity : Activity() {
                 val preparedExtension = scaledFile?.extension?.lowercase()?.takeIf { it in listOf("stl", "3mf") } ?: "stl"
                 val uploadName = if (scaledFile != null) name.substringBeforeLast('.', name) + "_prepare." + preparedExtension else name
                 val originalProject = originalExt == "3mf" && scaledFile == null
-                val capabilities = slicerHttp.newCall(jobRequest("/health")).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("Le service slicer ne répond pas (HTTP ${response.code}).")
-                    JSONObject(response.body?.string().orEmpty()).optJSONObject("capabilities")
-                }
+                val health = checkSlicerHealth(session)
+                val capabilities = health.optJSONObject("capabilities")
                 val sequenceOptions = effectiveSequence(projectOptions, capabilities, ::sameConnection)
                 warnLegacyProjectColors(originalProject, capabilities, ::sameConnection)
                 projectOptions.requireFilamentCapability(capabilities, appLanguage == "en")
@@ -7184,6 +7287,18 @@ class MainActivity : Activity() {
                     JSONObject(uploadText).getString("job_id")
                 }
                 if (!jobId.matches(Regex("[a-f0-9]{16}"))) throw IOException("Identifiant de tâche slicer invalide.")
+                if (originalProject && capabilities?.opt(SliceProjectOptions.SEQUENCE_CAPABILITY) == true) {
+                    val orders = slicerHttp.newCall(jobRequest("/api/jobs/$jobId/print-sequence")).execute().use {
+                        if (!it.isSuccessful) throw IOException("Ordre original des plateaux non vérifié.")
+                        SlicerEnhancements.orders(JSONObject(it.body?.string().orEmpty()))
+                    }
+                    val details = SlicerEnhancements.orderSummary(orders, appLanguage == "en").ifBlank { maintenanceText("Ordre des plateaux inconnu.", "Plate order unknown.") }
+                    awaitSliceChoice(maintenanceText("Ordre du projet original", "Original project order"),
+                        details + "\n\n" + (if (sequenceOptions.printSequence == SliceProjectOptions.PrintSequence.BY_LAYER)
+                            maintenanceText("Tranchage demandé : par couche (contrôles de collision conservés).", "Requested: by layer (collision checks remain enabled).")
+                            else maintenanceText("Tranchage demandé : conserver l’ordre original. Un ordre par objet peut entraîner une collision.", "Requested: preserve original order. By-object printing may lead to collisions.")),
+                        listOf(maintenanceText("Continuer", "Continue")), ::sameConnection)
+                }
                 val filamentSlots = if (uploadName.endsWith(".3mf", true) && (capabilities?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
                     capabilities?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true)) {
                     slicerHttp.newCall(jobRequest("/api/jobs/$jobId/filament-slots")).execute().use { response ->
@@ -7246,14 +7361,34 @@ class MainActivity : Activity() {
                 // Persist the job before the long request. If Android closes or the connection
                 // drops, history can query the existing job rather than launching a duplicate.
                 rememberSliceJob(name, processName, filamentName, infillValue, jobId, sliceBase, session.machine, archiveRequested, contract)
-                runOnUiThread { progressText.text = "Tranchage en cours… Cette opération peut prendre plusieurs minutes." +
-                    (slotSummary.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: "") }
+                runOnUiThread {
+                    progressText.text = "Tranchage en cours… Cette opération peut prendre plusieurs minutes.\n" +
+                        SlicerEnhancements.healthSummary(health, appLanguage == "en") + "\n" + slotSummary
+                    if (capabilities?.opt(SlicerEnhancements.CANCEL) == true) {
+                        cancelButton.visibility = View.VISIBLE; cancelButton.isEnabled = true
+                        cancelButton.setOnClickListener {
+                            if (sameConnection()) requestSliceCancellation(session, jobId, { progressText.text = it })
+                        }
+                    }
+                }
                 val result = slicerHttp.newCall(jobRequest("/api/jobs/$jobId/slice", "POST", sliceBody)).execute().use { response ->
                     val sliceText = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) throw IOException(SliceProjectOptions.rejected(
-                        response.code, sliceText, contract.sameFilamentConfirmed, appLanguage == "en"))
+                    if (!response.isSuccessful) {
+                        val terminal = if (capabilities?.opt(SlicerEnhancements.CANCEL) == true && sameConnection()) runCatching {
+                            http.newCall(jobRequest("/api/jobs/$jobId")).execute().use { statusResponse ->
+                                if (statusResponse.isSuccessful) JSONObject(statusResponse.body?.string().orEmpty()).takeIf {
+                                    it.optString("id") == jobId && it.optString("machine") == session.machine
+                                }?.optString("status") else null
+                            }
+                        }.getOrNull() else null
+                        if (terminal == "cancelled") throw IOException(maintenanceText("Tranchage annulé et confirmé par Any Slicer.", "Slicing cancelled and confirmed by Any Slicer."))
+                        if (terminal == "cancel_requested") throw IOException(maintenanceText("Annulation demandée, confirmation en attente. Consulte l’historique.", "Cancellation requested, awaiting confirmation. Check history."))
+                        throw IOException(SliceProjectOptions.rejected(response.code, sliceText,
+                            contract.sameFilamentConfirmed, appLanguage == "en"))
+                    }
                     JSONObject(sliceText)
                 }
+                runOnUiThread { cancelButton.isEnabled = false; cancelButton.visibility = View.GONE }
                 profiles.requireResult(result, processName, filamentName)
                 contract.requireResult(result)
                 val archiveReceipt = SlicerArchive.parse(result, archiveRequested)
@@ -7571,7 +7706,7 @@ class MainActivity : Activity() {
         try {
             val updated = org.json.JSONArray().put(JSONObject()
                 .put("machine", machine).put("model", name.take(160)).put("process", process.take(80)).put("filament", filament.take(80))
-                .put("infill", infill).put("archive_requested", archiveRequested).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis())
+                .put("infill", infill).put("printer_profile", currentRefreshConnection().profileName).put("archive_requested", archiveRequested).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis())
                 .apply { contract?.let { put("slice_contract", it.toPending()) } })
             readPendingSliceJobs().filterNot { it.optString("job_id") == jobId && it.optString("slicer_base") == base }
                 .take(11).forEach { updated.put(it) }
@@ -7661,6 +7796,8 @@ class MainActivity : Activity() {
                     } else {
                         val detail = when (status) {
                             "slicing" -> "Le slicer travaille encore. Réessaie dans quelques instants."
+                            "cancel_requested" -> "Annulation demandée ; arrêt non encore confirmé."
+                            "cancelled" -> "Tranchage annulé par Any Slicer. Aucun fichier disponible."
                             "uploaded" -> "Modèle reçu, mais le slicer n’a pas confirmé le lancement du tranchage."
                             "error" -> "Le tranchage a échoué sur le slicer. Vérifie le modèle et les réglages."
                             else -> "Le slicer n’a pas encore retourné de G-code exploitable."
@@ -7669,7 +7806,17 @@ class MainActivity : Activity() {
                             .setTitle("Statut du tranchage").setMessage(detail)
                             .setNeutralButton("Retirer") { _, _ -> forget() }
                             .setNegativeButton("Fermer", null)
-                            .setPositiveButton("Actualiser") { _, _ -> showPendingSliceJob(item) }.show()
+                            .setPositiveButton("Actualiser") { _, _ -> showPendingSliceJob(item) }
+                            .apply {
+                                val session = currentSlicerSession()
+                                if (session != null && item.optString("printer_profile") == session.connection.profileName &&
+                                    item.optString("machine") == session.machine && item.optString("slicer_base") == session.base &&
+                                    status in setOf("slicing","cancel_requested") && result.optString("id") == jobId) {
+                                    setNeutralButton("Annuler le tranchage") { _, _ ->
+                                        requestSliceCancellation(session, jobId, { message(it) }, { showPendingSliceJob(item) })
+                                    }
+                                }
+                            }.show()
                     }
                 }
             } catch (e: Exception) {
@@ -9380,8 +9527,29 @@ class MainActivity : Activity() {
         for ((index, preset) in SmartPreheatPolicy.presets.withIndex()) materials.addView(android.widget.RadioButton(context).apply {
             id = materialIds[index]; text = "${preset.material} · " + heatingDescription(SmartPreheatPolicy.Heating.BOTH, preset)
         })
-        materials.check(materialIds.first())
         content.addView(materials)
+        val loadedNote = label(maintenanceText("Bobines chargées : détection…", "Loaded spools: checking…"), 12f, paletteMuted())
+        content.addView(loadedNote)
+        val manualMaterials = mutableMapOf<Int,String>()
+        val remoteMaterials = mutableMapOf<Int,SmartPreheatPolicy.RemotePreset>()
+        val preheatSessionForSafety = currentSlicerSession()
+        val remoteNote = label(maintenanceText("Profils compatibles : vérification…", "Compatible profiles: checking…"),12f,paletteMuted())
+        content.addView(remoteNote)
+        val manualValues = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val manualNozzle = EditText(context).apply {
+            hint = maintenanceText("Consigne buse (°C)", "Nozzle setpoint (°C)")
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        val manualBed = EditText(context).apply {
+            hint = maintenanceText("Consigne plateau (°C)", "Bed setpoint (°C)")
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        val verifiedMaterial = CheckBox(context).apply {
+            text = maintenanceText("J’ai vérifié les températures recommandées pour cette bobine et la compatibilité de la buse/du plateau.", "I checked this spool’s recommended temperatures and the nozzle/bed compatibility.")
+            isChecked = false
+        }
+        manualValues.addView(manualNozzle); manualValues.addView(manualBed); manualValues.addView(verifiedMaterial)
+        content.addView(manualValues)
         val detail = label("", 12f, paletteMuted())
         content.addView(detail)
         SlicerSettingsViews.title(content, maintenanceText(
@@ -9394,12 +9562,26 @@ class MainActivity : Activity() {
             content.addView(this)
         } else null
         fun selected() = heatingOptions.getOrNull(heatingIds.indexOf(heatingOptionsView.checkedRadioButtonId))
-        fun chosenPreset() = SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId))
+        fun chosenPreset(): SmartPreheatPolicy.Preset? {
+            SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId))?.let { return it }
+            val h = selected() ?: return null
+            val remote = remoteMaterials[materials.checkedRadioButtonId]
+            remote?.forHeating(modelId,h)?.let { return it }
+            val material = manualMaterials[materials.checkedRadioButtonId] ?: remote?.name ?: return null
+            if (!verifiedMaterial.isChecked) return null
+            return SmartPreheatPolicy.manualPreset(material, manualNozzle.text.toString().toIntOrNull(),
+                manualBed.text.toString().toIntOrNull(), modelId, h)
+        }
+        fun needsManual(): Boolean {
+            val id = materials.checkedRadioButtonId
+            return id in manualMaterials || remoteMaterials[id]?.let { remote -> selected()?.let { remote.forHeating(modelId,it) } == null } == true
+        }
         builder.setTitle(maintenanceText("Préchauffage intelligent", "Smart preheating") + " · $name")
             .setView(ScrollView(context).apply { addView(content) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
         if (machine != null) builder.setNeutralButton(maintenanceText("Préparer le tranchage", "Prepare slicing")) { _, _ ->
             val h = selected() ?: return@setNeutralButton
             val preset = chosenPreset() ?: return@setNeutralButton
+            if (needsManual()) return@setNeutralButton
             if (!sameSelection()) { message(maintenanceText("Imprimante modifiée. Recommence.", "Printer changed. Try again.")); return@setNeutralButton }
             prefs.edit().apply {
                 if (h.nozzle) putString(SlicerMachineProfiles.preferenceKey("slicer_nozzle_temperature", machine), preset.nozzle.toString())
@@ -9413,15 +9595,21 @@ class MainActivity : Activity() {
             val manual = manualConfirm?.isChecked == true
             val preset = chosenPreset() ?: return@setPositiveButton
             if (!SmartPreheatPolicy.canUseIdle(modelId, manual) || !sameSelection() || !requirePrinterConnection()) return@setPositiveButton
+            val remotePreset = remoteMaterials[materials.checkedRadioButtonId]
+            if (remotePreset != null && (preheatSessionForSafety == null || !sameSlicerSession(preheatSessionForSafety))) return@setPositiveButton
             android.app.AlertDialog.Builder(this)
                 .setTitle(maintenanceText("Confirmer le préchauffage de ", "Confirm preheating of ") + name)
-                .setMessage(heatingDescription(h, preset) + "\n\n" + maintenanceText(
+                .setMessage(preset.material + "\n" + heatingDescription(h, preset) +
+                    (if (h.bed) remotePreset?.bedType?.let { "\n" + maintenanceText("Vérifie le type de plateau : ", "Check installed bed type: ") + it }.orEmpty() else "") +
+                    "\n\n" + maintenanceText(
                     "Vérifie que la machine est libre et surveillée. Seules les consignes affichées seront modifiées.",
                     "Ensure the printer is clear and supervised. Only the displayed setpoints will be changed."))
                 .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
                 .setPositiveButton(maintenanceText("Préchauffer", "Preheat")) { _, _ ->
                     requestSensitiveCommandAccess {
-                        if (sameSelection() && requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection, manual, h)
+                        if (sameSelection() && (remotePreset == null ||
+                                (preheatSessionForSafety != null && sameSlicerSession(preheatSessionForSafety))) &&
+                            requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection, manual, h)
                     }
                 }.show()
         }
@@ -9429,21 +9617,120 @@ class MainActivity : Activity() {
         shown.show()
         fun update() {
             val h = selected()
+            val manualMode = needsManual()
+            manualValues.visibility = if (manualMode) View.VISIBLE else View.GONE
+            manualNozzle.visibility = if (h?.nozzle == true) View.VISIBLE else View.GONE
+            manualBed.visibility = if (h?.bed == true) View.VISIBLE else View.GONE
             val preset = chosenPreset()
             detail.text = when {
                 h == null -> maintenanceText("Sélectionne un élément.", "Select an element.")
+                preset == null -> maintenanceText("Sélectionne un profil de matière exact. Aucun chauffage automatique.", "Select an exact material preset. No automatic heating.")
                 !online -> maintenanceText("Imprimante hors ligne : préparation du tranchage uniquement.", "Printer offline: prepare slicing only.")
                 candidate(h) == null -> maintenanceText("Entité(s) choisie(s) non confirmée(s). Détecte-les avant de chauffer.", "Selected entities unverified. Detect them before heating.")
                 else -> preset?.let { heatingDescription(h, it) }.orEmpty()
             }
-            shown.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.isEnabled = h != null && machine != null
-            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = h != null &&
+            shown.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.isEnabled = h != null && preset != null && machine != null && !manualMode
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = h != null && preset != null &&
                 candidate(h) != null && SmartPreheatPolicy.canUseIdle(modelId, manualConfirm?.isChecked == true)
         }
-        heatingOptionsView.setOnCheckedChangeListener { _, _ -> manualConfirm?.isChecked = false; update() }
-        materials.setOnCheckedChangeListener { _, _ -> update() }
+        heatingOptionsView.setOnCheckedChangeListener { _, _ -> manualConfirm?.isChecked = false; verifiedMaterial.isChecked = false; update() }
+        materials.setOnCheckedChangeListener { _, _ -> verifiedMaterial.isChecked = false; manualNozzle.text.clear(); manualBed.text.clear(); update() }
         manualConfirm?.setOnCheckedChangeListener { _, _ -> update() }
+        verifiedMaterial.setOnCheckedChangeListener { _, _ -> update() }
+        val materialWatcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { verifiedMaterial.isChecked = false; update() }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        }
+        manualNozzle.addTextChangedListener(materialWatcher); manualBed.addTextChangedListener(materialWatcher)
         update()
+        val preheatSession = preheatSessionForSafety
+        if (preheatSession == null || isOfflineMode()) {
+            remoteNote.text = maintenanceText("Profils Any Slicer indisponibles ; profils indicatifs locaux seulement.", "Any Slicer profiles unavailable; local indicative profiles only.")
+        } else thread {
+            val available = runCatching {
+                val health = checkSlicerHealth(preheatSession)
+                if (health.optJSONObject("capabilities")?.opt("filament_preheat_profiles") != true) throw IOException("Capacité absente.")
+                if (!sameSlicerSession(preheatSession)) throw IOException("Profil modifié.")
+                http.newCall(slicerRequestFor(preheatSession.base,preheatSession.connection.token,
+                    SlicerMachineProfiles.profilesPath(preheatSession.machine))).execute().use {
+                    if (!it.isSuccessful) throw IOException("Profils indisponibles.")
+                    val data = JSONObject(it.body?.string().orEmpty())
+                    val verified = SlicerMachineProfiles.parse(preheatSession.machine,data)
+                    SmartPreheatPolicy.remotePresets(data,verified.filaments).also { presets ->
+                        if (presets.size != verified.filaments.size) throw IOException("Inventaire incomplet.")
+                    }
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (!shown.isShowing || !sameSelection() || !sameSlicerSession(preheatSession)) return@runOnUiThread
+                if (available == null) {
+                    remoteNote.text = maintenanceText("Profils exacts Any Slicer non disponibles (module à mettre à jour ou connexion indisponible).", "Exact Any Slicer profiles unavailable (update module or check connection).")
+                } else {
+                    remoteNote.text = maintenanceText("${available.size} profils exacts du modèle et de la buse", "${available.size} exact profiles for this printer and nozzle")
+                    for (preset in available) materials.addView(android.widget.RadioButton(context).apply {
+                        id = View.generateViewId()
+                        remoteMaterials[id] = preset
+                        val nozzleText = preset.nozzle?.let { "$it °C" } ?: "?"
+                        val bedText = preset.bed?.let { "$it °C" } ?: "?"
+                        text = "${preset.name} · " + (preset.material?.let { "$it · " } ?: "") +
+                            maintenanceText("Buse", "Nozzle") + " $nozzleText · " + maintenanceText("Plateau", "Bed") + " $bedText" +
+                            (preset.bedType?.let { " ($it)" } ?: "")
+                    })
+                }
+                update()
+            }
+        }
+        val spoolTarget = profile?.takeIf { bindingConfirmed(it) }?.let {
+            SmartPreheatPolicy.modelName(modelId)?.let { model -> AceAccessoryDiscovery.Target(model, it.optString("ha_device_id")) }
+        }
+        if (!online || profile == null || spoolTarget == null || spoolTarget.deviceId.isBlank()) {
+            loadedNote.text = maintenanceText("Bobines chargées : non vérifiables pour ce profil.", "Loaded spools: not verifiable for this profile.")
+        } else {
+            thread {
+                val observed = runCatching {
+                    val registry = readCentralRegistry(http)
+                    val claims = aceBoundProfileClaims().filter { it.first != name && it.second == connection.host }.map { it.third }.toSet()
+                    val states = mutableMapOf<String,JSONObject?>()
+                    AceAccessoryDiscovery.loadedMaterials(spoolTarget, registry, claims) { entity ->
+                        if (!sameSelection() || isOfflineMode()) null else states.getOrPut(entity) {
+                            aceStateHttp.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) null else JSONObject(it.body?.string().orEmpty())
+                            }
+                        }
+                    }
+                }.getOrNull()
+                runOnUiThread {
+                    if (!shown.isShowing || !sameSelection()) return@runOnUiThread
+                    if (observed == null) {
+                        loadedNote.text = maintenanceText("Bobines chargées : indisponibles.", "Loaded spools: unavailable.")
+                    } else {
+                        val unsupported = observed.names.filter { SmartPreheatPolicy.exactPreset(it) == null }
+                        for ((index,preset) in SmartPreheatPolicy.presets.withIndex()) {
+                            if (observed.names.any { it.equals(preset.material,true) }) {
+                                materials.findViewById<android.widget.RadioButton>(materialIds[index]).text =
+                                    "${preset.material} · " + heatingDescription(SmartPreheatPolicy.Heating.BOTH,preset) +
+                                        maintenanceText(" · chargée", " · loaded")
+                            }
+                        }
+                        unsupported.forEach { material ->
+                            materials.addView(android.widget.RadioButton(context).apply {
+                                id = View.generateViewId()
+                                manualMaterials[id] = material
+                                text = material + maintenanceText(" · chargée · consigne manuelle", " · loaded · manual setpoint")
+                            })
+                        }
+                        loadedNote.text = maintenanceText("Bobines chargées : ", "Loaded spools: ") +
+                            observed.names.ifEmpty { listOf(maintenanceText("aucune matière confirmée", "no confirmed material")) }.joinToString(", ") +
+                            (if (observed.unknown > 0) maintenanceText(" · matière inconnue", " · unknown material") else "") +
+                            (if (observed.unavailable) maintenanceText(" · détection partielle/indisponible", " · partial/unavailable detection") else "") +
+                            (if (unsupported.isNotEmpty()) "\n" + maintenanceText("Pas de consigne vérifiée : ", "No verified setpoint: ") +
+                                unsupported.joinToString(", ") + maintenanceText(". Saisis les valeurs fabricant de la bobine et confirme-les. Les limites de la machine seront vérifiées avant toute chauffe.", ". Enter and confirm the spool manufacturer’s values. Printer limits will be checked before heating.") else "")
+                    }
+                    update()
+                }
+            }
+        }
     }
 
     private fun showNozzleMaintenance() {

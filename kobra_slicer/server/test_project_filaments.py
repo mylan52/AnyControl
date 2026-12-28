@@ -31,8 +31,13 @@ class SlotTests(unittest.TestCase):
         self.file.write_bytes(payload)
         return pf.inspect(self.file)
     def test_exact_slots_colors(self):
-        self.assertEqual(self.inspect(fixture()),{"count":7,"colors":COLORS})
-        self.assertEqual(self.inspect(fixture(None,1)),{"count":1,"colors":[]})
+        self.assertEqual(self.inspect(fixture()),{"count":7,"colors":COLORS,"source_profiles":["Generic PLA"]*7,"source_colors":COLORS})
+        self.assertEqual(self.inspect(fixture(None,1)),{"count":1,"colors":[],"source_profiles":[None],"source_colors":[None]})
+    def test_source_labels_sanitized_and_single_color_known(self):
+        single={"filament_settings_id":["Vendor PLA"],"filament_colour":["#AABBCC"]}
+        self.assertEqual(self.inspect(fixture(single,1)),{"count":1,"colors":[],"source_profiles":["Vendor PLA"],"source_colors":["#AABBCC"]})
+        single["filament_settings_id"]=["bad/secret\nname"]
+        self.assertEqual(self.inspect(fixture(single,1))["source_profiles"],[None])
     def test_reject_ambiguous_metadata_paint_and_invalid_slot(self):
         for body in (
             fixture(dict(SLOTS,filament_colour=COLORS[:-1])),

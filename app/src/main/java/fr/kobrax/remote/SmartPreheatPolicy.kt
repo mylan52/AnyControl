@@ -11,6 +11,51 @@ internal object SmartPreheatPolicy {
     data class Preset(val material: String, val nozzle: Int, val bed: Int)
     val presets = listOf(Preset("PLA", 200, 60), Preset("PLA+", 210, 60),
         Preset("PETG", 240, 80), Preset("ABS", 250, 100), Preset("TPU", 220, 50))
+    /** An exact material label only: do not infer temperatures for blends, composites,
+     * or unknown names from a prefix. */
+    fun exactPreset(material: String): Preset? = presets.singleOrNull { it.material.equals(material.trim(), true) }
+
+    /** Manual values are never inferred from material labels. This is a conservative
+     * upper bound before the exact live entity and idle checks in apply(). */
+    private val manualLimits = mapOf(
+        "Anycubic Kobra X" to (300 to 100), "Anycubic Kobra 4" to (300 to 100),
+        "Anycubic Kobra S1" to (320 to 120), "Anycubic Kobra S1 Max" to (350 to 120),
+        "Anycubic Kobra 3" to (300 to 110), "Anycubic Kobra 3 V2" to (300 to 110),
+        "Anycubic Kobra 3 Max V2" to (300 to 90),
+        "Anycubic Kobra 2" to (260 to 110), "Anycubic Kobra 2 Neo" to (260 to 110),
+        "Anycubic Kobra 2 Pro" to (260 to 110), "Anycubic Kobra 2 Plus" to (260 to 90),
+        "Anycubic Kobra 2 Max" to (260 to 90), "Anycubic Kobra" to (260 to 110),
+        "Anycubic Kobra Neo" to (260 to 110), "Anycubic Kobra Plus" to (260 to 90),
+        "Anycubic Kobra Max" to (260 to 90), "Anycubic Vyper" to (260 to 110)
+    )
+    fun manualPreset(material: String, nozzle: Int?, bed: Int?, modelId: String?, heating: Heating): Preset? {
+        val limits = manualLimits[modelName(modelId)] ?: return null
+        if (material.isBlank()) return null
+        if ((heating.nozzle && (nozzle == null || nozzle !in 1..minOf(limits.first,280))) ||
+            (heating.bed && (bed == null || bed !in 1..limits.second))) return null
+        return Preset(material, if (heating.nozzle) nozzle!! else 0, if (heating.bed) bed!! else 0)
+    }
+
+    data class RemotePreset(val name: String, val material: String?, val nozzle: Int?, val bed: Int?, val bedType: String?) {
+        fun forHeating(modelId: String?, heating: Heating): Preset? = manualPreset(name,nozzle,bed,modelId,heating)
+    }
+    fun remotePresets(data: JSONObject, compatible: List<String>): List<RemotePreset> {
+        val array = data.optJSONArray("filament_preheat_profiles") ?: return emptyList()
+        if (array.length() != compatible.size) throw IOException("Inventaire de préchauffage incomplet.")
+        fun temp(row: JSONObject, key: String, max: Int): Int? {
+            val value = row.opt(key) as? Number ?: return null
+            val n = value.toInt()
+            return n.takeIf { value.toDouble() == n.toDouble() && n in 1..max }
+        }
+        return compatible.mapIndexed { i,name ->
+            val row = array.optJSONObject(i) ?: throw IOException("Profil de préchauffage invalide.")
+            if (row.optString("name") != name) throw IOException("Profil filament incompatible.")
+            val bedType = SlicerEnhancements.safeProfile(row.opt("bed_type"))
+            RemotePreset(name,SlicerEnhancements.safeProfile(row.opt("material")),
+                temp(row,"nozzle_temperature",300),temp(row,"bed_temperature",120).takeIf { bedType != null },bedType)
+        }
+    }
+
     private val idleModels = setOf("kobra_s1", "kobra_s1_combo", "kobra_s1_ace_2_pro_combo",
         "kobra_s1_max", "kobra_s1_max_combo")
 
