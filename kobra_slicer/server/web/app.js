@@ -62,10 +62,17 @@ async function loadProfile(){
   }catch(e){if(requested===state.profileRequest)notice(e.message,true);}
   updateButtons();
 }
+function renderPrintSequence(){
+  const sequenceInfo=state.sequenceInfo,mode=$("print-sequence").value;
+  const affected=(sequenceInfo?.plates||[]).filter(p=>p.sequence==="by object").map(p=>p.plate);
+  const detected=affected.length?" Ordre par objet détecté sur le(s) plateau(x) "+affected.join(", ")+".":sequenceInfo?.global==="by object"?" Ordre par objet détecté dans le projet.":"";
+  $("print-sequence-status").textContent=mode==="project"?"Respect de l’ordre du projet : les contrôles de collision restent actifs."+detected+(detected?" Choisissez Par couche si OrcaSlicer signale une collision.":""):"Par couche sélectionné automatiquement. Cet ordre s’applique aux plateaux ciblés, sans modifier l’original ni désactiver les contrôles de collision."+detected;
+}
+$("print-sequence").addEventListener("change",renderPrintSequence);
 function resetSlots(){
   ++state.slotsRequest;state.slots=null;state.sequenceInfo=null;
   $("confirm-slots").checked=false;$("color-mode").value="";$("filament-slots").hidden=true;$("filament-slot-status").textContent="";
-  $("print-sequence").value="project";$("print-sequence-status").textContent="L’ordre du projet est conservé par défaut. Le mode par couche s’applique uniquement aux plateaux ciblés, sans désactiver les contrôles de collision.";
+  $("print-sequence").value="by layer";renderPrintSequence();
   if($("color-mode-dialog").open)$("color-mode-dialog").close();
 }
 async function loadSlots(job){
@@ -82,11 +89,7 @@ async function loadSlots(job){
     $("filament-slot-title").textContent=d.count+" emplacements filament détectés";
     $("filament-slot-colors").textContent=d.colors.map((c,i)=>(i+1)+" : "+c).join(" · ");
     state.sequenceInfo=sequenceInfo;
-    if(sequenceInfo){
-      const sequential=(sequenceInfo.plates||[]).filter(p=>p.sequence==="by object").map(p=>p.plate);
-      if(sequential.length)$("print-sequence-status").textContent="Ordre par objet détecté sur le(s) plateau(x) "+sequential.join(", ")+". En cas de collision, choisissez Par couche, puis retranchez.";
-      else if(sequenceInfo.global==="by object")$("print-sequence-status").textContent="Ordre par objet détecté dans le projet. Si des pièces sont trop proches, choisissez Par couche.";
-    }
+    renderPrintSequence();
     if(d.count>1){$("import-status").textContent="Modèle importé. Choisissez le mode de couleurs avant tranchage.";}
     if(d.count>1&&state.page==="slice"){
       $("color-mode-dialog-info").textContent=d.count+" emplacements filament détectés.";
@@ -164,7 +167,7 @@ $("slice-form").addEventListener("submit",async e=>{
   for(const [field,key] of [["height","layer_height"],["nozzle-temp","nozzle_temperature"],["bed-temp","bed_temperature"]])if($(field).value!=="")options[key]=Number($(field).value);
   state.pending=true;updateButtons();notice("");window.GcodePreview.reset();$("result").hidden=true;
   $("slice-status").replaceChildren(el("span","busy"),document.createTextNode("Tranchage en cours… La tâche reste visible dans l’historique."));
-  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle)throw new Error("Résultat non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";if(state.page==="slice")$("result").scrollIntoView({block:"start"});}
+  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle||(options.print_sequence==="by layer"&&d.print_sequence_confirmed!=="by layer"))throw new Error("Résultat ou ordre d’impression non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";if(state.page==="slice")$("result").scrollIntoView({block:"start"});}
   catch(e){$("slice-status").textContent="Tranchage bloqué : "+e.message;notice(e.message,true);
     if(e.message.includes("collision en impression par objet")&&state.page==="slice")$("print-sequence").scrollIntoView({block:"center"});}
 
