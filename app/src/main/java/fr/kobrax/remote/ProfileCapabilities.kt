@@ -23,7 +23,10 @@ internal object ProfileCapabilities {
         val matches = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
             .filter { it.optString("name").equals(name, true) }
         val p = matches.singleOrNull() ?: return MonitorTarget()
-        if (p.optString("ha_host").trimEnd('/') != host.trimEnd('/') || p.optString("ha_token") != token) return MonitorTarget()
+        val profileHost = HomeAssistantConnection.normalizeBase(p.optString("ha_host")) ?: p.optString("ha_host").trimEnd('/')
+        val monitorHost = HomeAssistantConnection.normalizeBase(host) ?: host.trimEnd('/')
+        if (!(profileHost == monitorHost || HomeAssistantConnection.sameOrigin(profileHost, monitorHost)) ||
+            p.optString("ha_token").trim() != token.trim()) return MonitorTarget()
         val legacy = (p.optString("model_id") == "kobra_x" ||
             (p.optString("model_id").isBlank() && p.optString("name").trim().lowercase(Locale.ROOT) in setOf("kobra x", "anycubic kobra x"))) &&
             !p.optBoolean("isolated_entities") && p.optJSONObject("entities") == null && p.optString("ha_device_id").isBlank()

@@ -261,7 +261,7 @@ class MainActivity : Activity() {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
 
-        host = prefs.getString("host", host) ?: host
+        restoreActiveHaConnection()
         darkTheme = prefs.getBoolean("dark_theme", true)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         monitorActive = prefs.getBoolean("monitor_enabled", false) &&
@@ -520,8 +520,11 @@ class MainActivity : Activity() {
         }
 
         root.addView(action("Tester / actualiser", true) {
-            if (!hasSavedHomeAssistantConnection) saveConfig()
-            refresh()
+            if (!hasSavedHomeAssistantConnection) {
+                val newHost = hostInput.text.toString()
+                val newToken = tokenInput.text.toString()
+                testHomeAssistantDraft(newHost, newToken)
+            } else refresh(force = true)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -534,6 +537,9 @@ class MainActivity : Activity() {
                     (5 * resources.displayMetrics.density).toInt()
                 )
             }
+        })
+        root.addView(action(maintenanceText("Diagnostic connexion Home Assistant", "Home Assistant connection diagnostics"), false) {
+            showHomeAssistantConfigDialog()
         })
         root.addView(action("Gérer plusieurs imprimantes / profils", false) { showPrinterProfiles() })
 
@@ -621,6 +627,9 @@ class MainActivity : Activity() {
         }
         overviewCard.addView(instanceConnectionText)
         overviewCard.addView(printerConnectionText)
+        overviewCard.addView(action(maintenanceText("Réparer / tester la connexion HA", "Repair / test HA connection"), false) {
+            showHomeAssistantConfigDialog()
+        })
         statusText = label("Récupération des données…", 15f, Color.WHITE)
         statusText.setPadding(12, 8, 12, 8)
         overviewCard.addView(statusText)
@@ -772,7 +781,7 @@ class MainActivity : Activity() {
                 activePrinterProfile()?.let { discoverProfileEntities(it) } ?: showPrinterProfiles()
             })
             root.addView(action("Configurer les entités Home Assistant", false) { showPrinterEntityConfig() })
-            root.addView(action("Actualiser les données de cette imprimante", false) { refresh() })
+            root.addView(action("Actualiser les données de cette imprimante", false) { refresh(force = true) })
         }
 
         dashboardSectionViews.values.forEach { section ->
@@ -1034,7 +1043,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(action("Actualiser les données", false) {
-            refresh()
+            refresh(force = true)
         })
         root = pages.getValue("Accueil")
         val startupPage = requestedPage ?: prefs.getString("startup_page", "Accueil") ?: "Accueil"
@@ -1228,6 +1237,11 @@ class MainActivity : Activity() {
                                 }
                             }
                             edit.apply()
+                            if (selected[0]) {
+                                restoreActiveHaConnection()
+                                latestRefresh.invalidate()
+                                updatePrinterConnection(false)
+                            }
                             if (selected[5] && backup.has("transform_history")) {
                                 getSharedPreferences("anyremote_model_transform_history", MODE_PRIVATE).edit()
                                     .putString("items", transformData.toString()).apply()
@@ -1240,33 +1254,157 @@ class MainActivity : Activity() {
             finally { password.fill(0.toChar()) }
         }
     }
-    private fun showHomeAssistantConfigDialog() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 8, 20, 4) }
-        val address = EditText(this).apply { hint = "Adresse Home Assistant"; setSingleLine(true); setText(host) }
-        val token = EditText(this).apply { hint = "Jeton longue durée Home Assistant"; inputType = textPasswordType(); setText(prefs.getString("token", "")) }
-        panel.addView(label("Adresse privée ou Tailscale (port 80)", 12f, Color.DKGRAY, true)); panel.addView(address)
-        panel.addView(label("Jeton HA — conservé chiffré sur le téléphone", 12f, Color.DKGRAY, true)); panel.addView(token)
-        val dialog = android.app.AlertDialog.Builder(this).setTitle("Configurer Home Assistant")
-            .setView(panel).setNegativeButton("Annuler", null).setPositiveButton("Enregistrer", null).create()
-        dialog.setOnShowListener { dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val newHost = address.text.toString().trim().trimEnd('/')
-            val newToken = token.text.toString().trim()
-            if (!isAllowedHomeAssistantUrl(newHost) || newToken.isBlank()) {
-                message("Adresse refusée ou jeton HA manquant. Utilise une adresse privée/Tailscale valide.")
-                return@setOnClickListener
+    private fun haResolution(): HomeAssistantConnection.Resolution {
+        val active = activePrinterProfile()
+        return HomeAssistantConnection.resolve(prefs.getString("host", ""), prefs.getString("token", ""),
+            active?.optString("ha_host"), active?.optString("ha_token"))
+    }
+
+    private fun restoreActiveHaConnection() {
+        val resolution = haResolution()
+        if (resolution.origin == HomeAssistantConnection.Origin.RECOVERED_ACTIVE_PROFILE) {
+            resolution.credentials?.let {
+                // Both credentials originate from the exact selected profile; no cross-profile fallback.
+                prefs.edit().putString("host", it.base).putString("token", it.token)
+                    .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString()).apply()
+                host = it.base
+                return
             }
-            val previousHaHost = host
-            host = newHost
-            hostInput.setText(newHost)
-            tokenInput.setText(newToken)
-            prefs.edit().putString("host", newHost).putString("token", newToken).putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString()).apply()
-            syncActivePrinterProfileConnection(newHost, newToken, previousHaHost)
-            dialog.dismiss()
-            refresh()
-            message("Configuration Home Assistant enregistrée et profil actif synchronisé.")
-        } }
+        }
+        val saved = prefs.getString("host", "").orEmpty()
+        host = HomeAssistantConnection.normalizeBase(saved) ?: saved.trim().trimEnd('/')
+    }
+
+    private fun haError(error: Throwable): String =
+        if (error is HomeAssistantConnection.Failure) HomeAssistantConnection.caption(error.problem, error.status, appLanguage == "en")
+        else HomeAssistantConnection.caption(HomeAssistantConnection.Problem.TRANSPORT, english = appLanguage == "en")
+
+    private fun verifiedHaCredentials(rawHost: String?, rawToken: String?): HomeAssistantConnection.Credentials =
+        HomeAssistantConnection.credentials(rawHost, rawToken)
+
+    private fun showHomeAssistantConfigDialog() {
+        val snapshot = currentRefreshConnection()
+        val active = activePrinterProfile()
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 8) }
+        val address = EditText(context).apply {
+            hint = "http://adresse-IP-locale:8123"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true); setText(host)
+        }
+        val token = EditText(context).apply {
+            hint = maintenanceText("Jeton longue durée Home Assistant", "Long-lived Home Assistant token")
+            inputType = textPasswordType(); setSingleLine(true); setText(prefs.getString("token", ""))
+        }
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "Adresse exacte de Home Assistant, avec le port réellement utilisé (8123 standard, ou celui de ton proxy). Une adresse finissant par /api/ est acceptée. Aucun port ne sera changé automatiquement.",
+            "Exact Home Assistant address and actual port (8123 standard, or your proxy's port). An address ending in /api/ is accepted. No port is changed automatically."), secondary = true)
+        panel.addView(address)
+        SlicerSettingsViews.title(panel, maintenanceText("Jeton privé, enregistré chiffré sur le téléphone. Aucun jeton dans le diagnostic.",
+            "Private token, encrypted on the phone. No token in diagnostics."), secondary = true)
+        panel.addView(token)
+        if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT)
+            SlicerSettingsViews.title(panel, HomeAssistantConnection.caption(HomeAssistantConnection.Problem.CONFLICT, english = appLanguage == "en"), secondary = true)
+        if (active != null && runCatching { verifiedHaCredentials(active.optString("ha_host"), active.optString("ha_token")) }.isSuccess) {
+            panel.addView(action(maintenanceText("Reprendre la connexion du profil actif", "Use the active profile connection"), false) {
+                address.setText(active.optString("ha_host"))
+                token.setText(active.optString("ha_token"))
+            })
+        }
+        val result = label("", 13f, paletteText()); panel.addView(result)
+        val testRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dialog = builder.setTitle(maintenanceText("Connexion Home Assistant", "Home Assistant connection"))
+            .setView(ScrollView(context).apply { addView(panel) })
+            .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+            .setNeutralButton(maintenanceText("Tester", "Test"), null)
+            .setPositiveButton(maintenanceText("Enregistrer", "Save"), null).create()
+        dialog.setOnShowListener {
+            val test = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+            val save = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            test.setOnClickListener {
+                if (currentRefreshConnection() != snapshot || !sameProfile(activePrinterProfile(), active)) {
+                    result.text = maintenanceText("Profil modifié : ouvre à nouveau ce réglage.", "Profile changed: reopen these settings.")
+                    return@setOnClickListener
+                }
+                val candidate = try { verifiedHaCredentials(address.text.toString(), token.text.toString()) }
+                    catch (e: Exception) { result.text = haError(e); return@setOnClickListener }
+                if (isOfflineMode()) { result.text = HomeAssistantConnection.caption(HomeAssistantConnection.Problem.OFFLINE, english = appLanguage == "en"); return@setOnClickListener }
+                if (!testRunning.compareAndSet(false, true)) return@setOnClickListener
+                test.isEnabled = false; save.isEnabled = false
+                result.text = maintenanceText("Vérification de l’API HA…", "Checking the HA API…")
+                thread {
+                    val probe = runCatching { HomeAssistantConnection.probe(http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build(),
+                        HomeAssistantConnection.request(candidate)) }
+                    runOnUiThread {
+                        testRunning.set(false)
+                        if (!dialog.isShowing || isFinishing || isDestroyed) return@runOnUiThread
+                        test.isEnabled = true; save.isEnabled = true
+                        val unchanged = runCatching { verifiedHaCredentials(address.text.toString(), token.text.toString()) == candidate }.getOrDefault(false)
+                        if (!unchanged || currentRefreshConnection() != snapshot || isOfflineMode()) {
+                            result.text = maintenanceText("Configuration modifiée. Relance le test.", "Configuration changed. Test again.")
+                        } else result.text = probe.fold(
+                            onSuccess = { maintenanceText("API Home Assistant et jeton confirmés. Tu peux enregistrer.", "Home Assistant API and token verified. You can save.") },
+                            onFailure = { haError(it) })
+                    }
+                }
+            }
+            save.setOnClickListener {
+                if (currentRefreshConnection() != snapshot || !sameProfile(activePrinterProfile(), active)) {
+                    result.text = maintenanceText("Profil modifié : ouvre à nouveau ce réglage.", "Profile changed: reopen these settings.")
+                    return@setOnClickListener
+                }
+                val candidate = try { verifiedHaCredentials(address.text.toString(), token.text.toString()) }
+                    catch (e: Exception) { result.text = haError(e); return@setOnClickListener }
+                dialog.dismiss()
+                commitHomeAssistantConfig(candidate)
+            }
+        }
         dialog.show()
     }
+
+    private fun testHomeAssistantDraft(rawHost: String, rawToken: String) {
+        val candidate = try { verifiedHaCredentials(rawHost, rawToken) }
+            catch (e: Exception) { message(haError(e)); return }
+        if (isOfflineMode()) { message(HomeAssistantConnection.caption(HomeAssistantConnection.Problem.OFFLINE, english = appLanguage == "en")); return }
+        val snapshot = currentRefreshConnection()
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Vérification de Home Assistant…", "Checking Home Assistant…")); setCancelable(false); show()
+        }
+        thread {
+            val test = runCatching { HomeAssistantConnection.probe(http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build(),
+                HomeAssistantConnection.request(candidate)) }
+            runOnUiThread {
+                waiting.dismiss()
+                if (isFinishing || isDestroyed || currentRefreshConnection() != snapshot || isOfflineMode()) return@runOnUiThread
+                val builder = android.app.AlertDialog.Builder(this)
+                    .setTitle(maintenanceText("Test Home Assistant", "Home Assistant test"))
+                    .setMessage(test.fold(onSuccess = {
+                        maintenanceText("API et jeton confirmés. Enregistre pour utiliser cette connexion.", "API and token verified. Save to use this connection.")
+                    }, onFailure = { haError(it) }))
+                    .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+                if (test.isSuccess) builder.setPositiveButton(maintenanceText("Enregistrer", "Save")) { _, _ ->
+                    if (currentRefreshConnection() == snapshot && !isOfflineMode()) commitHomeAssistantConfig(candidate)
+                }
+                builder.show()
+            }
+        }
+    }
+
+    private fun commitHomeAssistantConfig(candidate: HomeAssistantConnection.Credentials) {
+        val previousHaHost = host
+        latestRefresh.invalidate()
+        updatePrinterConnection(false)
+        sensitiveUnlockUntil = 0L
+        host = candidate.base
+        prefs.edit().putString("host", candidate.base).putString("token", candidate.token)
+            .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString()).apply()
+        syncActivePrinterProfileConnection(candidate.base, candidate.token, previousHaHost)
+        buildUi()
+        refresh(force = true)
+        message(maintenanceText("Connexion enregistrée. Vérification en cours.", "Connection saved. Checking now."))
+    }
+
     private fun showConfigurationAssistant() {
         val haOk = isAllowedHomeAssistantUrl(host) && (prefs.getString("token", "") ?: "").isNotBlank()
         val slicerOk = SlicerConnection.configured(slicerBase(), haOk)
@@ -1419,7 +1557,7 @@ class MainActivity : Activity() {
             for (index in 0 until profiles.length()) {
                 val profile = profiles.optJSONObject(index) ?: continue
                 val name = profile.optString("name", "Imprimante " + (index + 1)).take(40)
-                val base = profile.optString("ha_host").trim().trimEnd('/')
+                val base = HomeAssistantConnection.normalizeBase(profile.optString("ha_host")).orEmpty()
                 val token = profile.optString("ha_token")
                 workers += thread(start = true) {
                     var line = "$name : indisponible"
@@ -1471,7 +1609,7 @@ class MainActivity : Activity() {
                 if (profile == null) { latch.countDown(); continue }
                 thread(start = true) {
                     try {
-                        val base = profile.optString("ha_host").trim().trimEnd('/')
+                        val base = HomeAssistantConnection.normalizeBase(profile.optString("ha_host")).orEmpty()
                         val token = profile.optString("ha_token")
                         if (isLegacyKobraX(profile) && !hasSharedPrinterEndpoint(base) && isAllowedHomeAssistantUrl(base) && token.isNotBlank()) {
                         fun readState(entity: String): String {
@@ -1513,7 +1651,7 @@ class MainActivity : Activity() {
 
     private fun sendGcodeFileToProfileUnlocked(file: File, profile: JSONObject) {
         if (!isLegacyKobraX(profile) || hasSharedPrinterEndpoint(profile.optString("ha_host"))) { message("Cible d’envoi G-code non vérifiée pour plusieurs imprimantes."); return }
-        val base = profile.optString("ha_host").trim().trimEnd('/')
+        val base = HomeAssistantConnection.normalizeBase(profile.optString("ha_host")).orEmpty()
         val token = profile.optString("ha_token")
         if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) { message("Configuration de cette imprimante invalide."); return }
         message("Envoi vers " + profile.optString("name") + " via Home Assistant…")
@@ -3490,35 +3628,9 @@ class MainActivity : Activity() {
     }
 
     private fun saveConfig() {
-        val newHost = hostInput.text.toString().trim().trimEnd('/')
-
-        val token = tokenInput.text.toString().trim()
-
-        if (!isAllowedHomeAssistantUrl(newHost)) {
-            message("Adresse Home Assistant refusée : HTTPS pour un domaine public, HTTP uniquement sur le réseau privé/Tailscale, sans chemin ni identifiants.")
-            return
-        }
-
-        if (token.isBlank()) {
-            message("Saisis ton jeton Home Assistant.")
-            return
-        }
-
-        val previousHaHost = host
-        host = newHost
-        prefs.edit()
-            .putString("host", newHost)
-            .putString("token", token)
-            .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
-            .apply()
-
-        tokenInput.setText(token)
-        syncActivePrinterProfileConnection(host, token, previousHaHost)
-
-        buildUi()
-        refresh()
-        message("Configuration enregistrée. Les identifiants sont maintenant masqués ; utilise « Modifier » pour les changer.")
-
+        val candidate = try { verifiedHaCredentials(hostInput.text.toString(), tokenInput.text.toString()) }
+            catch (e: Exception) { message(haError(e)); return }
+        commitHomeAssistantConfig(candidate)
     }
 
     /**
@@ -3539,7 +3651,7 @@ class MainActivity : Activity() {
         for (i in 0 until profiles.length()) {
             val profile = profiles.optJSONObject(i) ?: continue
             if (profile.optString("name").equals(activeName, ignoreCase = true)) {
-                if (profile.optString("ha_host").trimEnd('/') != newHost.trimEnd('/')) {
+                if (!HomeAssistantConnection.sameOrigin(profile.optString("ha_host"), newHost)) {
                     profile.remove("entities"); profile.remove("ha_device_id"); profile.put("isolated_entities", true)
                     profile.put("slicer_url", SlicerConnection.afterHaChange(profile.optString("slicer_url"),
                         profile.optString("ha_host"), newHost, profileSlicerOverrideMode(profile)))
@@ -3872,20 +3984,12 @@ class MainActivity : Activity() {
         contentType: String? = null
     ): Request {
         ensureNetworkAllowed()
-        val token = prefs.getString("token", "") ?: ""
-        if (token.isBlank()) {
-            throw IOException("Jeton Home Assistant manquant. Enregistre la configuration.")
-        }
-        if (host.isBlank()) {
-            throw IOException("Adresse Home Assistant manquante.")
-        }
-        if (!isAllowedHomeAssistantUrl(host)) {
-            throw IOException("Adresse Home Assistant invalide ou non autorisée.")
-        }
-
+        if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT)
+            throw HomeAssistantConnection.Failure(HomeAssistantConnection.Problem.CONFLICT)
+        val credentials = verifiedHaCredentials(host, prefs.getString("token", ""))
         val builder = Request.Builder()
-            .url(host + path)
-            .header("Authorization", "Bearer $token")
+            .url(credentials.base + path)
+            .header("Authorization", "Bearer ${credentials.token}")
             .header("Accept", "application/json")
 
         if (contentType != null) {
@@ -3971,7 +4075,7 @@ class MainActivity : Activity() {
         val profile = activePrinterProfile()
         return RefreshConnection(
             host,
-            prefs.getString("token", "").orEmpty(),
+            prefs.getString("token", "").orEmpty().trim(),
             prefs.getString("active_printer_profile", "").orEmpty(),
             if (isKobraXPrinterSelected()) "kobra_x" else selectedPrinterModel()?.id?.takeUnless { it == "kobra_x" } ?: "isolated",
             profile?.optJSONObject("entities")?.toString() ?: "{}",
@@ -3984,22 +4088,17 @@ class MainActivity : Activity() {
 
     private fun refreshRequest(id: Long, connection: RefreshConnection, path: String): Request {
         if (!refreshStillCurrent(id, connection)) throw IOException("Actualisation remplacée.")
-        if (connection.token.isBlank()) throw IOException("Jeton Home Assistant manquant.")
-        if (!isAllowedHomeAssistantUrl(connection.host)) throw IOException("Adresse Home Assistant invalide ou non autorisée.")
-        return Request.Builder().url(connection.host + path)
-            .header("Authorization", "Bearer ${connection.token}")
-            .header("Accept", "application/json")
-            .get().build()
+        if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT) throw HomeAssistantConnection.Failure(HomeAssistantConnection.Problem.CONFLICT)
+        return HomeAssistantConnection.request(verifiedHaCredentials(connection.host, connection.token), path)
     }
 
     private fun finishRefresh(id: Long, connection: RefreshConnection): Boolean =
         latestRefresh.finish(id) && !isFinishing && !isDestroyed &&
             currentRefreshConnection() == connection && !connection.offline
 
-    private fun refresh() {
+    private fun refresh(force: Boolean = false) {
         if (tileSelection.isPending) return
-        refreshAceTileAccessories()
-        refreshAllLanStatuses()
+        if (force) latestRefresh.invalidate()
         val connection = currentRefreshConnection()
         if (connection.offline) {
             latestRefresh.invalidate()
@@ -4011,7 +4110,36 @@ class MainActivity : Activity() {
             return
         }
         if (!::statusText.isInitialized) return
+        refreshAceTileAccessories()
+        refreshAllLanStatuses()
+        val validation = runCatching {
+            if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT)
+                throw HomeAssistantConnection.Failure(HomeAssistantConnection.Problem.CONFLICT)
+            verifiedHaCredentials(connection.host, connection.token)
+        }
+        if (validation.isFailure) {
+            latestRefresh.invalidate(); updatePrinterConnection(false); showPrinterUnavailableVisual(false)
+            instanceConnectionText.text = maintenanceText("Home Assistant : configuration à vérifier", "Home Assistant: check configuration")
+            instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
+            updateHomeAssistantSettingsStatus(maintenanceText("Configuration à vérifier", "Check configuration"), Color.rgb(235, 80, 80))
+            printerConnectionText.text = maintenanceText("Imprimante : non vérifiée", "Printer: unverified")
+            statusText.text = haError(validation.exceptionOrNull()!!)
+            statusText.setTextColor(Color.rgb(235, 105, 105))
+            return
+        }
         val refreshId = latestRefresh.begin(connection) ?: return
+        val haProbeClient = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        val stateClient = http.newBuilder().callTimeout(8, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        fun markHaResponded() {
+            runOnUiThread {
+                if (!refreshStillCurrent(refreshId, connection) || isFinishing || isDestroyed) return@runOnUiThread
+                instanceConnectionText.text = maintenanceText("Home Assistant : connecté", "Home Assistant: connected")
+                instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
+                updateHomeAssistantSettingsStatus(maintenanceText("Connecté", "Connected"), Color.rgb(46, 190, 110))
+                printerConnectionText.text = maintenanceText("Imprimante : lecture des entités…", "Printer: reading entities…")
+                prefs.edit().putBoolean("monitor_last_connected", true).apply()
+            }
+        }
         // Never allow printer-specific actions until the current profile has responded.
         updatePrinterConnection(false)
         showPrinterUnavailableVisual(false)
@@ -4023,10 +4151,11 @@ class MainActivity : Activity() {
             if (::instanceConnectionText.isInitialized) instanceConnectionText.text = "Home Assistant : vérification…"
             if (::printerConnectionText.isInitialized) printerConnectionText.text = "Imprimante : vérification…"
             thread {
+                var haReachable = false
                 try {
-                    val apiResponse = http.newCall(refreshRequest(refreshId, connection, "/api/")).execute()
-                    val apiBody = apiResponse.body?.string().orEmpty()
-                    if (!apiResponse.isSuccessful) throw IOException("API Home Assistant " + apiResponse.code + " : " + apiBody)
+                    HomeAssistantConnection.probe(haProbeClient, refreshRequest(refreshId, connection, "/api/"))
+                    haReachable = true
+                    markHaResponded()
                     val entities = JSONObject(connection.entitiesJson)
                     val values = linkedMapOf<String, String>()
                     val temperatureValues = linkedMapOf<String, Float>()
@@ -4046,7 +4175,7 @@ class MainActivity : Activity() {
                         val role = PrinterEntityDiscovery.roles[key] ?: continue
                         val entity = entities.optString(key).takeIf { it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == role.domain } ?: continue
                         try {
-                            http.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
+                            stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
                                 if (response.isSuccessful) {
                                     val obj = JSONObject(response.body?.string().orEmpty())
                                     values[label] = obj.optString("state", "—")
@@ -4087,17 +4216,19 @@ class MainActivity : Activity() {
                 } catch (e: Exception) {
                     runOnUiThread {
                         if (!finishRefresh(refreshId, connection)) return@runOnUiThread
-                        instanceConnectionText.text = "Home Assistant : déconnecté / inaccessible"
-                        instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
-                        updateHomeAssistantSettingsStatus("Déconnecté / inaccessible", Color.rgb(235, 80, 80))
+                        instanceConnectionText.text = if (haReachable) maintenanceText("Home Assistant : connecté", "Home Assistant: connected")
+                            else maintenanceText("Home Assistant : connexion non confirmée", "Home Assistant: connection unverified")
+                        val statusColor = if (haReachable) Color.rgb(46, 190, 110) else Color.rgb(235, 80, 80)
+                        instanceConnectionText.setTextColor(statusColor)
+                        updateHomeAssistantSettingsStatus(if (haReachable) maintenanceText("Connecté", "Connected") else maintenanceText("Non confirmé", "Unverified"), statusColor)
                         updatePrinterConnection(false)
-                        printerConnectionText.text = "Imprimante : non vérifiable"
+                        printerConnectionText.text = maintenanceText("Imprimante : non vérifiable", "Printer: unverified")
                         printerConnectionText.setTextColor(paletteMuted())
-                        showPrinterUnavailableVisual(false)
+                        showPrinterUnavailableVisual(haReachable)
                         progress.progress = 0
-                        statusText.text = "ERREUR DE CONNEXION À HOME ASSISTANT\n\nVérifie que Tailscale est bien activé sur ton téléphone et que la connexion est établie. Si Tailscale est déjà actif, vérifie aussi l'adresse Home Assistant et le réseau.\n\nDétail : ${e.message ?: "connexion impossible"}"
+                        statusText.text = if (haReachable) maintenanceText("API HA confirmée, mais télémétrie indisponible.", "HA API verified, but telemetry unavailable.") else haError(e)
                         statusText.setTextColor(Color.rgb(235, 105, 105))
-                        prefs.edit().putBoolean("monitor_last_connected", false).apply()
+                        prefs.edit().putBoolean("monitor_last_connected", haReachable).apply()
                     }
                 }
             }
@@ -4111,29 +4242,22 @@ class MainActivity : Activity() {
         thread {
             var haReachable = false
             try {
-                val apiResponse = http.newCall(refreshRequest(refreshId, connection, "/api/")).execute()
-                val apiBody = apiResponse.body?.string().orEmpty()
-                if (!apiResponse.isSuccessful) throw IOException("API Home Assistant " + apiResponse.code + " : " + apiBody)
+                HomeAssistantConnection.probe(haProbeClient, refreshRequest(refreshId, connection, "/api/"))
                 haReachable = true
+                markHaResponded()
                 val result = linkedMapOf<String, String>()
                 val temperatureUnits = linkedMapOf<String, String>()
 
                 for ((name, entity) in ids) {
-                    val response = http.newCall(
-                        refreshRequest(refreshId, connection, "/api/states/$entity")
-                    ).execute()
-
-                    val raw = response.body?.string().orEmpty()
-
-                    if (!response.isSuccessful) {
-                        throw IOException("HA ${response.code} : $raw")
-                    }
-
-                    val stateObject = JSONObject(raw)
-                    result[name] = stateObject.optString("state", "—")
-                    if (name == "Buse" || name == "Plateau") {
-                        temperatureUnits[name] = stateObject.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
-                    }
+                    try {
+                        stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
+                            if (!response.isSuccessful) return@use
+                            val stateObject = JSONObject(response.body?.string().orEmpty())
+                            result[name] = stateObject.optString("state", "—")
+                            if (name == "Buse" || name == "Plateau")
+                                temperatureUnits[name] = stateObject.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
+                        }
+                    } catch (_: Exception) { /* A missing entity does not mean HA is offline. */ }
                 }
                 if (!refreshStillCurrent(refreshId, connection)) throw IOException("Profil modifié.")
                 val maintenanceState = (result["État"] ?: "").trim().lowercase(java.util.Locale.ROOT)
@@ -4149,7 +4273,7 @@ class MainActivity : Activity() {
                 val jobTimeEntity = MaintenanceTracker.jobTimeEntity(prefs)
                 if (maintenanceEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
-                        val sensorResponse = http.newCall(refreshRequest(refreshId, connection, "/api/states/$maintenanceEntity")).execute()
+                        val sensorResponse = stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$maintenanceEntity")).execute()
                         val sensorRaw = sensorResponse.body?.string().orEmpty()
                         if (sensorResponse.isSuccessful) {
                             val sensor = JSONObject(sensorRaw)
@@ -4162,7 +4286,7 @@ class MainActivity : Activity() {
                     }
                 } else if (jobTimeEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
-                        val sensorResponse = http.newCall(refreshRequest(refreshId, connection, "/api/states/$jobTimeEntity")).execute()
+                        val sensorResponse = stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$jobTimeEntity")).execute()
                         val sensorRaw = sensorResponse.body?.string().orEmpty()
                         if (sensorResponse.isSuccessful) {
                             val sensor = JSONObject(sensorRaw)
@@ -4185,7 +4309,7 @@ class MainActivity : Activity() {
                 val filamentEntity = prefs.getString("filament_sensor_entity", "")?.trim().orEmpty()
                 if (filamentEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
-                        val sensorResponse = http.newCall(refreshRequest(refreshId, connection, "/api/states/$filamentEntity")).execute()
+                        val sensorResponse = stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$filamentEntity")).execute()
                         val sensorRaw = sensorResponse.body?.string().orEmpty()
                         result["Filament"] = if (sensorResponse.isSuccessful) JSONObject(sensorRaw).optString("state", "—") else "Indisponible"
                     } catch (_: Exception) {
@@ -4262,7 +4386,7 @@ class MainActivity : Activity() {
                         progress.progress = 0
                         statusText.text = "Télémétrie de l’imprimante indisponible."
                         prefs.edit().putBoolean("monitor_last_connected", true).apply()
-                        message("Home Assistant est connecté, mais la télémétrie de l'imprimante est indisponible : " + e.message)
+                        message(maintenanceText("Home Assistant est connecté, mais la télémétrie est indisponible.", "Home Assistant is connected, but telemetry is unavailable."))
                     } else {
                         instanceConnectionText.text = "Home Assistant : déconnecté / inaccessible"
                         instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
@@ -4277,9 +4401,9 @@ class MainActivity : Activity() {
                         if (wasConnected && !monitorActive) PrinterHistory.recordEvent(prefs, "connection", "Connexion Home Assistant perdue.")
                         prefs.edit().putBoolean("monitor_last_connected", false).apply()
                         KobraStatusWidget.updateWidgets(this@MainActivity, "HA indisponible", 0)
-                        statusText.text = "ERREUR DE CONNEXION À HOME ASSISTANT\n\nVérifie que Tailscale est bien activé sur ton téléphone et que la connexion est établie. Si Tailscale est déjà actif, vérifie aussi l'adresse Home Assistant et le réseau.\n\nDétail : ${e.message ?: "connexion impossible"}"
+                        statusText.text = haError(e)
                         statusText.setTextColor(Color.rgb(235, 105, 105))
-                        message("Connexion impossible à Home Assistant. Vérifie que Tailscale est activé sur ton téléphone.")
+                        message(haError(e))
                     }
                 }
             }
@@ -4295,7 +4419,7 @@ class MainActivity : Activity() {
         fun target(profile: JSONObject): PrinterLanBatch.Profile {
             val name = profile.optString("name").trim()
             val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(name)
-            val base = profile.optString("ha_host").trimEnd('/')
+            val base = HomeAssistantConnection.normalizeBase(profile.optString("ha_host")).orEmpty()
             val token = profile.optString("ha_token")
             val legacy = isLegacyKobraX(profile)
             val statusId = if (legacy) ids["État"].orEmpty() else mappedEntity(profile, "status").orEmpty()
@@ -4779,8 +4903,9 @@ class MainActivity : Activity() {
     // Newly created or registry-bound profiles must never fall back to those entity IDs.
     private fun hasSharedPrinterEndpoint(base: String): Boolean {
         val profiles = readPrinterProfiles()
+        val origin = HomeAssistantConnection.normalizeBase(base) ?: return false
         return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
-            .count { it.optString("ha_host").trimEnd('/') == base.trimEnd('/') } > 1
+            .count { HomeAssistantConnection.sameOrigin(it.optString("ha_host"), origin) } > 1
     }
 
     private fun isLegacyKobraX(profile: JSONObject?): Boolean {
@@ -4804,10 +4929,8 @@ class MainActivity : Activity() {
 
     private fun profileRequest(profile: JSONObject, path: String, payload: JSONObject? = null): Request {
         ensureNetworkAllowed()
-        val base = profile.optString("ha_host").trimEnd('/')
-        val token = profile.optString("ha_token")
-        if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) throw IOException("Configuration Home Assistant invalide.")
-        val builder = Request.Builder().url(base + path).header("Authorization", "Bearer $token").header("Accept", "application/json")
+        val credentials = verifiedHaCredentials(profile.optString("ha_host"), profile.optString("ha_token"))
+        val builder = Request.Builder().url(credentials.base + path).header("Authorization", "Bearer ${credentials.token}").header("Accept", "application/json")
         if (payload != null) builder.post(payload.toString().toRequestBody("application/json".toMediaType()))
         return builder.build()
     }
@@ -4820,7 +4943,7 @@ class MainActivity : Activity() {
 
     private fun discoverProfileEntities(profile: JSONObject) {
         if (isOfflineMode()) { message("Mode hors ligne : détection reportée."); return }
-        val base = profile.optString("ha_host").trimEnd('/')
+        val base = HomeAssistantConnection.normalizeBase(profile.optString("ha_host")).orEmpty()
         val token = profile.optString("ha_token")
         val model = AnycubicPrinterCatalog.find(profile.optString("model_id"))
             ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
@@ -4915,11 +5038,11 @@ class MainActivity : Activity() {
     private fun enrichActiveProfileIfNeeded() {
         val profile = activePrinterProfile() ?: return
         val device = profile.optString("ha_device_id")
-        if (device.isBlank() || isOfflineMode() || enrichingProfile) return
+        if (device.isBlank() || isOfflineMode() || enrichingProfile || haResolution().origin == HomeAssistantConnection.Origin.CONFLICT) return
         val key = ProfileCapabilities.preferenceKey("entity_schema_${BuildConfig.VERSION_CODE}", profile.optString("name"), false)
         val marker = device + "|" + profile.optJSONObject("entities")?.toString().orEmpty()
         if (prefs.getString(key, "") == marker || System.currentTimeMillis() - (lastEnrichmentAttempt[key] ?: 0L) < 30_000L) return
-        if (!isAllowedHomeAssistantUrl(profile.optString("ha_host"))) return
+        if (!isAllowedHomeAssistantUrl(profile.optString("ha_host")) || !HomeAssistantConnection.tokenValid(profile.optString("ha_token"))) return
         enrichingProfile = true
         lastEnrichmentAttempt[key] = System.currentTimeMillis()
         thread {
@@ -4931,7 +5054,7 @@ class MainActivity : Activity() {
                     if (tileSelection.isPending || isOfflineMode() || !sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
                     val all = readPrinterProfiles()
                     val others = (0 until all.length()).mapNotNull { all.optJSONObject(it) }
-                        .filter { it.optString("name") != profile.optString("name") && it.optString("ha_host").trimEnd('/') == profile.optString("ha_host").trimEnd('/') }
+                        .filter { it.optString("name") != profile.optString("name") && HomeAssistantConnection.sameOrigin(it.optString("ha_host"), profile.optString("ha_host")) }
                     if (others.any { it.optString("ha_device_id") == device }) return@runOnUiThread
                     val reserved = others.flatMap { other ->
                         val values = other.optJSONObject("entities")
@@ -5163,24 +5286,19 @@ class MainActivity : Activity() {
     private fun activePrinterProfile(): JSONObject? {
         val activeName = prefs.getString("active_printer_profile", "") ?: return null
         val profiles = readPrinterProfiles()
-        for (i in 0 until profiles.length()) {
-            val item = profiles.optJSONObject(i) ?: continue
-            if (item.optString("name").equals(activeName, true)) return item
-        }
-        return null
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .filter { it.optString("name").equals(activeName, true) }.singleOrNull()
     }
 
     private fun activatePrinterProfile(profile: JSONObject, fromTile: Boolean = false): Boolean {
         val selectedName = profile.optString("name").trim()
-        val selectedHost = profile.optString("ha_host").trim().trimEnd('/')
-        val selectedToken = profile.optString("ha_token")
+        val selectedHost = HomeAssistantConnection.normalizeBase(profile.optString("ha_host")) ?: profile.optString("ha_host").trim()
+        val selectedToken = profile.optString("ha_token").trim()
         val selectedSlicerUrl = profile.optString("slicer_url").trim().trimEnd('/')
-        if (selectedName.isBlank() || !isAllowedHomeAssistantUrl(selectedHost) || selectedToken.isBlank()) {
-            val error = "Profil Home Assistant incomplet ou invalide. L’adresse du slicer se configure séparément."
-            message(error)
-            if (fromTile) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
-            return false
-        }
+        if (selectedName.isBlank()) return false
+        val validHa = isAllowedHomeAssistantUrl(selectedHost) && HomeAssistantConnection.tokenValid(selectedToken)
+        // Selecting an incomplete profile is a local action. The network remains blocked until
+        // its credentials are repaired; local history and configuration remain accessible.
         latestRefresh.invalidate()
         updatePrinterConnection(false)
         sensitiveUnlockUntil = 0L
@@ -5208,8 +5326,10 @@ class MainActivity : Activity() {
         }
         buildUi(animateTransitions = !fromTile, requestedPage = if (fromTile) "Accueil" else null)
         refresh()
-        message("Imprimante « $selectedName » sélectionnée.")
-        enrichActiveProfileIfNeeded()
+        message(if (validHa) "Imprimante « $selectedName » sélectionnée." else maintenanceText(
+            "Profil « $selectedName » sélectionné hors connexion. Répare sa configuration Home Assistant.",
+            "Profile « $selectedName » selected offline. Repair its Home Assistant configuration."))
+        if (validHa) enrichActiveProfileIfNeeded()
         return true
     }
 
@@ -5314,7 +5434,7 @@ class MainActivity : Activity() {
         val name = profile.optString("name").trim()
         val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(name)
         if (model == null || !AceAccessoryDiscovery.supports(model.id)) return null
-        return AceTileTarget(name, model.id, profile.optString("ha_host").trimEnd('/'), profile.optString("ha_token"),
+        return AceTileTarget(name, model.id, HomeAssistantConnection.normalizeBase(profile.optString("ha_host")).orEmpty(), profile.optString("ha_token").trim(),
             AceAccessoryDiscovery.Target(model.name, profile.optString("ha_device_id"),
                 if (isLegacyKobraX(profile)) ids["État"].orEmpty() else ""))
     }
@@ -5836,7 +5956,7 @@ class MainActivity : Activity() {
                 val model = AnycubicPrinterCatalog.models.getOrNull(modelSpinner.selectedItemPosition)
                     ?: return@setOnClickListener
                 val name = printerName.text.toString().trim().take(40)
-                val newHost = haAddress.text.toString().trim().trimEnd('/')
+                val newHost = HomeAssistantConnection.normalizeBase(haAddress.text.toString()).orEmpty()
                 val newToken = haToken.text.toString().trim()
                 if (name.isBlank()) {
                     message("Donne un nom à cette imprimante.")
@@ -5923,7 +6043,7 @@ class MainActivity : Activity() {
 
         panel.addView(action("Sauvegarder / restaurer les profils (chiffré)", false) { showProfileBackupMenu() })
         fun currentConfiguration(name: String): JSONObject? {
-            val currentHost = hostInput.text.toString().trim().trimEnd('/')
+            val currentHost = HomeAssistantConnection.normalizeBase(hostInput.text.toString()).orEmpty()
             val currentHaToken = tokenInput.text.toString().trim()
             val currentSlicerUrl = (prefs.getString("slicer_url", "") ?: "").trim().trimEnd('/')
             val currentSlicerToken = prefs.getString("token", "") ?: ""
@@ -5933,10 +6053,6 @@ class MainActivity : Activity() {
             }
             if (!isAllowedHomeAssistantUrl(currentHost) || currentHaToken.isBlank()) {
                 message("Renseigne une adresse Home Assistant privée/Tailscale valide et un jeton HA dans Réglages.")
-                return null
-            }
-            if (currentSlicerUrl.isNotBlank() && !isAllowedSlicerUrl(currentSlicerUrl)) {
-                message("L'adresse du slicer est invalide. Utilise une adresse privée sur le port 8098.")
                 return null
             }
             val inferredModel = AnycubicPrinterCatalog.infer(name)
@@ -6057,7 +6173,7 @@ class MainActivity : Activity() {
             val profile = currentConfiguration(existing.optString("name")) ?: return@action
             // Preserve model, metadata and binding if the HA endpoint did not change.
             for (key in listOf("model_id", "model_name", "printer_type", "image_url")) if (existing.has(key)) profile.put(key, existing.get(key))
-            if (profile.optString("ha_host").trimEnd('/') == existing.optString("ha_host").trimEnd('/')) {
+            if (HomeAssistantConnection.sameOrigin(profile.optString("ha_host"), existing.optString("ha_host"))) {
                 for (key in listOf("entities", "ha_device_id", "isolated_entities")) if (existing.has(key)) profile.put(key, existing.get(key))
                 if (isLegacyKobraX(existing)) profile.remove("isolated_entities")
             }
@@ -6258,16 +6374,10 @@ class MainActivity : Activity() {
             val client = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
             val lines = mutableListOf<String>()
             val ha = try {
-                if (!stillCurrent() || !isAllowedHomeAssistantUrl(connection.host) || !SlicerHandshake.tokenValid(connection.token))
-                    maintenanceText("configuration invalide", "invalid configuration")
-                else client.newCall(Request.Builder().url(connection.host + "/api/").header("Authorization", "Bearer ${connection.token}")
-                    .header("Accept", "application/json").get().build()).execute().use {
-                    if (it.isSuccessful && SlicerHandshake.haApiConfirmed(it.body?.string().orEmpty()))
-                        maintenanceText("authentification confirmée", "authentication verified")
-                    else if (it.isSuccessful) maintenanceText("réponse HA non reconnue", "unrecognized HA response")
-                    else maintenanceText("refus ou API indisponible", "rejected or API unavailable") + " (HTTP ${it.code})"
-                }
-            } catch (_: Exception) { maintenanceText("connexion non confirmée", "connection unverified") }
+                if (!stillCurrent()) throw IOException("Profile changed")
+                HomeAssistantConnection.probe(client, HomeAssistantConnection.request(verifiedHaCredentials(connection.host, connection.token)))
+                maintenanceText("authentification confirmée", "authentication verified")
+            } catch (e: Exception) { haError(e) }
             lines += "Home Assistant : $ha"
             var healthOk = false
             try {
@@ -6732,16 +6842,8 @@ class MainActivity : Activity() {
         settingsDialog?.show()
     }
 
-    private fun isAllowedHomeAssistantUrl(value: String): Boolean {
-        return try {
-            val uri = java.net.URI(value)
-            if (uri.scheme !in listOf("http", "https") || uri.userInfo != null ||
-                uri.query != null || uri.fragment != null ||
-                (uri.path != null && uri.path.isNotEmpty()) || uri.host.isNullOrBlank()) return false
-            if (uri.scheme == "https") return true
-            isPrivateLocalHost(uri.host)
-        } catch (_: Exception) { false }
-    }
+    private fun isAllowedHomeAssistantUrl(value: String): Boolean =
+        HomeAssistantConnection.normalizeBase(value) != null
 
     private fun isAllowedLocalAiUrl(value: String): Boolean {
         return try {

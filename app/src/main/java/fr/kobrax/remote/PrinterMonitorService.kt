@@ -105,28 +105,12 @@ class PrinterMonitorService : Service() {
         }
     }
 
-    private fun isAllowedHomeAssistantUrl(value: String): Boolean {
-        return try {
-            val uri = java.net.URI(value)
-            if (uri.scheme !in listOf("http", "https") || uri.userInfo != null ||
-                uri.query != null || uri.fragment != null ||
-                (uri.path != null && uri.path.isNotEmpty()) || uri.host.isNullOrBlank()) return false
-            if (uri.scheme == "https") return true
-            val host = uri.host.lowercase().trimEnd('.')
-            if (host == "localhost" || host == "homeassistant" ||
-                host.endsWith(".local") || host.endsWith(".ts.net")) return true
-            if (!host.matches(Regex("^[0-9]{1,3}([.][0-9]{1,3}){3}$"))) return false
-            val address = java.net.InetAddress.getByName(host)
-            if (address !is java.net.Inet4Address) return false
-            val octets = address.address.map { it.toInt() and 0xff }
-            address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress ||
-                (octets[0] == 100 && octets[1] in 64..127)
-        } catch (_: Exception) { false }
-    }
+    private fun isAllowedHomeAssistantUrl(value: String): Boolean =
+        HomeAssistantConnection.normalizeBase(value) != null
 
     private fun currentMonitorScope(): MonitorScope {
-        val host = prefs.getString("host", "").orEmpty().trim().trimEnd('/')
-        val token = prefs.getString("token", "").orEmpty()
+        val host = HomeAssistantConnection.normalizeBase(prefs.getString("host", "")).orEmpty()
+        val token = prefs.getString("token", "").orEmpty().trim()
         val name = prefs.getString("active_printer_profile", "Kobra X").orEmpty().ifBlank { "Kobra X" }
         val profiles = try { org.json.JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]") }
             catch (_: Exception) { org.json.JSONArray().put(JSONObject()) }
@@ -377,7 +361,7 @@ class PrinterMonitorService : Service() {
         val printerSuffix = printerDigest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val cameraAiAlertKey = "camera_ai_last_alert_${printerSuffix}"
         prefs.edit().putLong("camera_ai_last_check", now).apply()
-        val aiBase = (prefs.getString("local_ai_url", "http://192.168.1.30:11434") ?: "").trim().trimEnd('/')
+        val aiBase = (prefs.getString("local_ai_url", "") ?: "").trim().trimEnd('/')
         val model = (prefs.getString("local_ai_model", "") ?: "").trim()
         if (!isAllowedLocalAiUrl(aiBase) || model.isBlank()) return
         val entity = scope.target.entity("camera", prefs.getString("camera_entity", "camera.anycubic_kobra_x_camera").orEmpty().trim()) ?: return

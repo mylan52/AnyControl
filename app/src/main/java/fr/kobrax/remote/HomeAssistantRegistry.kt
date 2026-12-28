@@ -11,10 +11,12 @@ import java.util.concurrent.TimeUnit
 object HomeAssistantRegistry {
     data class Snapshot(val devices: List<PrinterEntityDiscovery.Device>, val entities: List<PrinterEntityDiscovery.Entity>)
     fun read(client: OkHttpClient, base: String, token: String): Snapshot {
+        val credentials = HomeAssistantConnection.credentials(base, token)
         val done = CountDownLatch(1)
         var devices: JSONArray? = null; var entities: JSONArray? = null; var failure: String? = null
         fun fail(message: String) { failure = message; done.countDown() }
-        val socket = client.newWebSocket(Request.Builder().url(base.trimEnd('/') + "/api/websocket").build(), object : WebSocketListener() {
+        val socket = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+            .newWebSocket(Request.Builder().url(credentials.base + "/api/websocket").build(), object : WebSocketListener() {
             private var phase = 0
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
@@ -22,7 +24,7 @@ object HomeAssistantRegistry {
                     when (json.optString("type")) {
                         "auth_required" -> if (phase == 0) {
                             phase = 1
-                            if (!webSocket.send(JSONObject().put("type", "auth").put("access_token", token).toString())) fail("Authentification WebSocket impossible.")
+                            if (!webSocket.send(JSONObject().put("type", "auth").put("access_token", credentials.token).toString())) fail("Authentification WebSocket impossible.")
                         } else fail("Réponse d’authentification inattendue.")
                         "auth_invalid" -> fail("Jeton Home Assistant refusé.")
                         "auth_ok" -> if (phase == 1) {
