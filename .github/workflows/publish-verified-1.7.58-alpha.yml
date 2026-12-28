@@ -1,0 +1,59 @@
+name: Publish verified Any Control 1.7.58-alpha
+on:
+  push:
+    branches: [dot/publish-1.7.58-alpha]
+    paths: ['.github/workflows/publish-verified-1.7.58-alpha.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'mylan52/AnyControl'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish previously validated APK (no build)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: 03f1ef6f11ca6832096a611ac2c4165110c962b2
+          SOURCE_RUN: '52381987141'
+          EXPECTED_APK_SHA: 81f39e4d2235bba7af5497f1163d8fd0f6a498220544f09def02e69c3e6db56f
+          RELEASE_TAG: v1.7.58-alpha
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.7.57-alpha
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          mkdir -p dist
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name KobraXRemote-debug-apk --dir dist
+          test -s dist/app-debug.apk
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/app-debug.apk | sha256sum --check
+          mv dist/app-debug.apk dist/AnyRemote-1.7.58-alpha.apk
+          (cd dist && sha256sum AnyRemote-1.7.58-alpha.apk > AnyRemote-1.7.58-alpha.apk.sha256)
+          cat > dist/notes.md <<'NOTES'
+          ## Any Control 1.7.58-alpha
+          - La tuile d’une imprimante affiche immédiatement le modèle et la bonne photo Combo lorsqu’un ACE externe associé est confirmé par Home Assistant, sans modifier la configuration de l’imprimante.
+          - Kobra 4 + ACE 2 Pro, Kobra X + ACE 2 Pro et les autres couples à photo exacte utilisent les illustrations Combo locales. Les autres associations et plusieurs unités présentent les images des accessoires réellement détectés et leur nombre.
+          - Le changeur intégré seul, une unité indisponible/restaurée, absente ou une association ambiguë ne crée pas de faux Combo. Un changement affecte uniquement sa propre tuile.
+          - Découverte au démarrage, à l’association, à la reprise puis toutes les 30 secondes au premier plan. Pas de nouvelle commande.
+          - 31 tests JVM ciblés, tests Android (dont mise à jour visuelle), lint, compilation CI et certificat historique vérifiés. Aucun essai physique.
+          - Any Slicer 0.6.24-alpha reste inchangé. Mettre uniquement l’APK à jour.
+
+          EN: automatic per-printer Combo illustrations from verified ACE telemetry, including correct accessory composition and counts; no profile change or physical command.
+          Code : https://github.com/mylan52/AnyControl/pull/57
+          Compilation : https://github.com/mylan52/AnyControl/actions/runs/52381987141
+          NOTES
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" \
+            --title "Any Control 1.7.58-alpha" --notes-file dist/notes.md --latest \
+            dist/AnyRemote-1.7.58-alpha.apk dist/AnyRemote-1.7.58-alpha.apk.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)" = "$SOURCE_COMMIT"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name as $tag | select(.draft == false and .prerelease == false) | $tag' | grep -Fx "$RELEASE_TAG"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'AnyRemote-1.7.58-alpha.apk' --dir dist/verified
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/verified/AnyRemote-1.7.58-alpha.apk | sha256sum --check
