@@ -1,0 +1,32 @@
+name: Validate large monochrome geometry 0.6.23-alpha
+on:
+  pull_request:
+    paths:
+      - 'kobra_slicer/**'
+      - '.github/workflows/validate-large-mono-0.6.23-alpha.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  large-monochrome-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build exact ARM64 module
+        run: docker build --build-arg BUILD_ARCH=aarch64 --build-arg ORCA_VERSION=2.5.4 -t any-slicer-large-mono:test kobra_slicer
+      - name: Prepare disposable test image
+        run: |
+          printf '%s\n' 'FROM any-slicer-large-mono:test' 'RUN /opt/venv/bin/pip install --no-cache-dir httpx==0.28.1' | docker build -t any-slicer-large-mono:ci -
+      - name: Regression and real API slicing (network disabled)
+        run: |
+          docker run --rm --network none --entrypoint bash -v "$PWD/kobra_slicer/tools:/tmp/test-tools:ro" any-slicer-large-mono:ci -lc '
+            set -e
+            export PATH=/opt/venv/bin:$PATH
+            export PYTHONPATH=/app
+            export KOBRA_DATA_DIR=/tmp/any-slicer-tests
+            cd /app
+            python -m unittest -v test_project_color
+            python /tmp/test-tools/web-test/create_multislot_fixture.py /tmp/seven.3mf --xvfb
+            python /tmp/test-tools/web-test/large_monochrome_real.py /tmp/seven.3mf
+          '

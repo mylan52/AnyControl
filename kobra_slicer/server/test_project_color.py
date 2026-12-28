@@ -1,8 +1,11 @@
 """Monochrome conversion tests; exact synthetic geometry and source preservation."""
+import hashlib
+import io
 import json
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 from pathlib import Path
 import project_color as c
 import project_filaments as pf
@@ -53,6 +56,71 @@ class ColorTests(unittest.TestCase):
             self.assertFalse(list(self.folder.glob(".slice-color-*")))
         self.make()
         with c.prepare(self.source,2,c.KEEP,F,self.folder) as path:self.assertEqual(path,self.source)
+    def test_stream_split_every_byte_and_preserve_every_other_byte(self):
+        raw=b'\xef\xbb\xbf<?xml version="1.0" encoding="UTF-8"?>\n'+A.replace(
+            b' paint_color="4"',b" \npaint_color = '4'").replace(b'<mesh>',b'<mesh><!-- caf\xc3\xa9 -->')
+        expected=raw.replace(b" \npaint_color = '4'",b"")
+        for size in (1,2,7,31,64,256,65536):
+            with self.subTest(chunk=size):
+                out=io.BytesIO()
+                c.stream_geometry(io.BytesIO(raw),out,len(raw),chunk_size=size)
+                self.assertEqual(out.getvalue(),expected)
+
+    def test_stream_rejects_bad_geometry_and_unbounded_tokens(self):
+        for raw in (A.replace(b'v1="0"',b'v1="0" pid="5"'),
+                    A.replace(b'<mesh>',b'<mesh><colorgroup/>'),
+                    A.replace(b'<mesh>',b'<mesh paint_color="4">'),
+                    b'<!DOCTYPE model [<!ENTITY x "x">]><model>&x;</model>',
+                    A[:-4],A.replace(b'<mesh>',b'<mesh>\xff'),b'<model>\x00</model>'):
+            with self.subTest(raw=raw[:64]),self.assertRaises(c.ColorError):
+                c.stream_geometry(io.BytesIO(raw),io.BytesIO(),len(raw),chunk_size=11)
+        raw=b'<model><triangle paint_color="'+b'x'*200+b'"/></model>'
+        with patch.object(c,"MAX_PENDING_XML",64),self.assertRaises(c.ColorError):
+            c.stream_geometry(io.BytesIO(raw),io.BytesIO(),len(raw),chunk_size=8)
+        with self.assertRaises(c.ColorError):
+            c.stream_geometry(io.BytesIO(A),io.BytesIO(),len(A)+1)
+        with self.assertRaises(c.ColorError):
+            c.stream_geometry(io.BytesIO(A+b"x"),io.BytesIO(),len(A))
+
+    def test_large_package_preserves_geometry_and_cancel_cleans_copy(self):
+        # A ZIP with one model over 32 MiB and three over 96 MiB total.
+        # Generate/read bounded blocks rather than allocating the mesh.
+        triangle=b'<triangle v1="0" v2="1" v3="2" paint_supports="8" paint_seam="5" paint_color="4"/>\n'
+        block=triangle*8192;clean=block.replace(b' paint_color="4"',b'')
+        prefix=b'<model><resources><object id="1"><mesh><vertices/><triangles>\n'
+        suffix=b'</triangles></mesh></object></resources></model>'
+        blocks=52
+        self.assertGreater(len(block)*blocks,32*1024**2)
+        expected=hashlib.sha256(prefix)
+        for _ in range(blocks):expected.update(clean)
+        expected.update(suffix)
+        with zipfile.ZipFile(self.source,"w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr(c.PROJECT_CONFIG,json.dumps(S));z.writestr(c.MODEL_CONFIG,B)
+            for i in range(3):
+                with z.open(f"3D/Objects/object_{i}.model","w") as dst:
+                    dst.write(prefix)
+                    for _ in range(blocks):dst.write(block)
+                    dst.write(suffix)
+        original=hashlib.sha256(self.source.read_bytes()).digest()
+        with c.prepare(self.source,2,c.MONO,F,self.folder) as temp:
+            with zipfile.ZipFile(temp) as z:
+                self.assertEqual(pf.inspect(temp)["count"],1)
+                for i in range(3):
+                    digest=hashlib.sha256()
+                    with z.open(f"3D/Objects/object_{i}.model") as f:
+                        while chunk:=f.read(64*1024):digest.update(chunk)
+                    self.assertEqual(digest.digest(),expected.digest())
+        self.assertEqual(hashlib.sha256(self.source.read_bytes()).digest(),original)
+        class Cancel(Exception):pass
+        hits=0
+        def checkpoint():
+            nonlocal hits
+            hits+=1
+            if hits==20:raise Cancel()
+        with self.assertRaises(Cancel):
+            with c.prepare(self.source,2,c.MONO,F,self.folder,checkpoint=checkpoint):pass
+        self.assertFalse(list(self.folder.glob(".slice-color-*")))
+
     def test_external_p2s_schema_replaces_target_hardware_and_process_not_vector_count(self):
         settings={"version":"02.09.01.70","printer_model":"Bambu Lab P2S","printer_settings_id":"Bambu Lab P2S 0.4 nozzle",
                   "print_settings_id":"0.20mm Standard @BBL P2S",
