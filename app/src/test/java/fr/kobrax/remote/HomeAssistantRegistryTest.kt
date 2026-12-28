@@ -26,8 +26,8 @@ class HomeAssistantRegistryTest {
                             else webSocket.send("""{"type":"auth_ok"}""")
                         }
                         "config/entity_registry/list" -> {
-                            webSocket.send("""{"type":"result","id":2,"success":true,"result":[{"entity_id":"sensor.k4_status","device_id":"k4","disabled_by":null,"translation_key":"status","platform":"anycubic"}]}""")
-                            webSocket.send("""{"type":"result","id":1,"success":true,"result":[{"id":"k4","model":"Anycubic Kobra 4","manufacturer":"Anycubic","name":"Atelier","name_by_user":null,"disabled_by":null,"via_device_id":"parent-id","configuration_url":"http://192.168.10.8","identifiers":[["anycubic","serial"],["malformed"],null]}]}""")
+                            webSocket.send("""{"type":"result","id":2,"success":true,"result":[{"entity_id":"sensor.k4_status","device_id":"k4","disabled_by":null,"translation_key":"status","platform":"anycubic","unique_id":"serial_status","name":"Renamed state"}]}""")
+                            webSocket.send("""{"type":"result","id":1,"success":true,"result":[{"id":"k4","model":"Anycubic Kobra 4","manufacturer":"Anycubic","name":"Atelier","name_by_user":null,"disabled_by":null,"via_device_id":"parent-id","configuration_url":"http://192.168.42.8","identifiers":[["anycubic","serial"],["malformed"],null]}]}""")
                         }
                     }
                 }
@@ -36,10 +36,12 @@ class HomeAssistantRegistryTest {
             assertEquals("k4", snapshot.devices.single().id)
             assertEquals("Atelier", snapshot.devices.single().name)
             assertEquals("parent-id", snapshot.devices.single().viaDeviceId)
-            assertEquals("http://192.168.10.8", snapshot.devices.single().configurationUrl)
+            assertEquals("http://192.168.42.8", snapshot.devices.single().configurationUrl)
             assertEquals(setOf("anycubic" to "serial"), snapshot.devices.single().identifiers)
             assertEquals("anycubic", snapshot.entities.single().platform)
             assertEquals("sensor.k4_status", snapshot.entities.single().id)
+            assertEquals("serial_status", snapshot.entities.single().uniqueId)
+            assertEquals("Renamed state", snapshot.entities.single().displayName)
             assertFalse(snapshot.entities.single().disabled)
             assertEquals(listOf("auth", "config/device_registry/list", "config/entity_registry/list"), requests.toList())
             assertEquals("/api/websocket", server.takeRequest(1, TimeUnit.SECONDS)?.path)

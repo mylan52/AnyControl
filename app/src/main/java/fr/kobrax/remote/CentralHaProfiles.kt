@@ -43,7 +43,8 @@ internal object CentralHaProfiles {
         val own = registry.entities.filter { it.deviceId == id && !it.disabled && it.platform == "anycubic" }
         return mappings.keys().asSequence().all { role ->
             val entity = ProfileCapabilities.mappedEntity(profile, role)
-            entity != null && entity !in otherEntityIds && ids.add(entity) && own.count { it.id == entity } == 1
+            entity != null && entity !in otherEntityIds && ids.add(entity) && own.count { it.id == entity } == 1 &&
+                (role !in CameraAccessoryDiscovery.roles || CameraAccessoryDiscovery.matchesRole(device, own.single { it.id == entity }, role))
         }
     }
 

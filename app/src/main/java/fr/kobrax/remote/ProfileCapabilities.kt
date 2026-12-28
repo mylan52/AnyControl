@@ -12,9 +12,9 @@ internal data class MonitorTarget(val legacy: Boolean = false, val deviceId: Str
 }
 internal object ProfileCapabilities {
     fun mappedEntity(profile: JSONObject, role: String): String? {
-        val domain = PrinterEntityDiscovery.roles[role]?.domain ?: return null
+        val accepted = PrinterEntityDiscovery.roles[role] ?: return null
         return profile.optJSONObject("entities")?.optString(role)?.takeIf {
-            it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == domain
+            it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && accepted.acceptsDomain(it.substringBefore('.'))
         }
     }
 
@@ -37,8 +37,8 @@ internal object ProfileCapabilities {
         val result = linkedMapOf<String, String>()
         fun add(values: Map<String, String>) {
             values.forEach { (role, id) ->
-                val domain = PrinterEntityDiscovery.roles[role]?.domain
-                if (domain != null && id.substringBefore('.') == domain && id in owned && id !in reserved &&
+                val accepted = PrinterEntityDiscovery.roles[role]
+                if (accepted != null && accepted.acceptsDomain(id.substringBefore('.')) && id in owned && id !in reserved &&
                     role !in result && id !in result.values) result[role] = id
             }
         }

@@ -272,6 +272,7 @@ class PrinterMonitorService : Service() {
         val entity = scope.target.entity("camera", prefs.getString("camera_entity", "camera.anycubic_kobra_x_camera").orEmpty().trim()) ?: return
         if (!entity.matches(Regex("^camera\\.[a-zA-Z0-9_]+$"))) return
         try {
+            if (!monitorCameraReady(scope, entity)) return
             val request = Request.Builder().url("$host/api/camera_proxy/$entity")
                 .header("Authorization", "Bearer $token").header("Accept", "image/*").get().build()
             val bytes = client.newCall(request).execute().use { response ->
@@ -367,11 +368,7 @@ class PrinterMonitorService : Service() {
         val entity = scope.target.entity("camera", prefs.getString("camera_entity", "camera.anycubic_kobra_x_camera").orEmpty().trim()) ?: return
         if (!entity.matches(Regex("^camera\\.[a-zA-Z0-9_]+$"))) return
         try {
-            if (!scope.target.legacy) {
-                val registry = HomeAssistantRegistry.read(client, host, token)
-                if (entity !in ProfileCapabilities.owned(scope.target, registry.devices, registry.entities)) return
-                requireCurrentMonitorScope(scope)
-            }
+            if (!monitorCameraReady(scope, entity)) return
             val imageRequest = Request.Builder().url("$host/api/camera_proxy/$entity")
                 .header("Authorization", "Bearer $token").header("Accept", "image/*").get().build()
             val imageBytes = client.newCall(imageRequest).execute().use { response ->
@@ -743,11 +740,23 @@ class PrinterMonitorService : Service() {
         }
     }
 
+    private fun monitorCameraReady(scope: MonitorScope, entity: String): Boolean {
+        if (!isCurrentMonitorScope(scope) || scope.target.legacy) return false
+        val registry = HomeAssistantRegistry.read(client, scope.host, scope.token)
+        val device = registry.devices.singleOrNull { it.id == scope.target.deviceId } ?: return false
+        val camera = registry.entities.singleOrNull { it.id == entity } ?: return false
+        if (!CameraAccessoryDiscovery.matchesRole(device, camera, "camera")) return false
+        requireCurrentMonitorScope(scope)
+        val observation = stateObject(entity, scope.host, scope.token, scope)
+        return isCurrentMonitorScope(scope) && CameraAccessoryDiscovery.available("camera", observation)
+    }
+
     private fun captureCameraEvent(host: String, token: String, scope: MonitorScope, event: String) {
         if (!isCurrentMonitorScope(scope)) return
         try {
             val entity = scope.target.entity("camera", prefs.getString("camera_entity", "camera.anycubic_kobra_x_camera").orEmpty().trim()) ?: return
             if (!entity.matches(Regex("^camera\\.[a-zA-Z0-9_]+$"))) return
+            if (!monitorCameraReady(scope, entity)) return
             val request = Request.Builder().url("$host/api/camera_proxy/$entity")
                 .header("Authorization", "Bearer $token").header("Accept", "image/*").get().build()
             val bytes = client.newCall(request).execute().use { response ->

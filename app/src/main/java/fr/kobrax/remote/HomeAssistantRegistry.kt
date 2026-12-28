@@ -64,7 +64,7 @@ object HomeAssistantRegistry {
                     it.str("name_by_user").ifBlank { it.str("name") }, !it.isNull("disabled_by"),
                     it.str("via_device_id"), pairs, it.str("configuration_url"))
             } }, (0 until e.length()).mapNotNull { i -> e.optJSONObject(i)?.let {
-                PrinterEntityDiscovery.Entity(it.str("entity_id"), it.str("device_id"), it.str("original_name"), it.str("translation_key"), !it.isNull("disabled_by"), it.str("platform"))
+                PrinterEntityDiscovery.Entity(it.str("entity_id"), it.str("device_id"), it.str("original_name"), it.str("translation_key"), !it.isNull("disabled_by"), it.str("platform"), it.str("unique_id"), it.str("name"))
             } })
         } finally { socket.cancel() }
     }

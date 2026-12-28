@@ -10,8 +10,11 @@ object PrinterEntityDiscovery {
         val disabled: Boolean = false, val viaDeviceId: String = "",
         val identifiers: Set<Pair<String, String>> = emptySet(), val configurationUrl: String = ""
     )
-    data class Entity(val id: String, val deviceId: String, val originalName: String = "", val translationKey: String = "", val disabled: Boolean = false, val platform: String = "")
-    data class Role(val domain: String, val aliases: List<String>)
+    data class Entity(val id: String, val deviceId: String, val originalName: String = "", val translationKey: String = "", val disabled: Boolean = false, val platform: String = "", val uniqueId: String = "", val displayName: String = "")
+    data class Role(val domain: String, val aliases: List<String>, val extraDomains: Set<String> = emptySet()) {
+        val domains: Set<String> get() = setOf(domain) + extraDomains
+        fun acceptsDomain(value: String): Boolean = value in domains
+    }
     data class Match(val entities: Map<String, String>, val ambiguous: Set<String>)
     private fun norm(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
         .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_')
@@ -40,8 +43,8 @@ object PrinterEntityDiscovery {
         "resume" to role("button", "resume", "resume_print", "resume_printing"),
         "stop" to role("button", "stop", "stop_print", "stop_printing", "cancel_print"),
         "camera" to role("camera", "camera", "printer_camera", "camera_stream"),
-        "camera_light" to role("light", "camera_light", "lumiere_camera"),
-        "chamber_light" to role("light", "chamber_light", "enclosure_light", "lumiere_enceinte"),
+        "camera_light" to Role("light", listOf("camera_light", "lumiere_camera", "camera_lamp", "camera_led", "lumiere_de_la_camera"), setOf("switch")),
+        "chamber_light" to Role("light", listOf("chamber_light", "enclosure_light", "lumiere_enceinte", "chamber_led", "enclosure_lamp", "lumiere_de_l_enceinte"), setOf("switch")),
         "nozzle_target" to role("number", "nozzle_target", "nozzle_target_temperature", "target_nozzle_temperature"),
         "bed_target" to role("number", "bed_target", "bed_target_temperature", "target_bed_temperature"),
         "part_fan" to role("number", "fan_speed", "part_cooling_fan", "part_fan"),

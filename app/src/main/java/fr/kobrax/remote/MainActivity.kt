@@ -127,7 +127,7 @@ class MainActivity : Activity() {
             "Recherche les versions stables publiées sur GitHub. Le téléchargement est vérifié par SHA-256 avant de proposer l’installation Android." to "Checks for stable versions published on GitHub. Downloads are verified with SHA-256 before Android installation is offered.",
             "Version actuellement installée :" to "Currently installed version:",
             "Code de version :" to "Version code:",
-            "Cette version correspond à celle installée sur ce téléphone." to "This is the version currently installed on this phone.",
+            "Une version alpha est une version de développement encore en test. Elle peut contenir des bugs ou des fonctionnalités incomplètes ; des mises à jour régulières l’améliorent. Ce n’est pas une version stable." to "An alpha is a development version still being tested. It may have bugs or incomplete features; regular updates improve it. It is not a stable version.",
             "Fermer" to "Close", "Oui, c'est activé" to "Yes, it's enabled", "Pas encore" to "Not yet",
             "Vérification Tailscale" to "Tailscale check",
             "As-tu bien activé Tailscale sur ton téléphone ?\n\nIl doit être connecté pour accéder à Home Assistant et au slicer à distance." to "Have you enabled Tailscale on your phone?\n\nIt must be connected to access Home Assistant and the slicer remotely.",
@@ -568,7 +568,11 @@ class MainActivity : Activity() {
             val installedVersionCode = BuildConfig.VERSION_CODE
             android.app.AlertDialog.Builder(this)
                 .setTitle("Any Control")
-                .setMessage("Version actuellement installée : $installedVersion\nCode de version : $installedVersionCode\n\nCette version correspond à celle installée sur ce téléphone.")
+                .setMessage(maintenanceText("Version actuellement installée : ", "Installed version: ") + installedVersion +
+                    "\n" + maintenanceText("Code de version : ", "Version code: ") + installedVersionCode + "\n\n" +
+                    maintenanceText(
+                        "Une version alpha est une version de développement encore en test. Elle peut contenir des bugs ou des fonctionnalités incomplètes ; des mises à jour régulières l’améliorent. Ce n’est pas une version stable.",
+                        "An alpha is a development version still being tested. It may have bugs or incomplete features; regular updates improve it. It is not a stable version."))
                 .setPositiveButton("Fermer", null)
                 .show()
         })
@@ -858,6 +862,9 @@ class MainActivity : Activity() {
             }, weight())
         }
 
+        root.addView(action(maintenanceText("Détecter caméra et éclairages", "Detect camera and lights"), false) {
+            activePrinterProfile()?.let { discoverProfileEntities(it, cameraOnly = true) } ?: showPrinterProfiles()
+        })
         root.addView(action("Configurer l'entité caméra", false) {
             if (kobraXControlsEnabled) configureCameraEntity() else showPrinterEntityConfig()
         })
@@ -2968,20 +2975,37 @@ class MainActivity : Activity() {
                 val commands = roles.associateWith { key ->
                     if (selected == 0 || (selected == 1 && key == "camera_light")) "turn_on" else "turn_off"
                 }
-                thread {
+                val dispatch: () -> Unit = {
+                    thread {
                     try {
                         if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !isAllowedHomeAssistantUrl(host)) throw IOException("Profil modifié.")
                         val registry = readCentralRegistry(http)
                         val device = profile.optString("ha_device_id")
                         val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
-                        val targets = commands.map { (key, service) -> (mappedEntity(profile, key) ?: throw IOException("Entité absente.")) to service }
+                        val targets = commands.map { (key, service) -> Triple(key, mappedEntity(profile, key) ?: throw IOException("Entité absente."), service) }
                         val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
-                        if (model == null || !CentralHaProfiles.verified(profile, model.name, registry) || targets.any { it.first !in owned })
+                        if (model == null || !CentralHaProfiles.verified(profile, model.name, registry) || targets.any { it.second !in owned })
                             throw IOException("Éclairage non associé ; relance la détection.")
-                        for ((id, service) in targets) {
+                        for ((role, id, service) in targets) {
+                            if (CameraAccessoryDiscovery.lightService(id, service) == null)
+                                throw IOException("Éclairage non pris en charge.")
+                            val observed = http.newCall(profileRequest(profile, "/api/states/$id")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Éclairage indisponible.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                            if (!CameraAccessoryDiscovery.available(role, observed)) throw IOException("Éclairage momentanément indisponible.")
+                        }
+                        for ((role, id, service) in targets) {
                             if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
                                 throw IOException("Profil modifié : scénario interrompu.")
-                            http.newCall(profileRequest(profile, "/api/services/light/$service", JSONObject().put("entity_id", id))).execute().use {
+                            val path = CameraAccessoryDiscovery.lightService(id, service) ?: throw IOException("Éclairage non pris en charge.")
+                            val observed = http.newCall(profileRequest(profile, "/api/states/$id")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Éclairage indisponible.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                            if (!CameraAccessoryDiscovery.available(role, observed) || !sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
+                                throw IOException("Éclairage indisponible ou profil modifié.")
+                            http.newCall(profileRequest(profile, path, JSONObject().put("entity_id", id))).execute().use {
                                 if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code} ; vérifie les éclairages.")
                             }
                         }
@@ -2992,7 +3016,10 @@ class MainActivity : Activity() {
                             }
                         }
                     } catch (e: Exception) { runOnUiThread { message("Scénario interrompu : ${e.message}") } }
+                    }
                 }
+                if (roles.any { mappedEntity(profile, it)?.startsWith("switch.") == true }) requestSensitiveCommandAccess(dispatch)
+                else dispatch()
             }.setNegativeButton("Annuler", null).show()
     }
 
@@ -4911,9 +4938,24 @@ class MainActivity : Activity() {
                     val profiles = readPrinterProfiles()
                     var changed = false
                     val items = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
-                    // Only exact matches claim devices on this registry. An old association
-                    // from a different instance must not reserve a real current printer.
-                    val valid = items.filter { profile ->
+                    // Recompute optional camera/light mappings from the current registry.
+                    // Late-created entities need no model rename, restart or manual configuration.
+                    val proposed = items.associateWith { original ->
+                        val next = JSONObject(original.toString())
+                        val model = AnycubicPrinterCatalog.find(original.optString("model_id")) ?: AnycubicPrinterCatalog.infer(original.optString("name"))
+                        val device = registry.devices.singleOrNull { it.id == original.optString("ha_device_id") }
+                        val old = original.optJSONObject("entities")
+                        if (model != null && device != null && old != null && CentralHaProfiles.deviceEligible(device, model.name)) {
+                            val previous = old.keys().asSequence().associateWith { old.optString(it) }
+                            val plan = CameraAccessoryDiscovery.plan(device, registry.entities, previous)
+                            val mapped = JSONObject(old.toString())
+                            CameraAccessoryDiscovery.roles.forEach { mapped.remove(it) }
+                            plan.selected.forEach { (role, id) -> mapped.put(role, id) }
+                            next.put("entities", mapped)
+                        }
+                        next
+                    }
+                    val valid = proposed.values.filter { profile ->
                         val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
                         model != null && CentralHaProfiles.verified(profile, model.name, registry)
                     }
@@ -4927,10 +4969,17 @@ class MainActivity : Activity() {
                         model != null && CentralHaProfiles.verified(profile, model.name, registry, claimed, reserved)
                     }.toSet()
                     for (profile in items) {
-                        if (profile in confirmed && !CentralHaProfiles.bound(profile, epoch)) {
-                            profile.put(CentralHaProfiles.BINDING_EPOCH, epoch).put("isolated_entities", true)
-                            changed = true
-                        } else if (profile !in confirmed && CentralHaProfiles.bound(profile, epoch)) {
+                        val candidate = proposed.getValue(profile)
+                        if (candidate in confirmed) {
+                            if (candidate.optJSONObject("entities")?.toString() != profile.optJSONObject("entities")?.toString()) {
+                                profile.put("entities", candidate.optJSONObject("entities"))
+                                changed = true
+                            }
+                            if (!CentralHaProfiles.bound(profile, epoch)) {
+                                profile.put(CentralHaProfiles.BINDING_EPOCH, epoch).put("isolated_entities", true)
+                                changed = true
+                            }
+                        } else if (CentralHaProfiles.bound(profile, epoch)) {
                             profile.remove(CentralHaProfiles.BINDING_EPOCH)
                             changed = true
                         }
@@ -4953,7 +5002,34 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun discoverProfileEntities(profile: JSONObject) {
+    private fun chooseCameraAlternatives(
+        plan: CameraAccessoryDiscovery.Plan, mapped: JSONObject, stillCurrent: () -> Boolean,
+        onConfirmed: (JSONObject) -> Unit
+    ) {
+        val choices = plan.ambiguous.entries.toList()
+        fun roleName(role: String) = when (role) {
+            "camera" -> maintenanceText("Caméra", "Camera")
+            "camera_light" -> maintenanceText("Lumière caméra", "Camera light")
+            else -> maintenanceText("Lumière enceinte", "Chamber light")
+        }
+        fun next(index: Int) {
+            if (!stillCurrent()) { message(maintenanceText("Profil modifié : relance la détection.", "Profile changed: detect again.")); return }
+            if (index >= choices.size) { onConfirmed(mapped); return }
+            val (role, candidates) = choices[index]
+            val options = candidates.map { "${it.label}\n${it.id}" } +
+                maintenanceText("Ne pas associer pour l’instant", "Do not associate yet")
+            android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Confirmer : ", "Confirm: ") + roleName(role))
+                .setItems(options.toTypedArray()) { _, selected ->
+                    if (selected < candidates.size) mapped.put(role, candidates[selected].id)
+                    next(index + 1)
+                }
+                .setNegativeButton(maintenanceText("Passer", "Skip")) { _, _ -> next(index + 1) }
+                .setOnCancelListener { next(index + 1) }.show()
+        }
+        next(0)
+    }
+
+    private fun discoverProfileEntities(profile: JSONObject, cameraOnly: Boolean = false) {
         if (isOfflineMode()) { message("Mode hors ligne : détection reportée."); return }
         val credentials = runCatching { centralCredentials() }.getOrNull()
         val epoch = centralEpoch()
@@ -5000,42 +5076,55 @@ class MainActivity : Activity() {
                         }
                         if (duplicate) { message("Cet appareil est déjà associé à un autre profil."); return }
                         val result = PrinterEntityDiscovery.match(device.id, registry.entities.filter { it.platform == "anycubic" }, reserved)
-                        if (result.entities.isEmpty()) { message("Aucune entité certaine trouvée ; configure-les manuellement."); return }
                         val existing = profile.optJSONObject("entities")
+                        val existingMap = existing?.let { obj -> obj.keys().asSequence().associateWith { obj.optString(it) } }.orEmpty()
                         val owned = registry.entities.filter { it.deviceId == device.id && !it.disabled && it.platform == "anycubic" }.map { it.id }.toSet()
                         val mapped = JSONObject()
-                        result.entities.forEach { (key, value) -> mapped.put(key, value) }
-                        // Preserve explicitly configured entities only if the registry confirms their ownership.
-                        if (existing != null) existing.keys().asSequence().forEach { key ->
-                            val value = existing.optString(key)
-                            if (value in owned && value !in reserved && value.substringBefore('.') == PrinterEntityDiscovery.roles[key]?.domain)
+                        if (!(cameraOnly && bindingConfirmed(profile))) {
+                            result.entities.filterKeys { it !in CameraAccessoryDiscovery.roles }.forEach { (key, value) -> mapped.put(key, value) }
+                        }
+                        // Preserve existing non-camera choices only when owned and correctly typed.
+                        existingMap.filterKeys { it !in CameraAccessoryDiscovery.roles }.forEach { (key, value) ->
+                            if (value in owned && value !in reserved && PrinterEntityDiscovery.roles[key]?.acceptsDomain(value.substringBefore('.')) == true)
                                 mapped.put(key, value)
                         }
-                        val duplicated = mapped.keys().asSequence().groupBy { mapped.optString(it) }.values.filter { it.size > 1 }.flatten()
-                        duplicated.forEach { mapped.remove(it) }
-                        if (mapped.length() == 0) { message("Association ambiguë : aucune entité enregistrée."); return }
-                        val proposed = JSONObject(profile.toString()).put("ha_device_id", device.id).put("entities", mapped)
-                        if (!CentralHaProfiles.verified(proposed, model.name, registry, claimedIds, reserved)) {
-                            message("Association non confirmée sur le registre principal."); return
+                        val plan = CameraAccessoryDiscovery.plan(device, registry.entities, existingMap, reserved)
+                        plan.selected.forEach { (key, value) -> mapped.put(key, value) }
+                        chooseCameraAlternatives(plan, mapped,
+                            { sameAccount() && currentProfileFor(profile) != null }) { selected ->
+                            val current = readPrinterProfiles()
+                            val otherProfiles = (0 until current.length()).mapNotNull { current.optJSONObject(it) }
+                                .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }
+                            val latestClaims = otherProfiles.map { it.optString("ha_device_id") }.filter { it.isNotBlank() }.toSet()
+                            val latestReserved = otherProfiles.flatMap { other ->
+                                other.optJSONObject("entities")?.let { obj -> obj.keys().asSequence().map { obj.optString(it) }.toList() }.orEmpty()
+                            }.toSet()
+                            val duplicated = selected.keys().asSequence().groupBy { selected.optString(it) }.values.filter { it.size > 1 }.flatten()
+                            duplicated.forEach { selected.remove(it) }
+                            val proposed = JSONObject(profile.toString()).put("ha_device_id", device.id).put("entities", selected)
+                            if (selected.length() == 0 || !CentralHaProfiles.verified(proposed, model.name, registry, latestClaims, latestReserved)) {
+                                message("Association non confirmée sur le registre principal."); return@chooseCameraAlternatives
+                            }
+                            for (i in 0 until current.length()) {
+                                val item = current.optJSONObject(i) ?: continue
+                                if (item.optString("name") == profile.optString("name"))
+                                    item.put("entities", selected).put("ha_device_id", device.id).put("isolated_entities", true)
+                                        .put(CentralHaProfiles.BINDING_EPOCH, epoch)
+                            }
+                            prefs.edit().putString("printer_profiles", current.toString()).apply()
+                            refreshAceTileAccessories(force = true)
+                            if (activePrinterProfile()?.optString("name") == profile.optString("name")) {
+                                latestRefresh.invalidate()
+                                updatePrinterConnection(false)
+                                monitorActive = false
+                                prefs.edit().putBoolean("monitor_enabled", false).apply()
+                                stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
+                                buildUi(animateTransitions = false, requestedPage = if (cameraOnly) "Caméra" else displayedPage)
+                                refresh()
+                            }
+                            val cameraCount = CameraAccessoryDiscovery.roles.count { selected.has(it) }
+                            message("${selected.length()} entités associées · $cameraCount caméra/éclairage. Les fonctions absentes ou ambiguës restent désactivées.")
                         }
-                        for (i in 0 until all.length()) {
-                            val item = all.optJSONObject(i) ?: continue
-                            if (item.optString("name") == profile.optString("name"))
-                                item.put("entities", mapped).put("ha_device_id", device.id).put("isolated_entities", true)
-                                    .put(CentralHaProfiles.BINDING_EPOCH, epoch)
-                        }
-                        prefs.edit().putString("printer_profiles", all.toString()).apply()
-                        refreshAceTileAccessories(force = true)
-                        if (activePrinterProfile()?.optString("name") == profile.optString("name")) {
-                            latestRefresh.invalidate()
-                            updatePrinterConnection(false)
-                            monitorActive = false
-                            prefs.edit().putBoolean("monitor_enabled", false).apply()
-                            stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
-                            buildUi(); refresh()
-                        }
-                        message("${mapped.length()} entités associées à ${device.name.ifBlank { model.name }}. " +
-                            if (result.ambiguous.isEmpty()) "Les fonctions absentes restent désactivées." else "${result.ambiguous.size} fonctions ambiguës restent à vérifier.")
                     }
                     when {
                         eligible.isEmpty() -> message("Aucun appareil correspondant et libre dans Home Assistant. Vérifie l’intégration Anycubic ou configure les entités manuellement.")
@@ -5089,6 +5178,7 @@ class MainActivity : Activity() {
                     val existing = profile.optJSONObject("entities") ?: JSONObject()
                     val existingMap = existing.keys().asSequence().associateWith { existing.optString(it) }
                     val found = PrinterEntityDiscovery.match(device, registry.entities.filter { it.platform == "anycubic" }, reserved).entities
+                        .filterKeys { it !in CameraAccessoryDiscovery.roles }
                     val enriched = ProfileCapabilities.enrich(existingMap, found, owned, reserved)
                     if (enriched.isEmpty()) return@runOnUiThread
                     val mapped = JSONObject()
@@ -5132,6 +5222,16 @@ class MainActivity : Activity() {
                         val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
                         if (model == null || !CentralHaProfiles.verified(profile, model.name, registry))
                             throw IOException("Entité déplacée ou désactivée. Relance la détection.")
+                        val lightRole = key in setOf("camera_light", "chamber_light")
+                        val lightPath = if (lightRole) CameraAccessoryDiscovery.lightService(entity, service)
+                            ?: throw IOException("Commande d’éclairage non prise en charge.") else null
+                        if (lightRole) {
+                            val state = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Éclairage indisponible.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                            if (!CameraAccessoryDiscovery.available(key, state)) throw IOException("Éclairage momentanément indisponible.")
+                        }
                         if (option != null) {
                             if (key != "speed" || service != "select_option" || domain != "select") throw IOException("Commande de vitesse invalide.")
                             val options = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
@@ -5154,7 +5254,7 @@ class MainActivity : Activity() {
                         }
                         if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
                             throw IOException("Profil modifié : commande annulée.")
-                        http.newCall(profileRequest(profile, "/api/services/$domain/$service", payload)).execute().use {
+                        http.newCall(profileRequest(profile, lightPath ?: "/api/services/$domain/$service", payload)).execute().use {
                             if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code}")
                         }
                         runOnUiThread { if (sameProfile(activePrinterProfile(), profile)) { message("Commande envoyée à ${profile.optString("name")}."); refresh() } }
@@ -5234,7 +5334,7 @@ class MainActivity : Activity() {
             message("Enregistre d'abord un profil d'imprimante.")
             return
         }
-        val fields = PrinterEntityDiscovery.roles.mapValues { (key, role) -> "$key (${role.domain}.)" }
+        val fields = PrinterEntityDiscovery.roles.mapValues { (key, role) -> "$key (${role.domains.joinToString("/") }.)" }
         val defaults = profile.optJSONObject("entities") ?: JSONObject()
         val inputs = linkedMapOf<String, EditText>()
         val panel = LinearLayout(this).apply {
@@ -5265,7 +5365,7 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val updatedEntities = JSONObject()
-                val domains = PrinterEntityDiscovery.roles.mapValues { setOf(it.value.domain) }
+                val domains = PrinterEntityDiscovery.roles.mapValues { it.value.domains }
                 for ((key, input) in inputs) {
                     val entity = input.text.toString().trim()
                     if (entity.isBlank()) continue
@@ -8458,10 +8558,17 @@ class MainActivity : Activity() {
         if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
         target.mappedProfile?.let { profile ->
             val registry = readCentralRegistry(http)
-            val device = profile.optString("ha_device_id")
-            if (registry.devices.none { it.id == device && !it.disabled } ||
-                registry.entities.none { it.deviceId == device && it.id == target.entity && !it.disabled })
+            val device = registry.devices.singleOrNull { it.id == profile.optString("ha_device_id") }
+            val entity = registry.entities.singleOrNull { it.id == target.entity }
+            val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+            if (device == null || entity == null || model == null ||
+                !CentralHaProfiles.deviceEligible(device, model.name) || !CameraAccessoryDiscovery.matchesRole(device, entity, "camera"))
                 throw IOException("Caméra non associée ; relance la détection.")
+            val state = http.newCall(profileRequest(profile, "/api/states/${target.entity}")).execute().use {
+                if (!it.isSuccessful) throw IOException("Caméra indisponible.")
+                JSONObject(it.body?.string().orEmpty())
+            }
+            if (!CameraAccessoryDiscovery.available("camera", state)) throw IOException("Caméra momentanément indisponible.")
         }
         if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
     }
@@ -8486,8 +8593,8 @@ class MainActivity : Activity() {
             val frames = mutableListOf<android.graphics.Bitmap>()
             var output: File? = null
             try {
-                verifyCameraTarget(target)
                 repeat(12) { index ->
+                    verifyCameraTarget(target)
                     val response = http.newCall(cameraTargetRequest(target)).execute()
                     val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
                     if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : caméra indisponible.")
