@@ -95,10 +95,10 @@ internal object DashboardCustomizationDialog {
             .setNegativeButton(wording("Annuler", "Cancel"), null)
             .setPositiveButton(wording("Enregistrer", "Save")) { _, _ -> onSave(draft) }
             .create()
-        dialog.setOnShowListener {
-            dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener { draft = draft.showAll(); render() }
-        }
         dialog.show()
+        // The button exists immediately after show(); don't depend on a queued
+        // OnShow listener before it becomes usable.
+        dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener { draft = draft.showAll(); render() }
         return dialog
     }
 }
