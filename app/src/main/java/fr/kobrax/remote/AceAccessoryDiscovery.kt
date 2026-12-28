@@ -69,7 +69,7 @@ internal object AceAccessoryDiscovery {
             name == "humidity" -> 1
             name == "box temperature" -> 2
             name.matches(Regex("slot [1-4]")) -> 3
-            name == "drying remaining" -> 4
+            name in setOf("drying remaining", "drying time remaining") -> 4
             name.matches(Regex("slot [1-4] remaining")) -> 5
             else -> null
         }

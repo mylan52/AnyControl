@@ -3607,6 +3607,8 @@ class MainActivity : Activity() {
         if (isKobraXPrinterSelected()) scanAceSlotsAndPrompt()
         enrichActiveProfileIfNeeded()
         refreshAceTileAccessories()
+        aceScanHandler.removeCallbacks(aceScanTicker)
+        aceScanHandler.postDelayed(aceScanTicker, 30_000L)
         refreshAllLanStatuses(force = lanRefresh.needsRetry())
     }
 
@@ -3618,6 +3620,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         sliceChoiceForeground = false
+        aceScanHandler.removeCallbacks(aceScanTicker)
+        aceManagementDialog?.dismiss()
+        aceManagementDialog = null
         stopLiveCamera()
         if (tileSelection.cancel()) restoreCancelledTileSelection = true
         stopNfcReader()
@@ -3629,6 +3634,8 @@ class MainActivity : Activity() {
         lanRefresh.reset()
         activeDashboardSections = null
         aceTileScanEpoch++
+        aceScanHandler.removeCallbacks(aceScanTicker)
+        aceManagementDialog?.dismiss()
         aceTileViews.clear()
         aceTileResults.clear()
         tileSelection.cancel()
@@ -5533,13 +5540,27 @@ class MainActivity : Activity() {
     private var aceTileScanQueued = false
     @Volatile private var aceTileScanEpoch = 0L
     private val aceStateHttp by lazy {
-        http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+        http.newBuilder().callTimeout(5, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
     }
+    private val aceManagementHttp by lazy {
+        http.newBuilder().callTimeout(8, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+    }
+    private val aceScanHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val aceScanTicker = object : Runnable {
+        override fun run() {
+            if (!sliceChoiceForeground || isFinishing || isDestroyed) return
+            refreshAceTileAccessories()
+            aceScanHandler.postDelayed(this, 30_000L)
+        }
+    }
+    private var aceManagementDialog: android.app.AlertDialog? = null
+    private var aceManagementLoading = false
+    private val aceCommandBusy = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun aceTileTarget(profile: JSONObject): AceTileTarget? {
         val name = profile.optString("name").trim()
         val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(name)
-        if (model == null || !AceAccessoryDiscovery.supports(model.id)) return null
+        if (model == null || model.technology != "fdm") return null
         return AceTileTarget(name, model.id, host, prefs.getString("token","").orEmpty().trim(),
             AceAccessoryDiscovery.Target(model.name, profile.optString("ha_device_id").takeIf { bindingConfirmed(profile) }.orEmpty(),
                 if (isLegacyKobraX(profile)) ids["État"].orEmpty() else ""))
@@ -5581,7 +5602,7 @@ class MainActivity : Activity() {
         lastAceTargets = targets
         lastAceScanAt = now
         aceTileScanInProgress = true
-        aceTileResults.clear()
+        aceTileResults.keys.retainAll(targets.toSet())
         updateAceTileRows()
         val epoch = ++aceTileScanEpoch
         // All saved bound profiles, including those without ACE, reserve their own device.
@@ -5677,6 +5698,245 @@ class MainActivity : Activity() {
         }
         if (result.unverified > 0 && result.confirmed.isNotEmpty())
             note("${tr("Unité(s) non confirmée(s)")} : ${result.unverified}")
+        if (aceTileScanInProgress) note("ACE : vérification…")
+        if (result.confirmed.isNotEmpty()) row.addView(action(
+            maintenanceText("Gérer ACE", "Manage ACE"), false) { showAceManagement(target) })
+    }
+
+    private data class AceScope(val target: AceTileTarget, val epoch: String,
+                                val credentials: HomeAssistantConnection.Credentials) {
+        override fun toString() = "AceScope(redacted)"
+    }
+
+    private fun aceScopeCurrent(scope: AceScope): Boolean =
+        sliceChoiceForeground && !isFinishing && !isDestroyed && !isOfflineMode() &&
+            centralEpoch() == scope.epoch && runCatching { centralCredentials() }.getOrNull() == scope.credentials &&
+            scannableAceTargets().any { it == scope.target }
+
+    private fun aceClaims(scope: AceScope): Set<String> = aceBoundProfileClaims()
+        .filter { it.first != scope.target.name && it.second == scope.target.host }
+        .map { it.third }.filter { it.isNotBlank() }.toSet()
+
+    private fun readAceScope(scope: AceScope): HomeAssistantRegistry.Snapshot {
+        if (!aceScopeCurrent(scope)) throw IOException("ACE scope no longer current")
+        val registry = readCentralRegistry(http)
+        if (!aceScopeCurrent(scope)) throw IOException("ACE scope no longer current")
+        return registry
+    }
+
+    private fun aceRead(scope: AceScope, cache: MutableMap<String, JSONObject?>, deadline: Long): (String) -> JSONObject? = { id ->
+        if (!aceScopeCurrent(scope) || android.os.SystemClock.elapsedRealtime() > deadline) null
+        else if (cache.containsKey(id)) cache[id]
+        else AceManagementPolicy.read(aceManagementHttp,scope.credentials,id).also { cache[id]=it }
+    }
+
+    private fun showAceManagement(target: AceTileTarget) {
+        if (aceManagementLoading || aceCommandBusy.get()) return
+        val credentials=runCatching { centralCredentials() }.getOrNull()
+        if (credentials == null) { message(maintenanceText("Connexion Home Assistant à vérifier.","Check Home Assistant connection."));return }
+        val scope=AceScope(target,centralEpoch(),credentials)
+        if (!aceScopeCurrent(scope)) { message(maintenanceText("Association de l’imprimante à vérifier.","Check the printer association.")); return }
+        aceManagementDialog?.dismiss()
+        aceManagementLoading=true
+        var cancelled=false
+        val waiting=android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Découverte des ACE et lecture des entités…","Discovering ACE units and reading entities…"))
+            setCancelable(true); setOnCancelListener { cancelled=true };show()
+        }
+        thread(name="anycontrol-ace-management-read") {
+            try {
+                val registry=readAceScope(scope)
+                val cache=mutableMapOf<String,JSONObject?>()
+                val read=aceRead(scope,cache,android.os.SystemClock.elapsedRealtime()+25_000L)
+                val discovered=AceManagementPolicy.discover(scope.target.target,registry,aceClaims(scope),read)
+                val states=discovered.boxes.map { AceManagementPolicy.readUnit(it,read) }
+                val idle=AceManagementPolicy.idle(scope.target.target.deviceId,registry,read)
+                runOnUiThread {
+                    aceManagementLoading=false;waiting.dismiss()
+                    if (!cancelled && aceScopeCurrent(scope)) showAcePanel(scope,discovered,states,idle)
+                }
+            } catch (_:Exception) {
+                runOnUiThread {
+                    aceManagementLoading=false;waiting.dismiss()
+                    if (!cancelled && !isFinishing && !isDestroyed) message(maintenanceText(
+                        "Impossible de vérifier les ACE sur Home Assistant. Aucune commande envoyée.",
+                        "Unable to verify ACE units in Home Assistant. No command sent."))
+                }
+            }
+        }
+    }
+
+    private fun showAcePanel(scope: AceScope, discovery: AceManagementPolicy.Discovery,
+                             units: List<AceManagementPolicy.UnitState>, idle: Boolean) {
+        if (!aceScopeCurrent(scope)) return
+        val p=AceManagementPolicy
+        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(18,12,18,8);setBackgroundColor(paletteSurface()) }
+        fun info(value: String, prominent: Boolean=false) {
+            content.addView(label(value,if(prominent) 15f else 13f,if(prominent) paletteText() else paletteMuted(),prominent).apply {
+                setPadding(5,6,5,4)
+            })
+        }
+        fun state(unit: AceManagementPolicy.UnitState, role: String): String {
+            val value=unit.state(role)?:return maintenanceText("Indisponible","Unavailable")
+            return when(value.lowercase(java.util.Locale.ROOT)) {
+                "on"->maintenanceText("Activé","On");"off"->maintenanceText("Désactivé","Off")
+                "none","empty"->maintenanceText("Aucun","None")
+                else->value + (unit.attributes(role)?.optString("unit_of_measurement")?.takeIf{it in setOf("°C","℃","%","min","h")}?.let{" $it"}?: "")
+            }
+        }
+        fun number(value: Double)=if(value%1==0.0) value.toInt().toString() else value.toString()
+        info(maintenanceText("Données lues directement dans Home Assistant. Les commandes visent uniquement l’unité choisie.",
+            "Live Home Assistant data. Commands target only the selected unit."))
+        if (units.isEmpty()) info(maintenanceText("Aucun ACE disponible et correctement associé. La découverte reprendra automatiquement.",
+            "No available, correctly linked ACE. Discovery will resume automatically."), true)
+        if (discovery.uncertain>0 || discovery.status==AceAccessoryDiscovery.Status.AMBIGUOUS)
+            info(maintenanceText("Une ou plusieurs associations sont non confirmées. Les commandes ambiguës sont bloquées.",
+                "One or more associations are unconfirmed. Ambiguous commands are blocked."))
+        lateinit var dialog: android.app.AlertDialog
+        fun confirm(unit: AceManagementPolicy.UnitState, cmd: AceManagementPolicy.Command, title: String, description: String) {
+            if (!aceScopeCurrent(scope)) return
+            android.app.AlertDialog.Builder(this).setTitle(title)
+                .setMessage("${scope.target.name} · ${aceUnitTitle(unit.box)}\n\n$description")
+                .setNegativeButton(tr("Annuler"),null)
+                .setPositiveButton(maintenanceText("Confirmer","Confirm")) { _,_ ->
+                    dialog.dismiss()
+                    requestSensitiveCommandAccess { applyAceCommand(scope,unit.box,cmd) }
+                }.show()
+        }
+        for (u in units) {
+            info(aceUnitTitle(u.box),true)
+            if(u.box.name.isNotBlank() && !u.box.name.equals(u.box.kind.caption,true)) info(u.box.name)
+            info(maintenanceText("Température mesurée","Measured temperature")+": "+state(u,p.BOX)+
+                "  ·  "+maintenanceText("Humidité","Humidity")+": "+state(u,p.HUMIDITY))
+            info(maintenanceText("Emplacement actif","Active slot")+": "+state(u,p.LOADED))
+            info(maintenanceText("Séchage","Drying")+": "+state(u,p.DRY)+"  ·  "+
+                maintenanceText("Temps restant","Time remaining")+": "+state(u,p.REMAINING))
+            for (slot in 1..4) {
+                val role="slot_$slot"
+                val raw=u.state(role)
+                val material=when(raw?.lowercase(java.util.Locale.ROOT)) {
+                    null->maintenanceText("Indisponible","Unavailable")
+                    "empty","none","no filament","not loaded"->maintenanceText("Vide","Empty")
+                    else->u.attributes(role)?.optString("material")?.takeIf { it.isNotBlank() && it.length<=50 && !it.any { c -> c.isISOControl() } } ?: raw
+                }
+                val color=p.color(u,slot)?.takeUnless { material in setOf("Vide","Empty","Indisponible","Unavailable") }
+                val left=p.remaining(u,slot)?.let { "${number(it)} %" } ?: "—"
+                val row=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(5,5,5,5)}
+                if(color!=null) row.addView(View(this).apply { background=roundedBackground(Color.parseColor(color),6f,paletteMuted()) },
+                    LinearLayout.LayoutParams((22*resources.displayMetrics.density).toInt(),(22*resources.displayMetrics.density).toInt()).apply {setMargins(0,0,9,0)})
+                row.addView(label("${maintenanceText("Bobine","Spool")} $slot · $material · $left",13f,paletteText()),LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f))
+                content.addView(row)
+            }
+            if (!u.box.writable) { info(maintenanceText("Lecture seule : identification ou association non confirmée.","Read only: identity or association not confirmed."));continue }
+            val drying=p.switchState(u,p.DRY)
+            val feed=p.switchState(u,p.AUTO)
+            fun switchControl(role: String, current: Boolean?, title: String) {
+                if (role !in u.box.entities || current==null) return
+                val on=!current
+                val cmd=p.command(u,role,on=on,idle=idle) ?: return
+                content.addView(action(title,role==p.DRY && on) {
+                    val desc=when {
+                        role==p.DRY && on -> maintenanceText(
+                            "Démarrer le séchage à ${number(cmd.expectedTemp!!)} °C pour ${number(cmd.expectedTime!!)} h ? Vérifie la matière, la bobine et les réglages.",
+                            "Start drying at ${number(cmd.expectedTemp!!)} °C for ${number(cmd.expectedTime!!)} h? Check material, spool and settings.")
+                        role==p.DRY -> maintenanceText("Arrêter cette session de séchage ?","Stop this drying session?")
+                        else -> maintenanceText("Modifier l’alimentation automatique de cette unité ? L’imprimante doit être au repos.",
+                            "Change auto feed on this unit? The printer must be idle.")
+                    }
+                    confirm(u,cmd,title,desc)
+                })
+            }
+            info(maintenanceText("Alimentation automatique","Auto feed")+": "+state(u,p.AUTO))
+            if(feed!=null && !idle) info(maintenanceText("Alimentation verrouillée tant que le repos de l’imprimante n’est pas confirmé.",
+                "Auto feed is locked until printer idle is confirmed."))
+            switchControl(p.AUTO,feed,if(feed==true) maintenanceText("Désactiver l’alimentation auto","Disable auto feed")
+                else maintenanceText("Activer l’alimentation auto","Enable auto feed"))
+            if (p.DRY in u.box.entities) {
+                info(maintenanceText("Consignes du prochain séchage (pas la température mesurée).",
+                    "Setpoints for the next drying session (not the measured temperature)."))
+                for ((role,caption) in listOf(p.TEMP to maintenanceText("Température de séchage","Drying temperature"),
+                    p.TIME to maintenanceText("Durée de séchage","Drying duration"))) {
+                    val range=p.range(u,role);val old=p.setpoint(u,role)
+                    info("$caption : "+state(u,role))
+                    if(range!=null && old!=null && drying!=null) content.addView(action(caption,false) {
+                        val values=range.choices()
+                        val selected=values.indexOf(old).coerceAtLeast(0)
+                        android.app.AlertDialog.Builder(this).setTitle(caption)
+                            .setSingleChoiceItems(values.map { "${number(it)} ${range.unit}" }.toTypedArray(),selected) { d,i ->
+                                d.dismiss()
+                                val cmd=p.command(u,role,value=values[i])
+                                if(cmd!=null) confirm(u,cmd,caption,maintenanceText(
+                                    "Enregistrer ${number(values[i])} ${range.unit} pour le prochain démarrage ? Aucun séchage n’est lancé.",
+                                    "Save ${number(values[i])} ${range.unit} for the next start? No drying session is started."))
+                            }.setNegativeButton(tr("Annuler"),null).show()
+                    })
+                }
+                switchControl(p.DRY,drying,if(drying==true) maintenanceText("Arrêter le séchage","Stop drying")
+                    else maintenanceText("Démarrer le séchage","Start drying"))
+                if(drying==false && (p.setpoint(u,p.TEMP)==null || p.setpoint(u,p.TIME)==null))
+                    info(maintenanceText("Démarrage bloqué : consignes non confirmées.","Start blocked: unconfirmed setpoints."))
+            }
+            info("────────────────")
+        }
+        val scroll=ScrollView(this).apply {addView(content)}
+        dialog=android.app.AlertDialog.Builder(this).setTitle("${maintenanceText("Gestion ACE","ACE management")} · ${scope.target.name}")
+            .setView(scroll).setNegativeButton(maintenanceText("Fermer","Close"),null)
+            .setNeutralButton(maintenanceText("Actualiser","Refresh")) { _,_->showAceManagement(scope.target) }.create()
+        aceManagementDialog=dialog
+        dialog.setOnDismissListener { if(aceManagementDialog===dialog) aceManagementDialog=null }
+        dialog.show()
+    }
+
+    private fun aceUnitTitle(box: AceManagementPolicy.Box): String =
+        tr(box.kind.caption) + if (box.number>=0) " · #${box.number+1}" else ""
+
+    private fun applyAceCommand(scope: AceScope, original: AceManagementPolicy.Box, command: AceManagementPolicy.Command) {
+        if (!aceScopeCurrent(scope) || !aceCommandBusy.compareAndSet(false,true)) return
+        val waiting=android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Vérification de l’unité et de la commande…","Verifying unit and command…"));setCancelable(false);show()
+        }
+        thread(name="anycontrol-ace-command") {
+            var sent=false
+            var confirmed=false
+            try {
+                val registry=readAceScope(scope)
+                val cache=mutableMapOf<String,JSONObject?>()
+                val read=aceRead(scope,cache,android.os.SystemClock.elapsedRealtime()+20_000L)
+                val discovery=AceManagementPolicy.discover(scope.target.target,registry,aceClaims(scope),read)
+                val fresh=discovery.boxes.singleOrNull { it==original } ?: throw IOException("ACE changed")
+                val needed=setOf(command.role,AceManagementPolicy.DRY,AceManagementPolicy.TEMP,AceManagementPolicy.TIME)
+                val state=AceManagementPolicy.readUnit(fresh) { id -> if(fresh.entities.any { it.key in needed && it.value==id }) read(id) else null }
+                val idle=command.role!=AceManagementPolicy.AUTO || AceManagementPolicy.idle(scope.target.target.deviceId,registry,read)
+                if(!aceScopeCurrent(scope) || !AceManagementPolicy.verifies(command,state,idle)) throw IOException("ACE state changed")
+                // Explicit user confirmation, unchanged ownership and setpoints; no retries of a write.
+                sent=true
+                aceManagementHttp.newCall(AceManagementPolicy.request(scope.credentials,command)).execute().use {
+                    if(!it.isSuccessful) throw IOException("Home Assistant rejected command")
+                }
+                // A Home Assistant state is not independent physical confirmation. Read once, no retry of command.
+                if (aceScopeCurrent(scope)) {
+                    val observed=AceManagementPolicy.read(aceManagementHttp,scope.credentials,command.entity)?.optString("state")
+                    confirmed=if(command.value!=null) observed?.toDoubleOrNull()==command.value
+                        else observed==(if(command.on==true) "on" else "off")
+                }
+            } catch (_: Exception) { /* Generic messages intentionally exclude server/private data. */ }
+            finally {
+                runOnUiThread {
+                    waiting.dismiss();aceCommandBusy.set(false)
+                    if(!isFinishing && !isDestroyed) {
+                        message(when {
+                            confirmed->maintenanceText("Commande acceptée et état confirmé par Home Assistant (pas un contrôle physique).",
+                                "Command accepted and state confirmed by Home Assistant (not physical verification).")
+                            sent->maintenanceText("Résultat non confirmé. Vérifie l’ACE avant toute nouvelle commande ; aucun renvoi automatique.",
+                                "Result unconfirmed. Check the ACE before another command; no automatic retry.")
+                            else->maintenanceText("État ou association modifiés : aucune commande envoyée. Actualise les données.",
+                                "State or association changed: no command sent. Refresh the data.")
+                        })
+                        if(aceScopeCurrent(scope)) showAceManagement(scope.target)
+                    }
+                }
+            }
+        }
     }
 
     private fun renderPrinterTiles(container: LinearLayout, animateTransitions: Boolean = true) {
@@ -5870,10 +6130,16 @@ class MainActivity : Activity() {
     private fun showPrinterTileActions(profile: JSONObject) {
         val name = profile.optString("name").trim()
         val actions = PrinterMenuPolicy.tileSettingsActions
+        val aceTarget=aceTileTarget(profile)?.takeIf { it.target.deviceId.isNotBlank() }
+        val captions=actions.map { tr(it.caption) } + if(aceTarget!=null) listOf(maintenanceText("Gérer les ACE","Manage ACE units")) else emptyList()
         android.app.AlertDialog.Builder(this)
             .setTitle(name)
-            .setItems(actions.map { tr(it.caption) }.toTypedArray()) { _, choice ->
+            .setItems(captions.toTypedArray()) { _, choice ->
                 val latest = findSavedPrinterProfile(name) ?: return@setItems
+                if(choice==actions.size) {
+                    aceTileTarget(latest)?.let(::showAceManagement)
+                    return@setItems
+                }
                 when (actions[choice]) {
                     PrinterMenuPolicy.TileSettingsAction.EDIT -> showEditPrinterModel(latest)
                     PrinterMenuPolicy.TileSettingsAction.DETECT -> discoverProfileEntities(latest)

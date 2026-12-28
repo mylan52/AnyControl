@@ -993,7 +993,7 @@ def slice_data(job_id, options):
                     process_file.write_text(json.dumps(process_settings))
                     filament_file.write_text(json.dumps(filament_settings))
                     with project_sequence.prepare(models[0],sequence_plan,plate,print_sequence,folder) as (sequence_input,rewritten_plates):
-                        with project_color.prepare(sequence_input,source_slot_count,color_mode,filament_settings,folder,machine_settings,process_settings) as slice_input:
+                        with project_color.prepare(sequence_input,source_slot_count,color_mode,filament_settings,folder,machine_settings,process_settings,checkpoint=lambda:cancellation_checkpoint(cancel_event)) as slice_input:
                             command[3]=str(slice_input)
                             result = run_slice_process(command,event=cancel_event)
                 finally:
