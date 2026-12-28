@@ -82,3 +82,86 @@ class PrinterTests(unittest.TestCase):
             with patch.object(p,"_query",side_effect=p.OverviewError("down")):
                 with self.assertRaises(p.OverviewError):p.snapshot()
                 self.assertIsNone(p._snapshot)
+
+def accessory(parent=ID, serial=SERIAL, index=0, cid="c"*32, model="ACE 2", **kwargs):
+    return device(model,cid,f"{serial}_ace{index}",via_device_id=parent,**kwargs)
+
+def ace_entry(key, index=0, cid="c"*32, serial=SERIAL, **kwargs):
+    domain, translation=p.ACE_SPECS[key]
+    return {"device_id":cid,"platform":"anycubic","translation_key":translation,
+            "unique_id":f"{serial}_ace{index}_{key}",
+            "entity_id":f"{domain}.renamed_{cid[0]}_{key}",**kwargs}
+
+class AccessoryTests(unittest.TestCase):
+    def snap(self, children, entries, rows, status="idle", parents=None):
+        root=entry("status")
+        return p.build_snapshot((parents or [device()])+children,[root]+entries,[state(root,status)]+rows)
+
+    def test_exact_parent_and_all_telemetry(self):
+        keys=["box_temperature","humidity","drying","drying_remaining","auto_feed","loaded_slot","slot_1","slot_1_remaining","slot_2"]
+        es=[ace_entry(k) for k in keys]
+        rows=[state(e,v,u) for e,v,u in zip(es,["55","23","on","182","on","None","TPU","100","Empty"],["°C","%",None,"min",None,None,None,"%",None])]
+        rows[6]["attributes"].update(material="TPU",color="#6F6F6F")
+        other=accessory(parent=OTHER,serial="OTHERSERIAL123",cid="d"*32,model="ACE Pro")
+        foreign=ace_entry("slot_1",cid="d"*32,serial="OTHERSERIAL123")
+        result=self.snap([accessory(),other],es+[foreign],rows+[state(foreign,"PLA")],
+                         parents=[device(),device("Anycubic Kobra 4",OTHER,"OTHERSERIAL123")])
+        first=next(d for d in result["items"] if d["id"]==ID)
+        unit=first["accessories"][0]
+        self.assertEqual((unit["kind"],unit["availability"],unit["temperature"],unit["humidity"],unit["drying"],
+                          unit["drying_remaining"],unit["auto_feed"],unit["loaded_slot"]),
+                         ("ace_2_pro","reported",55,23,True,182,True,"None"))
+        self.assertEqual(unit["slots"][0],{"slot":1,"status":"loaded","material":"TPU","color":"#6F6F6F","remaining":100})
+        self.assertEqual([x["status"] for x in unit["slots"]],["loaded","empty","unknown","unknown"])
+        second=next(d for d in result["items"] if d["id"]==OTHER)
+        self.assertEqual(second["accessories"][0]["kind"],"ace_pro")
+        self.assertNotIn(SERIAL,json.dumps(result))
+        self.assertNotIn("unique_id",json.dumps(result))
+        self.assertNotIn("renamed_c",json.dumps(result))
+
+    def test_integrated_external_and_multiple_future_boxes(self):
+        children=[accessory(index=-1,cid="c"*32),accessory(index=0,cid="d"*32),accessory(index=1,cid="e"*32,model="ACE Pro"),accessory(index=2,cid="f"*32,model="Future box")]
+        es=[ace_entry("slot_1",index=i,cid=c*32) for i,c in [(-1,"c"),(0,"d"),(1,"e"),(2,"f")]]
+        temp=ace_entry("box_temperature",index=-1)
+        result=self.snap(children,es+[temp],[state(e,"Empty") for e in es]+[state(temp,"40","°C")])["items"][0]
+        self.assertEqual([x["kind"] for x in result["accessories"]],["integrated","ace_2_pro","ace_pro","unknown"])
+        self.assertTrue(all(x["availability"]=="reported" for x in result["accessories"]))
+        self.assertIsNone(result["accessories"][0]["temperature"])
+
+    def test_placeholder_offline_restored_and_switch_only(self):
+        dry,slot=ace_entry("drying"),ace_entry("slot_1")
+        for value,restored,status in [("unavailable",False,"idle"),("unknown",False,"idle"),("PLA",True,"idle"),("PLA",False,"offline")]:
+            result=self.snap([accessory()],[dry,slot],[state(dry,"off"),state(slot,value,restored=restored)],status)["items"][0]["accessories"][0]
+            self.assertEqual(result["availability"],"unconfirmed")
+            self.assertEqual(result["slots"],[])
+            self.assertIsNone(result["drying"])
+        self.assertEqual(self.snap([accessory()],[],[])["items"][0]["accessories"][0]["availability"],"unconfirmed")
+
+    def test_conflicting_parent_disabled_duplicate_and_ambiguous(self):
+        wrong=accessory(serial="OTHERSERIAL123",cid="d"*32)
+        disabled=accessory(index=2,cid="e"*32,disabled_by="user")
+        duplicated=accessory(index=3,cid="f"*32)
+        result=self.snap([wrong,disabled,duplicated,duplicated],[],[])["items"][0]
+        self.assertEqual(result["accessories"],[])
+        self.assertEqual(result["accessories_uncertain"],3)
+        e=ace_entry("slot_1")
+        duplicate=dict(e,device_id=OTHER)
+        result=self.snap([accessory()],[e,duplicate],[state(e,"PLA")])["items"][0]
+        self.assertEqual(result["accessories"][0]["availability"],"unconfirmed")
+
+    def test_bad_values_and_wrong_translation(self):
+        slot,temp,humidity,remaining=[ace_entry(k) for k in ("slot_1","box_temperature","humidity","slot_1_remaining")]
+        s=state(slot,"PLA");s["attributes"].update(material="PLA",color="url(javascript:bad)",remaining=101)
+        temp["translation_key"]="not_a_temperature"
+        result=self.snap([accessory()],[slot,temp,humidity,remaining],[s,state(temp,"55","°C"),state(humidity,"nan","%"),state(remaining,"3","g")])["items"][0]["accessories"][0]
+        self.assertIsNone(result["temperature"]);self.assertIsNone(result["humidity"])
+        self.assertIsNone(result["slots"][0]["color"]);self.assertIsNone(result["slots"][0]["remaining"])
+
+    def test_new_and_removed_registry_devices_follow_refresh(self):
+        first=self.snap([],[],[])["items"][0]
+        self.assertEqual(first["accessories"],[])
+        e=ace_entry("loaded_slot")
+        second=self.snap([accessory()],[e],[state(e,"None")])["items"][0]
+        self.assertEqual(second["accessories"][0]["availability"],"reported")
+        third=self.snap([],[],[])["items"][0]
+        self.assertEqual(third["accessories"],[])

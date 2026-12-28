@@ -66,16 +66,24 @@ def simulated_connect(endpoint, **kwargs):
     return real_connect("ws://127.0.0.1:19808/test-only-printer-overview", **kwargs)
 overview.connect = simulated_connect
 
+overview_reads=0
+
 @MOCK.websocket("/test-only-printer-overview")
 async def overview_ws(socket: WebSocket):
     await socket.accept()
     await socket.send_json({"type":"auth_required"})
     assert await socket.receive_json() == {"type":"auth","access_token":TEST_TOKEN}
     await socket.send_json({"type":"auth_ok"})
+    global overview_reads
+    overview_reads += 1
     devices, entities, states = [], [], []
-    for n, model, name, status in [(1,"Anycubic Kobra X","Kobra X de démonstration","printing"),
+    printers=[(1,"Anycubic Kobra X","Kobra X de démonstration","printing"),
                                    (2,"Anycubic Kobra 4","Kobra 4 de démonstration","unavailable"),
-                                   (3,"Anycubic Kobra X","Seconde Kobra X","idle")]:
+                                   (3,"Anycubic Kobra X","Seconde Kobra X","idle")]
+    dynamic = os.environ.get("TEST_DYNAMIC_ACE") == "1" and overview_reads >= 2
+    if dynamic:
+        printers.append((7,"Anycubic Kobra S1","Nouvelle S1","idle"))
+    for n, model, name, status in printers:
         device_id = str(n)*32
         serial = "TEST_PRINTER_"+str(n)
         devices.append({"id":device_id,"name":name,"manufacturer":"Anycubic","model":model,"identifiers":[["anycubic",serial]]})
@@ -84,7 +92,28 @@ async def overview_ws(socket: WebSocket):
             eid = "sensor.custom_"+str(n)+"_"+key
             entities.append({"device_id":device_id,"unique_id":serial+"_"+key,"platform":"anycubic","entity_id":eid})
             states.append({"entity_id":eid,"state":value,"attributes":{"unit_of_measurement":unit}})
-    devices.append({"id":"4"*32,"name":"ACE 2","manufacturer":"Anycubic","model":"ACE 2","via_device_id":"1"*32,"identifiers":[["anycubic","TEST_ACE123"]]})
+    def box(parent, box_id, index, model, live):
+        cid=str(box_id)*32
+        serial=f"TEST_PRINTER_{parent}_ace{index}"
+        devices.append({"id":cid,"name":model,"manufacturer":"Anycubic","model":model,
+                        "via_device_id":str(parent)*32,"identifiers":[["anycubic",serial]]})
+        for key,value,unit,attrs in [
+            ("slot_1","TPU","",{"material":"TPU","color":"#6F6F6F"}),
+            ("slot_1_remaining","100","%",{}),("slot_2","Empty","",{}),
+            ("loaded_slot","None","",{}),("box_temperature","55","°C",{}),
+            ("humidity","23","%",{}),("drying","on","",{}),("drying_remaining","182","min",{})]:
+            domain,translation=overview.ACE_SPECS[key]
+            eid=f"{domain}.custom_box_{box_id}_{key}"
+            entities.append({"device_id":cid,"unique_id":serial+"_"+key,"platform":"anycubic",
+                             "translation_key":translation,"entity_id":eid})
+            states.append({"entity_id":eid,"state":value if live else "unavailable",
+                           "attributes":{"unit_of_measurement":unit,**attrs}})
+    box(1,4,-1,"ACE 2",True)
+    box(2,5,0,"ACE 2",False)
+    box(3,6,0,"ACE Pro",True)
+    if dynamic:
+        box(7,8,0,"ACE 2",True)
+        box(7,9,1,"ACE Pro",True)
     for i, (cmd, result) in enumerate(zip(overview.COMMANDS, (devices,entities,states)), 1):
         assert await socket.receive_json() == {"id":i,"type":cmd}
         await socket.send_json({"id":i,"type":"result","success":True,"result":result})
