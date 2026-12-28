@@ -73,6 +73,20 @@ class IngressTests(unittest.TestCase):
             self.assertEqual(response.status_code, 403)
             upload.assert_not_called()
 
+    def test_cancel_ingress_security_and_terminal_conflict(self):
+        job="abcdef1234567890";folder=main.JOBS/job;folder.mkdir()
+        main.write_job_metadata(folder,{"id":job,"status":"slicing"})
+        path=f"/web-api/jobs/{job}/cancel"
+        with self.assertRaises(main.HTTPException):
+            with main.slice_guard(job):
+                self.assertEqual(self.lan.post(path).status_code,403)
+                self.assertEqual(self.admin.post(path,headers={"X-Any-Control":""}).status_code,403)
+                self.assertEqual(self.admin.post(path).json(),{"id":job,"status":"cancel_requested"})
+                self.assertEqual(self.admin.get(f"/web-api/jobs/{job}").json()["status"],"cancel_requested")
+        self.assertEqual(self.admin.post(path).json(),{"id":job,"status":"cancelled"})
+        main.write_job_metadata(folder,{"id":job,"status":"sliced"})
+        self.assertEqual(self.admin.post(path).status_code,409)
+
     def test_gcode_preview_exact_job_plate_and_archive_read_only(self):
         from test_gcode_preview import HEADER
         job="abcdef1234567890"

@@ -57,6 +57,8 @@ class ModelTests(unittest.TestCase):
             self.assertEqual(r.status_code,200)
             self.assertEqual(r.json()["machine"],K4)
             self.assertEqual(r.json()["filaments"],["PLA 4"])
+            self.assertEqual([x["name"] for x in r.json()["filament_preheat_profiles"]],["PLA 4"])
+            self.assertTrue(c.get("/health").json()["capabilities"]["filament_preheat_profiles"])
             self.assertEqual(r.json()["nozzle"],"0.4")
             self.assertTrue(r.json()["machine_selection"])
             self.assertEqual(c.get("/api/profiles").json()["machine"],KX)
@@ -65,7 +67,7 @@ class ModelTests(unittest.TestCase):
             self.assertEqual({x["machine"] for x in c.get("/api/machines").json()["machines"]},{KX,K4})
 
     def test_wrong_material_or_model_cannot_start_slicer(self):
-        with mock.patch.object(main.subprocess,"run") as run:
+        with mock.patch.object(main,"run_slice_process") as run:
             with self.assertRaises(main.HTTPException):
                 main.slice_model(self.jid,{"machine":K4,"filament":"PLA X"},"Bearer test")
             with self.assertRaises(main.HTTPException):
@@ -91,7 +93,7 @@ class ModelTests(unittest.TestCase):
             self.assertEqual(r.json()["processes"],["0.10mm Standard"])
             entry=next(x for x in c.get("/api/machines").json()["machines"] if x["machine"]==machine)
             self.assertEqual(entry["nozzle"],"0.25")
-        with mock.patch.object(main.subprocess,"run") as run:
+        with mock.patch.object(main,"run_slice_process") as run:
             for opts in ({"layer_height":0.28},{"layer_height":0.02},{"bed_temperature":101},{"nozzle":"0.4"},{"filament":"PLA 4"}):
                 with self.subTest(opts=opts), self.assertRaises(main.HTTPException) as err:
                     main.slice_model(self.jid,{"machine":machine,**opts},"Bearer test")
@@ -106,7 +108,7 @@ class ModelTests(unittest.TestCase):
             out=Path(command[command.index("--outputdir")+1])
             (out/"plate_1.gcode").write_text(f"; printer_model = Anycubic Kobra 4\n; printer_settings_id = {machine}\n; nozzle_diameter = 0.25\n; print_settings_id = 0.10mm Standard @{machine}\n; filament_settings_id = PLA 025 @{machine}")
             return subprocess.CompletedProcess(command,0,stdout="ok",stderr="")
-        with mock.patch.object(main.subprocess,"run",side_effect=engine):
+        with mock.patch.object(main,"run_slice_process",side_effect=engine):
             response=main.slice_model(self.jid,{"machine":machine,"nozzle":"0.25","layer_height":0.18},"Bearer test")
         self.assertEqual(response["nozzle"],"0.25")
         self.assertEqual(response["machine"],machine)
@@ -120,7 +122,7 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(policy.gcode_matches_selection(path,machine,"Anycubic Kobra X","good","PLA"))
 
     def test_hotbed_override_respects_x_and_k4_manufacturer_limit(self):
-        with mock.patch.object(main.subprocess, "run") as run:
+        with mock.patch.object(main, "run_slice_process") as run:
             for machine in (KX, K4):
                 with self.assertRaises(main.HTTPException) as error:
                     main.slice_model(self.jid, {"machine": machine, "bed_temperature": 101}, "Bearer test")
@@ -139,20 +141,20 @@ class ModelTests(unittest.TestCase):
         return run
 
     def test_wrong_actual_engine_metadata_blocks_gcode(self):
-        with mock.patch.object(main.subprocess,"run",side_effect=self.engine(KX)):
+        with mock.patch.object(main,"run_slice_process",side_effect=self.engine(KX)):
             with self.assertRaises(main.HTTPException) as err:
                 main.slice_model(self.jid,{"machine":K4},"Bearer test")
         self.assertEqual(err.exception.status_code,500)
         self.assertEqual(main.read_job_metadata(self.job)["error"],"profile_mismatch")
 
     def test_embedded_different_filament_metadata_blocks_gcode(self):
-        with mock.patch.object(main.subprocess,"run",side_effect=self.engine(K4, "PLA X @Anycubic Kobra X")):
+        with mock.patch.object(main,"run_slice_process",side_effect=self.engine(K4, "PLA X @Anycubic Kobra X")):
             with self.assertRaises(main.HTTPException):
                 main.slice_model(self.jid,{"machine":K4},"Bearer test")
         self.assertEqual(main.read_job_metadata(self.job)["error"],"profile_mismatch")
 
     def test_good_actual_engine_metadata_confirms_model(self):
-        with mock.patch.object(main.subprocess,"run",side_effect=self.engine(K4)):
+        with mock.patch.object(main,"run_slice_process",side_effect=self.engine(K4)):
             result=main.slice_model(self.jid,{"machine":K4},"Bearer test")
         self.assertEqual(result["machine"],K4)
         self.assertEqual(result["machine_model"],"Anycubic Kobra 4")
@@ -161,7 +163,7 @@ class ModelTests(unittest.TestCase):
 
     def test_archive_opt_in_and_persistence(self):
         main.write_job_metadata(self.job, {"id": self.jid, "status": "uploaded", "filename":"Mon modèle.stl"})
-        with TestClient(main.app) as c, mock.patch.object(main.subprocess, "run", side_effect=self.engine(K4)):
+        with TestClient(main.app) as c, mock.patch.object(main, "run_slice_process", side_effect=self.engine(K4)):
             self.assertTrue(c.get("/api/profiles",params={"machine":K4}).json()["gcode_archive"])
             self.assertTrue(c.get("/health").json()["capabilities"]["gcode_archive"])
             path=f"/api/jobs/{self.jid}/slice"
@@ -193,7 +195,7 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(archived.exists())
 
     def test_failed_slice_does_not_create_archive(self):
-        with mock.patch.object(main.subprocess,"run",side_effect=self.engine(KX)):
+        with mock.patch.object(main,"run_slice_process",side_effect=self.engine(KX)):
             with self.assertRaises(main.HTTPException):
                 main.slice_model(self.jid,{"machine":K4,"archive_gcode":True},"Bearer test")
         self.assertFalse((self.root/"archives").exists())
@@ -203,7 +205,7 @@ class ModelTests(unittest.TestCase):
         (self.job/"model.stl").unlink()
         (self.job/"model.3mf").write_bytes(fixture())
         main.write_job_metadata(self.job,{"id":self.jid,"status":"uploaded","filename":"Painted.3mf"})
-        with mock.patch.object(main.subprocess,"run") as run:
+        with mock.patch.object(main,"run_slice_process") as run:
             for opts in ({"machine":KX},{"machine":KX,"confirm_same_filament_all_slots":"true"},{"machine":K4,"confirm_same_filament_all_slots":True}):
                 with self.assertRaises(main.HTTPException):
                     main.slice_model(self.jid,opts,"Bearer test")
@@ -216,7 +218,7 @@ class ModelTests(unittest.TestCase):
             out=Path(command[command.index("--outputdir")+1])
             (out/"plate_1.gcode").write_text(f"; printer_model = Anycubic Kobra X\n; printer_settings_id = {KX}\n; nozzle_diameter = 0.4\n; print_settings_id = 0.20mm Standard @{KX}\n; filament_settings_id = Generic PLA")
             return subprocess.CompletedProcess(command,0,stdout="ok",stderr="")
-        with mock.patch.object(main.subprocess,"run",side_effect=engine),self.assertRaises(main.HTTPException):
+        with mock.patch.object(main,"run_slice_process",side_effect=engine),self.assertRaises(main.HTTPException):
             main.slice_model(self.jid,{"machine":KX,"confirm_same_filament_all_slots":True},"Bearer test")
         meta=main.read_job_metadata(self.job)
         self.assertEqual(meta["error"],"profile_mismatch")
@@ -232,7 +234,7 @@ class ModelTests(unittest.TestCase):
 
     def test_explicit_sequence_guard_rejects_stale_unconfirmed_gcode(self):
         main.write_job_metadata(self.job,{"id":self.jid,"status":"uploaded","filename":"Original.stl"})
-        with TestClient(main.app) as c, mock.patch.object(main.subprocess,"run",side_effect=self.engine(K4)) as run:
+        with TestClient(main.app) as c, mock.patch.object(main,"run_slice_process",side_effect=self.engine(K4)) as run:
             path=f"/api/jobs/{self.jid}/slice"
             for opts in ({"print_sequence":True},{"print_sequence":"by object"},{"color_mode":False},{"color_mode":"automatic"}):
                 self.assertEqual(c.post(path,json={"machine":K4,**opts}).status_code,400)
@@ -268,12 +270,12 @@ class ModelTests(unittest.TestCase):
             return run
         opts={"machine":K4,"color_mode":"monochrome","print_sequence":"by layer"}
         with TestClient(main.app) as c:
-            with mock.patch.object(main.subprocess,"run",side_effect=fake(True)):
+            with mock.patch.object(main,"run_slice_process",side_effect=fake(True)):
                 r=c.post(f"/api/jobs/{self.jid}/slice",json=opts)
                 self.assertEqual(r.status_code,500)
                 self.assertEqual(main.read_job_metadata(self.job)["error"],"color_mismatch")
                 self.assertEqual(c.get(f"/api/jobs/{self.jid}/gcode").status_code,409)
-            with mock.patch.object(main.subprocess,"run",side_effect=fake(False)):
+            with mock.patch.object(main,"run_slice_process",side_effect=fake(False)):
                 r=c.post(f"/api/jobs/{self.jid}/slice",json=opts);self.assertEqual(r.status_code,200,r.text)
                 self.assertTrue(r.json()["monochrome_confirmed"])
                 self.assertEqual(r.json()["filament_slot_count"],1)

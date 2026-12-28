@@ -258,3 +258,87 @@ def gcode_matches_selection(path: Path, machine: str, model: str, process: str, 
         return values == expected
     except (OSError, UnicodeError, ValueError, csv.Error):
         return False
+
+# These ceilings are the exact model entries of Any Control's existing
+# manufacturer technical specification catalogue (AnycubicTechnicalSpecs.kt).
+# They are additional bounds, not values used to manufacture filament presets.
+# The historical models without independently recorded limits stay unknown.
+PREHEAT_LIMITS = {
+    "Anycubic Kobra X": (300, 100), "Anycubic Kobra 4": (300, 100),
+    "Anycubic Kobra S1": (320, 120), "Anycubic Kobra S1 Max": (350, 120),
+    "Anycubic Kobra 3": (300, 110), "Anycubic Kobra 3 V2": (300, 110),
+    "Anycubic Kobra 3 Max V2": (300, 90),
+    "Anycubic Kobra 2": (260, 110), "Anycubic Kobra 2 Neo": (260, 110),
+    "Anycubic Kobra 2 Pro": (260, 110), "Anycubic Kobra 2 Plus": (260, 90),
+    "Anycubic Kobra 2 Max": (260, 90), "Anycubic Kobra": (260, 110),
+    "Anycubic Kobra Neo": (260, 110), "Anycubic Kobra Plus": (260, 90),
+    "Anycubic Kobra Max": (260, 90), "Anycubic Vyper": (260, 110),
+}
+BED_KEYS = {
+    "Textured PEI Plate": "textured_plate_temp",
+    "Smooth PEI Plate / High Temp Plate": "hot_plate_temp",
+    "High Temp Plate": "hot_plate_temp",
+    "Cool Plate": "cool_plate_temp",
+    "Engineering Plate": "eng_plate_temp",
+    "Textured Cool Plate": "textured_cool_plate_temp",
+    "SuperTack Plate": "supertack_plate_temp",
+}
+
+def single_temperature(config, key, low, high):
+    value=config.get(key)
+    if not isinstance(value,list) or len(value)!=1 or isinstance(value[0],bool):
+        return None
+    raw=str(value[0])
+    if not re.fullmatch(r"[0-9]{1,3}(?:\.0+)?",raw):
+        return None
+    number=int(float(raw))
+    return number if low<=number<=high else None
+
+def filament_preheat_profiles(presets: Presets):
+    """Normal print targets from exact compatible pinned presets, read-only.
+
+    Profiles may list materials beyond physical support. Unknown/conflicting
+    thermal limits and bed type deliberately produce null, never a guess.
+    """
+    limits=PREHEAT_LIMITS.get(presets.model)
+    bed_type=None
+    if presets.model in ("Anycubic Kobra X","Anycubic Kobra 4"):
+        # Matches the slicer's explicit manufacturer stock PEI selection.
+        bed_type="Textured PEI Plate"
+    else:
+        try:
+            # Only a common explicitly selected build surface across every
+            # quality preset can be offered without inferring the user's bed.
+            machine_default=prepared_machine(presets.machine_file).get("default_bed_type")
+            choices={flatten_preset(path).get("curr_bed_type",machine_default) for path in presets.processes.values()}
+            if len(choices)==1:
+                choice=next(iter(choices))
+                if choice in BED_KEYS:bed_type=choice
+        except (ValueError,TypeError):
+            pass
+    results=[]
+    for name,path in presets.filaments.items():
+        row={"name":name,"material":None,"nozzle_temperature":None,"bed_temperature":None,"bed_type":bed_type}
+        results.append(row)
+        try:
+            config=prepared_filament(path)
+        except (ValueError,OSError):
+            continue
+        material=config.get("filament_type")
+        if isinstance(material,list) and len(material)==1 and isinstance(material[0],str) and re.fullmatch(r"[A-Za-z0-9+ _./-]{1,48}",material[0]):
+            row["material"]=material[0]
+        if not limits:
+            continue
+        max_nozzle,max_bed=limits
+        # The app's existing override limits remain an additional safety bound.
+        high=min(max_nozzle,280)
+        nominal=single_temperature(config,"nozzle_temperature",180,high)
+        # Manufacturer material range may exceed the hardware cap; the
+        # exact selected normal target still must satisfy both bounds.
+        range_low=single_temperature(config,"nozzle_temperature_range_low",0,500)
+        range_high=single_temperature(config,"nozzle_temperature_range_high",0,500)
+        if nominal is not None and range_low is not None and range_high is not None and range_low<=nominal<=range_high:
+            row["nozzle_temperature"]=nominal
+        if bed_type is not None:
+            row["bed_temperature"]=single_temperature(config,BED_KEYS[bed_type],0,min(max_bed,bed_temperature_max(presets.model)))
+    return results
