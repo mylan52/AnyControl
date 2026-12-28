@@ -1,5 +1,5 @@
 name: "Kobra X Remote - Slicer"
-version: "0.6.15-alpha"
+version: "0.6.16-alpha"
 slug: "kobra_x_slicer"
 description: "Module de tranchage OrcaSlicer multi-imprimantes Anycubic pour Any Control. Mises à jour gérées par Home Assistant Supervisor."
 url: "https://github.com/mylan52/KobraXRemote"
@@ -29,7 +29,7 @@ map:
   - local_apps:rw
 options:
   max_upload_mb: 200
-  ha_api_url: "http://192.168.1.29:80/api/"
+  ha_api_url: ""
   printer_host: ""
   printer_tls_fingerprint: ""
   auto_update: false

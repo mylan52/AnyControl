@@ -1,7 +1,7 @@
 # Kobra X Remote - Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
-Version actuelle : **0.6.15-alpha** (visualisateur 3D, transfert G-code assisté et atelier web Ingress ; moteur et profils de 0.6.13-alpha conservés).
+Version actuelle : **0.6.16-alpha** (tableau des imprimantes détectées, visualisateur 3D, transfert G-code assisté et atelier web Ingress).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -20,9 +20,13 @@ Dans **Paramètres → Applications (modules complémentaires) → Kobra X Remot
 - Consultation et téléchargement des archives permanentes ; recherche des profils réellement installés. Aucun effacement automatique des archives depuis l’interface.
 - L’interface ne chauffe pas, ne déplace pas et ne lance pas l’imprimante.
 
-Le serveur conserve le port API privé 8098 et la validation Bearer existante pour l’APK. Les routes de l’atelier sont réservées au véritable proxy Ingress Supervisor (172.30.32.2), à une session administrateur et à une requête provenant de l’atelier pour les POST. Elles refusent les accès directs même avec des en-têtes IP falsifiés. Le Supervisor doit transmettre les en-têtes d’identité et de groupes administrateur (version récente de HA). Aucun jeton ni secret n’est stocké dans le navigateur. Les profils et fichiers sont partagés entre les administrateurs de l’instance, comme les données du module.
+Le serveur conserve le port API privé 8098 et la validation Bearer existante pour l’APK. Les routes de l’atelier sont réservées au proxy Ingress Supervisor (adresse interne déterminée au démarrage à partir du nom système officiel `supervisor` ; accès refusé si la résolution est ambiguë ou impossible), à une session administrateur et à une requête provenant de l’atelier pour les POST. Elles refusent les accès directs même avec des en-têtes IP falsifiés. Le Supervisor doit transmettre les en-têtes d’identité et de groupes administrateur (version récente de HA). Aucun jeton ni secret n’est stocké dans le navigateur. Les profils et fichiers sont partagés entre les administrateurs de l’instance, comme les données du module.
 
 Si un tranchage est interrompu en quittant l’atelier, consulter l’historique avant de le relancer. Les G-code archivés restent accessibles indépendamment de l’expiration de la tâche. Les modèles et fichiers sont traités localement ; contrôler le G-code avant impression réelle.
+
+## Imprimantes détectées (0.6.16-alpha)
+
+L’onglet Imprimantes affiche les machines Anycubic enregistrées par l’intégration locale Home Assistant : illustration, nom, modèle, état remonté par HA, températures et, pendant une tâche, progression et durée restante selon les entités disponibles. Le module utilise le [proxy interne documenté de Supervisor](https://contributors.home-assistant.io/apps/guides/communication/) en lecture seule ; le jeton du module ne quitte jamais le serveur. Les trois opérations autorisées sont la lecture des registres appareils/entités et des états. Aucun ordre, aucune découverte LAN, aucune requête directe à l’imprimante. L’association utilise l’identifiant d’appareil et les unique_id de l’intégration, pas les noms modifiables des entités. Les accessoires ACE restent distincts. Les états anciens ne sont pas présentés comme une connexion actuelle après échec d’actualisation. Le choix de profil reste explicite (diamètre de buse physique non détecté). Les limites d’envoi de la version précédente restent inchangées.
 
 ## Visualisateur 3D (0.6.15-alpha)
 
