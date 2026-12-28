@@ -50,6 +50,16 @@ RUN git clone --depth 1 --branch "v${ORCA_VERSION}" --filter=blob:none --sparse 
     python3 -c 'import json,pathlib; p=pathlib.Path("/opt/orca-profiles/Anycubic/machine/Anycubic Kobra X 0.4 nozzle.json"); d=json.loads(p.read_text()); assert d.get("enable_long_retraction_when_cut") == "0"; assert d.get("retraction_distances_when_cut") == ["0"]; d["retraction_distances_when_cut"]=["10"]; p.write_text(json.dumps(d,indent=2))' && \
     rm -rf /tmp/orca-src
 
+# Orca 2.5.4 does not ship Kobra 4. Import the verified manufacturer-only profiles
+# (not its executable); pin exact package digest and retain provenance/license.
+COPY tools/install_kobra4_profiles.py /tmp/install_kobra4_profiles.py
+RUN set -eux; \
+    curl -fL "https://cdn-universe-slicer.anycubic.com/prod/pool/main/a/anycubicslicernext/AnycubicSlicerNext_linux-v2.0.0.7-20261126040754.deb" -o /tmp/anycubic-next.deb; \
+    echo "fd6c63718b6dc8aee080562f5697e47570fb6b36db1bd703620a7ddae69713a2  /tmp/anycubic-next.deb" | sha256sum --check; \
+    dpkg-deb -x /tmp/anycubic-next.deb /tmp/anycubic-next; \
+    python3 /tmp/install_kobra4_profiles.py /tmp/anycubic-next/usr/share/AnycubicSlicerNext/resources/profiles/Anycubic /opt/orca-profiles/Anycubic /tmp/anycubic-next/usr/LICENSE.txt; \
+    rm -rf /tmp/anycubic-next /tmp/anycubic-next.deb /tmp/install_kobra4_profiles.py
+
 # Keep the API and updater as separate application files in the runtime image.
 COPY server/ /app/
 COPY config.yaml /app/addon-config.yaml
