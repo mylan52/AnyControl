@@ -1,3 +1,9 @@
+## 1.7.41-alpha
+- Les tuiles Combo affichent la photo de l’imprimante et les miniatures ACE Pro / ACE 2 Pro uniquement selon les appareils et entités disponibles associés à ce profil, sans se fier au nom de la tuile. Les modèles non Combo compatibles bénéficient aussi de la détection.
+- Le changeur intégré de la Kobra X n’est pas assimilé à un ACE 2 Pro externe. Les unités préenregistrées indisponibles restent non confirmées ; plusieurs accessoires sont comptés par type.
+- Lecture seule des registres et états Home Assistant, vérification de l’appareil parent et des identifiants Anycubic ; les associations ambiguës ou contradictoires ne sont pas attribuées automatiquement.
+- La variante Combo d’un même modèle conserve son association existante, sinon l’application propose la détection des entités. Actualisation asynchrone sans reconstruction du tableau de bord.
+
 ## 1.7.40-alpha
 - Vérifie réellement GitHub à chaque démarrage, même si une vérification manuelle précédente date de moins de 30 minutes.
 - Garde le cache de succès de 30 minutes pour le bouton manuel normal et conserve « Vérifier quand même ».

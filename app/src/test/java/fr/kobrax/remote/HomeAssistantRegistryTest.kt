@@ -26,8 +26,8 @@ class HomeAssistantRegistryTest {
                             else webSocket.send("""{"type":"auth_ok"}""")
                         }
                         "config/entity_registry/list" -> {
-                            webSocket.send("""{"type":"result","id":2,"success":true,"result":[{"entity_id":"sensor.k4_status","device_id":"k4","disabled_by":null,"translation_key":"status"}]}""")
-                            webSocket.send("""{"type":"result","id":1,"success":true,"result":[{"id":"k4","model":"Anycubic Kobra 4","manufacturer":"Anycubic","name":"Atelier","name_by_user":null,"disabled_by":null}]}""")
+                            webSocket.send("""{"type":"result","id":2,"success":true,"result":[{"entity_id":"sensor.k4_status","device_id":"k4","disabled_by":null,"translation_key":"status","platform":"anycubic"}]}""")
+                            webSocket.send("""{"type":"result","id":1,"success":true,"result":[{"id":"k4","model":"Anycubic Kobra 4","manufacturer":"Anycubic","name":"Atelier","name_by_user":null,"disabled_by":null,"via_device_id":"parent-id","identifiers":[["anycubic","serial"],["malformed"],null]}]}""")
                         }
                     }
                 }
@@ -35,6 +35,9 @@ class HomeAssistantRegistryTest {
             val snapshot = HomeAssistantRegistry.read(OkHttpClient(), server.url("/").toString(), "test-token")
             assertEquals("k4", snapshot.devices.single().id)
             assertEquals("Atelier", snapshot.devices.single().name)
+            assertEquals("parent-id", snapshot.devices.single().viaDeviceId)
+            assertEquals(setOf("anycubic" to "serial"), snapshot.devices.single().identifiers)
+            assertEquals("anycubic", snapshot.entities.single().platform)
             assertEquals("sensor.k4_status", snapshot.entities.single().id)
             assertFalse(snapshot.entities.single().disabled)
             assertEquals(listOf("auth", "config/device_registry/list", "config/entity_registry/list"), requests.toList())

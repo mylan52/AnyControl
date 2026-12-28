@@ -16,6 +16,13 @@ class PrinterEntityDiscoveryTest {
     @Test fun comboMatchesBaseButNotDifferentModel() {
         assertEquals(listOf(k4), Discovery.candidates("Anycubic Kobra 4 Combo", listOf(x, k4), emptySet()))
     }
+    @Test fun s1BundleMatchesSamePhysicalPrinterNotS1Max() {
+        val s1 = Discovery.Device("s1", "Anycubic Kobra S1", "Anycubic", "S1")
+        val max = s1.copy(id = "s1max", model = "Anycubic Kobra S1 Max")
+        assertEquals(listOf(s1), Discovery.candidates("Anycubic Kobra S1 ACE 2 Pro Combo", listOf(s1, max), emptySet()))
+        assertTrue(Discovery.samePrinterModel("Anycubic Kobra X", "Anycubic Kobra X Combo"))
+        assertFalse(Discovery.samePrinterModel("Anycubic Kobra X", "Anycubic Kobra 4 Combo"))
+    }
     @Test fun sameModelMultipleDevicesRemainAmbiguous() {
         val another = k4.copy(id = "device-4b")
         assertEquals(2, Discovery.candidates("Kobra 4", listOf(k4, another), emptySet()).size)

@@ -65,6 +65,16 @@ class MainActivity : Activity() {
             "Modifier le modèle / la photo" to "Edit model / photo",
             "Détecter automatiquement les entités" to "Automatically detect entities",
             "Supprimer de la configuration" to "Remove from configuration",
+            "ACE : vérification…" to "ACE: checking…",
+            "ACE : appareil non associé" to "ACE: printer not linked",
+            "ACE : aucun détecté" to "ACE: none detected",
+            "ACE : indisponible / non confirmé" to "ACE: unavailable / unconfirmed",
+            "ACE : association ambiguë" to "ACE: ambiguous association",
+            "ACE : non vérifié" to "ACE: not verified",
+            "ACE : hors ligne" to "ACE: offline",
+            "Changeur multicolore intégré" to "Built-in multi-colour unit",
+            "ACE · type non identifié" to "ACE · unidentified type",
+            "Unité(s) non confirmée(s)" to "Unconfirmed unit(s)",
             "Annuler" to "Cancel",
             "Diagnostic réseau et services" to "Network and service diagnostics",
             "Assistant de dépannage guidé" to "Guided troubleshooting",
@@ -586,7 +596,7 @@ class MainActivity : Activity() {
         }
         val printerImageSize = (150 * resources.displayMetrics.density).toInt()
         val unavailablePrinterImage = ImageView(this).apply {
-            setImageResource(selectedModel?.drawableRes ?: AnycubicPrinterCatalog.fallbackDrawableRes(selectedModel?.technology))
+            setImageResource(AnycubicPrinterCatalog.standaloneDrawable(selectedModel, selectedModel?.technology))
             alpha = 0.30f
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Illustration de l’imprimante indisponible"
@@ -3328,6 +3338,7 @@ class MainActivity : Activity() {
         }
         if (isKobraXPrinterSelected()) scanAceSlotsAndPrompt()
         enrichActiveProfileIfNeeded()
+        refreshAceTileAccessories()
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
@@ -3343,6 +3354,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        aceTileScanEpoch++
+        aceTileViews.clear()
+        aceTileResults.clear()
         tileSelection.cancel()
         latestRefresh.invalidate()
         pendingProfileBackupPassword?.fill(0.toChar())
@@ -3704,6 +3718,11 @@ class MainActivity : Activity() {
             .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
             .putBoolean("monitor_enabled", if (enable) false else monitorActive).apply()
         if (enable) {
+            aceTileScanEpoch++
+            aceTileScanInProgress = false
+            aceTileScanQueued = false
+            lastAceTargets = emptyList()
+            aceTileResults.clear()
             monitorActive = false
             stopService(Intent(this, PrinterMonitorService::class.java))
             sensitiveUnlockUntil = 0L
@@ -3848,6 +3867,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         if (tileSelection.isPending) return
+        refreshAceTileAccessories()
         val connection = currentRefreshConnection()
         if (connection.offline) {
             latestRefresh.invalidate()
@@ -4710,6 +4730,7 @@ class MainActivity : Activity() {
                                 item.put("entities", mapped).put("ha_device_id", device.id).put("isolated_entities", true)
                         }
                         prefs.edit().putString("printer_profiles", all.toString()).apply()
+                        refreshAceTileAccessories(force = true)
                         if (activePrinterProfile()?.optString("name") == profile.optString("name")) {
                             latestRefresh.invalidate()
                             updatePrinterConnection(false)
@@ -5115,8 +5136,171 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Credentials are already profile-local, stay in memory, and never enter labels or logs. */
+    private data class AceTileTarget(
+        val name: String, val modelId: String, val host: String, val token: String,
+        val target: AceAccessoryDiscovery.Target
+    ) {
+        override fun toString(): String = "AceTileTarget(redacted)"
+    }
+
+    private val aceTileViews = mutableMapOf<AceTileTarget, LinearLayout>()
+    private val aceTileResults = mutableMapOf<AceTileTarget, AceAccessoryDiscovery.Result>()
+    private var lastAceTargets: List<AceTileTarget> = emptyList()
+    private var lastAceScanAt = 0L
+    private var aceTileScanInProgress = false
+    private var aceTileScanQueued = false
+    @Volatile private var aceTileScanEpoch = 0L
+    private val aceStateHttp by lazy {
+        http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+    }
+
+    private fun aceTileTarget(profile: JSONObject): AceTileTarget? {
+        val name = profile.optString("name").trim()
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(name)
+        if (model == null || !AceAccessoryDiscovery.supports(model.id)) return null
+        return AceTileTarget(name, model.id, profile.optString("ha_host").trimEnd('/'), profile.optString("ha_token"),
+            AceAccessoryDiscovery.Target(model.name, profile.optString("ha_device_id"),
+                if (isLegacyKobraX(profile)) ids["État"].orEmpty() else ""))
+    }
+
+    private fun aceTargets(): List<AceTileTarget> {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it)?.let(::aceTileTarget) }
+    }
+
+    private fun scannableAceTargets(): List<AceTileTarget> = aceTargets().filter {
+        (it.target.deviceId.isNotBlank() || it.target.legacyStatusId.isNotBlank()) &&
+            isAllowedHomeAssistantUrl(it.host) && it.token.isNotBlank()
+    }
+
+    private fun aceBoundProfileClaims(): List<Triple<String, String, String>> {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .map { Triple(it.optString("name"), it.optString("ha_host").trimEnd('/'), it.optString("ha_device_id")) }
+    }
+
+    /** Read registry once per endpoint/credential, check only the owned child sensors.
+     * The whole accessory update is asynchronous, and redraws only the accessory rows. */
+    private fun refreshAceTileAccessories(force: Boolean = false) {
+        if (isFinishing || isDestroyed || isOfflineMode()) return
+        val targets = scannableAceTargets()
+        if (aceTileScanInProgress) {
+            if (force || targets != lastAceTargets) aceTileScanQueued = true
+            return
+        }
+        if (targets.isEmpty()) {
+            aceTileResults.clear()
+            lastAceTargets = emptyList()
+            updateAceTileRows()
+            return
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && targets == lastAceTargets && now - lastAceScanAt < 12_000) return
+        lastAceTargets = targets
+        lastAceScanAt = now
+        aceTileScanInProgress = true
+        aceTileResults.clear()
+        updateAceTileRows()
+        val epoch = ++aceTileScanEpoch
+        // All saved bound profiles, including those without ACE, reserve their own device.
+        val bound = aceBoundProfileClaims()
+        thread(name = "anycontrol-ace-readonly") {
+            val observations = mutableMapOf<AceTileTarget, AceAccessoryDiscovery.Result>()
+            for ((endpoint, group) in targets.groupBy { it.host to it.token }) {
+                if (epoch != aceTileScanEpoch || isOfflineMode()) break
+                val registry = try { HomeAssistantRegistry.read(http, endpoint.first, endpoint.second) }
+                    catch (_: Exception) { null }
+                for (target in group) {
+                    if (epoch != aceTileScanEpoch || isOfflineMode()) break
+                    val claims = bound.filter { it.first != target.name && it.second == target.host }
+                        .map { it.third }.filter { it.isNotBlank() }.toSet()
+                    observations[target] = if (registry == null) {
+                        AceAccessoryDiscovery.Result(AceAccessoryDiscovery.Status.UNVERIFIED)
+                    } else AceAccessoryDiscovery.detect(target.target, registry, claims) { entity ->
+                        if (epoch != aceTileScanEpoch || isOfflineMode()) null
+                        else AceAccessoryDiscovery.readState(aceStateHttp, target.host, target.token, entity)
+                    }
+                }
+            }
+            runOnUiThread {
+                if (epoch != aceTileScanEpoch || isFinishing || isDestroyed || isOfflineMode()) return@runOnUiThread
+                val stillCurrent = scannableAceTargets() == targets && aceBoundProfileClaims() == bound
+                aceTileResults.clear()
+                if (stillCurrent) aceTileResults.putAll(observations)
+                else aceTileScanQueued = true
+                aceTileScanInProgress = false
+                updateAceTileRows()
+                if (aceTileScanQueued) {
+                    aceTileScanQueued = false
+                    refreshAceTileAccessories(force = true)
+                }
+            }
+        }
+    }
+
+    private fun updateAceTileRows() {
+        for ((target, row) in aceTileViews) renderAceTileRow(row, target)
+    }
+
+    private fun renderAceTileRow(row: LinearLayout, target: AceTileTarget) {
+        row.removeAllViews()
+        fun note(text: String) {
+            row.addView(label(text, 10f, paletteMuted(), false).apply {
+                gravity = Gravity.CENTER
+                setPadding(1, 3, 1, 0)
+            })
+        }
+        if (isOfflineMode()) { note("ACE : hors ligne"); return }
+        if (target.target.deviceId.isBlank() && target.target.legacyStatusId.isBlank()) {
+            note("ACE : appareil non associé"); return
+        }
+        if (!isAllowedHomeAssistantUrl(target.host) || target.token.isBlank()) {
+            note("ACE : non vérifié"); return
+        }
+        val result = aceTileResults[target]
+        if (result == null) { note(if (aceTileScanInProgress) "ACE : vérification…" else "ACE : non vérifié"); return }
+        for ((kind, count) in AceAccessoryDiscovery.totals(result).entries.sortedBy { it.key.ordinal }) {
+            val title = (if (count > 1) "$count × " else "") + tr(kind.caption)
+            val photoRes = when (kind) {
+                AceAccessoryDiscovery.Kind.ACE_PRO -> R.drawable.accessory_ace_pro
+                AceAccessoryDiscovery.Kind.ACE_2_PRO -> R.drawable.accessory_ace_2_pro
+                else -> null
+            }
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(1, 3, 1, 0)
+            }
+            if (photoRes != null) {
+                val d = resources.displayMetrics.density
+                line.addView(ImageView(this).apply {
+                    setImageResource(photoRes)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = tr(kind.caption)
+                }, LinearLayout.LayoutParams((42 * d).toInt(), (32 * d).toInt()))
+            }
+            line.addView(label(title, 11f, paletteAccent(), true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 3
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        if (result.status != AceAccessoryDiscovery.Status.VERIFIED || result.confirmed.isEmpty()) {
+            note(when (result.status) {
+                AceAccessoryDiscovery.Status.NO_ACCESSORY -> "ACE : aucun détecté"
+                AceAccessoryDiscovery.Status.UNAVAILABLE -> "ACE : indisponible / non confirmé"
+                AceAccessoryDiscovery.Status.AMBIGUOUS -> "ACE : association ambiguë"
+                else -> "ACE : non vérifié"
+            })
+        }
+        if (result.unverified > 0 && result.confirmed.isNotEmpty())
+            note("${tr("Unité(s) non confirmée(s)")} : ${result.unverified}")
+    }
+
     private fun renderPrinterTiles(container: LinearLayout, animateTransitions: Boolean = true) {
         container.removeAllViews()
+        aceTileViews.clear()
         val profiles = readPrinterProfiles()
         val activeName = prefs.getString("active_printer_profile", "") ?: ""
         val tileRows = mutableListOf<LinearLayout>()
@@ -5129,6 +5313,7 @@ class MainActivity : Activity() {
             localDrawableRes: Int?,
             imageUrl: String?,
             active: Boolean,
+            accessory: AceTileTarget? = null,
             onSettings: (() -> Unit)? = null,
             onClick: (LinearLayout, TextView) -> Unit
         ) {
@@ -5232,6 +5417,17 @@ class MainActivity : Activity() {
                 maxLines = 2
                 setPadding(2, 2, 2, 0)
             })
+            if (accessory != null) {
+                val accessoryRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(1, 4, 1, 0)
+                }
+                aceTileViews[accessory] = accessoryRow
+                renderAceTileRow(accessoryRow, accessory)
+                card.addView(accessoryRow, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
             currentRow!!.addView(card)
             if (animateTransitions) {
                 animateEntrance(card, tileAnimationIndex * 55L, 12f, 230L)
@@ -5252,7 +5448,7 @@ class MainActivity : Activity() {
                 else -> "Filament · FDM"
             }
             val isActive = name.equals(activeName, true)
-            val localRes = model?.drawableRes ?: AnycubicPrinterCatalog.fallbackDrawableRes(printerType)
+            val localRes = AnycubicPrinterCatalog.standaloneDrawable(model, printerType)
             val tileImageUrl = if (model == null) profile.optString("image_url") else null
             addTile(
                 name,
@@ -5260,6 +5456,7 @@ class MainActivity : Activity() {
                 localRes,
                 tileImageUrl,
                 isActive,
+                accessory = aceTileTarget(profile),
                 onSettings = { findSavedPrinterProfile(name)?.let { showPrinterTileActions(it) } }
             ) { card, badge ->
                 if (PrinterMenuPolicy.shouldSelectTile(name, prefs.getString("active_printer_profile", "").orEmpty())) {
@@ -5388,7 +5585,10 @@ class MainActivity : Activity() {
                 for (i in 0 until all.length()) {
                     val item = all.optJSONObject(i) ?: continue
                     if (item.optString("name").equals(profile.optString("name"), true)) {
-                        if (item.optString("model_id") != model.id) {
+                        if (item.optString("model_id") != model.id &&
+                            !PrinterEntityDiscovery.samePrinterModel(
+                                AnycubicPrinterCatalog.find(item.optString("model_id"))?.name
+                                    ?: item.optString("model_name"), model.name)) {
                             item.remove("entities"); item.remove("ha_device_id"); item.put("isolated_entities", true)
                         }
                         item.put("model_id", model.id)
@@ -5408,6 +5608,11 @@ class MainActivity : Activity() {
                 } else {
                     buildUi()
                     message("Modèle et photo mis à jour pour « ${profile.optString("name")} ».")
+                    refreshAceTileAccessories(force = true)
+                }
+                val updated = updatedProfile
+                if (updated != null && model.id.endsWith("_combo") && updated.optString("ha_device_id").isBlank()) {
+                    discoverProfileEntities(updated)
                 }
             }
         }

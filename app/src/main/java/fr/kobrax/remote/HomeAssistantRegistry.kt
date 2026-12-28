@@ -51,9 +51,18 @@ object HomeAssistantRegistry {
             val e = entities ?: throw IOException("Registre entités absent.")
             fun JSONObject.str(key: String) = if (isNull(key)) "" else optString(key, "")
             return Snapshot((0 until d.length()).mapNotNull { i -> d.optJSONObject(i)?.let {
-                PrinterEntityDiscovery.Device(it.str("id"), it.str("model"), it.str("manufacturer"), it.str("name_by_user").ifBlank { it.str("name") }, !it.isNull("disabled_by"))
+                val identifiers = it.optJSONArray("identifiers")
+                val pairs = (0 until (identifiers?.length() ?: 0)).mapNotNull identifier@ { j ->
+                    val pair = identifiers?.optJSONArray(j) ?: return@identifier null
+                    if (pair.length() != 2) return@identifier null
+                    val domain = pair.optString(0); val value = pair.optString(1)
+                    if (domain.isBlank() || value.isBlank()) null else domain to value
+                }.toSet()
+                PrinterEntityDiscovery.Device(it.str("id"), it.str("model"), it.str("manufacturer"),
+                    it.str("name_by_user").ifBlank { it.str("name") }, !it.isNull("disabled_by"),
+                    it.str("via_device_id"), pairs)
             } }, (0 until e.length()).mapNotNull { i -> e.optJSONObject(i)?.let {
-                PrinterEntityDiscovery.Entity(it.str("entity_id"), it.str("device_id"), it.str("original_name"), it.str("translation_key"), !it.isNull("disabled_by"))
+                PrinterEntityDiscovery.Entity(it.str("entity_id"), it.str("device_id"), it.str("original_name"), it.str("translation_key"), !it.isNull("disabled_by"), it.str("platform"))
             } })
         } finally { socket.cancel() }
     }

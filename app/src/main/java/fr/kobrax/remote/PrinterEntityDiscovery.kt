@@ -5,13 +5,20 @@ import java.util.Locale
 
 /** Conservative registry matching: ownership is never inferred from an entity prefix. */
 object PrinterEntityDiscovery {
-    data class Device(val id: String, val model: String, val manufacturer: String, val name: String, val disabled: Boolean = false)
-    data class Entity(val id: String, val deviceId: String, val originalName: String = "", val translationKey: String = "", val disabled: Boolean = false)
+    data class Device(
+        val id: String, val model: String, val manufacturer: String, val name: String,
+        val disabled: Boolean = false, val viaDeviceId: String = "",
+        val identifiers: Set<Pair<String, String>> = emptySet()
+    )
+    data class Entity(val id: String, val deviceId: String, val originalName: String = "", val translationKey: String = "", val disabled: Boolean = false, val platform: String = "")
     data class Role(val domain: String, val aliases: List<String>)
     data class Match(val entities: Map<String, String>, val ambiguous: Set<String>)
     private fun norm(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
         .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_')
-    private fun modelKey(value: String): String = norm(value).removePrefix("anycubic_").removeSuffix("_combo").replace("_", "")
+    private fun modelKey(value: String): String = norm(value).removePrefix("anycubic_")
+        .removeSuffix("_combo").removeSuffix("_ace_2_pro").replace("_", "")
+    fun samePrinterModel(a: String, b: String): Boolean =
+        modelKey(a).isNotBlank() && modelKey(a) == modelKey(b)
     fun candidates(modelName: String, devices: List<Device>, claimed: Set<String>): List<Device> {
         val expected = modelKey(modelName)
         if (expected.isBlank()) return emptyList()
