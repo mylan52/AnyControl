@@ -76,6 +76,13 @@
               <label>Parois<input type="number" id="walls" min="1" max="10" value="2" required></label>
               <label>Vitesse (%)<input type="number" id="speed" min="50" max="200" value="100" required></label>
             </div>
+            <div id="filament-slots" class="notice" hidden>
+              <strong id="filament-slot-title"></strong>
+              <p id="filament-slot-colors" class="muted"></p>
+              <label class="check"><input id="confirm-slots" type="checkbox"> Appliquer le profil filament choisi à tous les emplacements du projet en conservant leurs couleurs et leur peinture.</label>
+              <small>Export G-code local uniquement. Les bobines et les couleurs réelles sont à vérifier avant impression.</small>
+            </div>
+            <p id="filament-slot-status" class="muted" role="status"></p>
             <details><summary>Paramètres avancés</summary>
               <div class="form-grid details">
                 <label>Hauteur de couche (mm, facultative)<input id="height" type="number" step="0.001" placeholder="Profil automatique"></label>

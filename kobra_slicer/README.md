@@ -1,7 +1,7 @@
 # Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
-Version actuelle : **0.6.17-alpha** (renommage du module en Any Slicer, atelier web, imprimantes détectées et tranchage inchangés).
+Version actuelle : **0.6.17-alpha** (renommage en Any Slicer et correction du tranchage 3MF multi-emplacements, historique d’erreurs détaillé).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -129,6 +129,22 @@ Avec `archive_gcode: true`, seuls les G-code validés du tranchage réussi sont 
 La réponse JSON inclut `archive: {status, path, plates, error}`. Le statut est `disabled`, `saved` ou `error` ; si sauvegardé, `path` est relatif à `/share/kobra_slicer`, et `plates` contient `plate`, `filename`, `size` pour chaque fichier ; sinon `path` est nul et la liste vide. Le statut est également conservé dans les métadonnées du travail. Une erreur de sauvegarde (quota, disque ou accès) ne transforme pas un tranchage valide en échec : le G-code temporaire reste téléchargeable, mais l’interface doit afficher clairement que l’archivage a échoué.
 
 Le répertoire persiste indépendamment du cache de travaux supprimé après 14 jours. Quota total de 5 Gio pour les archives ; au moins 128 Mio libres doivent rester sur le volume. Les archives ne sont pas effacées automatiquement : l’utilisateur peut supprimer les anciennes archives via son accès au dossier partagé Home Assistant. La publication d’un lot est atomique et ne remplace jamais un dossier existant ; les liens symboliques sont refusés. Une interruption brutale du processus avant publication peut laisser un dossier caché `.staging-…` non publié, compté dans le quota ; le retirer manuellement uniquement lorsque le service est arrêté. Les fichiers d’archives sont accessibles aux utilisateurs ayant accès au dossier partagé : ne pas exposer ce dossier publiquement.
+
+## Projets 3MF multi-emplacements (0.6.17-alpha)
+
+L’atelier détecte les emplacements filament à partir de `Metadata/project_settings.config` et vérifie leur cohérence avec les couleurs et les indices déclarés. Après import ou reprise d’un projet, il affiche le nombre d’emplacements et leurs couleurs. Pour un projet multi-emplacements, choisir le matériau puis confirmer explicitement **Appliquer le profil filament choisi à tous les emplacements du projet en conservant leurs couleurs et leur peinture**. Cette option remplace les profils matériau propres à chaque emplacement par le profil exact choisi, sans réécrire le 3MF, sans supprimer les couleurs ni modifier les indices de peinture. Elle ne permet pas de choisir différents matériaux indépendants par emplacement.
+
+La prise en charge multi-emplacements est validée numériquement pour la **Kobra X avec buse 0,4 mm**, jusqu’à 19 emplacements déclarés ; le modèle de test réel OrcaSlicer comportait 7 emplacements, 7 couleurs distinctes, de la peinture et des changements d’outil. Les essais multi-emplacements avec les buses Kobra X 0,25/0,6/0,8 mm ont échoué dans OrcaSlicer (paramètres de changement de filament ou restriction température) et ces combinaisons sont bloquées ; les profils mono-emplacement restent disponibles. Cela ne garantit pas la capacité des bobines/ACE installées ni leur ordre réel. Vérifier les bobines, couleurs et accessoires physiques avant toute impression ; les G-code multi-emplacements sont **téléchargeables localement uniquement**, sans transfert depuis l’atelier. L’ancien transfert web mono-filament refuse tout G-code contenant plusieurs identifiants filament, y compris si ceux-ci sont identiques.
+
+- `GET /api/jobs/{job_id}/filament-slots` (Bearer requis) ou équivalent Ingress privé `GET /web-api/jobs/{job_id}/filament-slots` : `{"count":7,"colors":["#FF0000", ...]}`. Pour un STL ou 3MF mono-emplacement, `count=1`, `colors=[]`.
+- `GET /health` → `capabilities.confirm_same_filament_all_slots=true` ; `GET /api/profiles` → `confirm_same_filament_all_slots=true`.
+- `POST /api/jobs/{job_id}/slice` : `confirm_same_filament_all_slots: true`, uniquement après confirmation explicite ; absent ou faux, une demande multi-emplacements est refusée en HTTP 400. Les anciennes demandes mono-emplacement restent compatibles. Les métadonnées manquantes, incohérentes, dangereuses ou trop volumineuses sont refusées sans conversion.
+- Les sept profils sont chargés explicitement dans OrcaSlicer et chacun des identifiants du G-code est contrôlé, avec les couleurs et leur ordre exacts. La liste est retournée dans `filament_presets`, `filament_colors` et `filament_slot_count`. Aucun remplacement implicite par Generic PLA.
+- En cas d’échec du moteur, l’historique conserve le nom du modèle, la machine, la buse, les profils demandés, le code et l’explication de l’erreur (sans chemins internes), sans présenter un ancien G-code comme valable.
+
+Validation hors ligne : un projet synthétique peint 3MF à 7 emplacements et 7 couleurs a tranché avec OrcaSlicer 2.5.4 via l’API de l’atelier après accord explicite. Les 7 identifiants du profil exact, les 7 couleurs et l'ordre ont été vérifiés ; la tour de purge était activée et les changements T0/T6 présents. Aucune impression n’a été lancée.
+
+**English:** Multi-slot 3MF projects require explicit confirmation that the selected material preset applies to every slot. The original model and its color/painting assignments are not modified; every ordered filament preset and color is verified in the generated G-code. Currently validated for Kobra X with 0.4 mm nozzle only (7-slot offline fixture; up to 19 declared slots). Download-only; multi-slot printer transfer is blocked. Legacy single-filament requests remain compatible.
 
 ## Tranchage multi-plateaux
 

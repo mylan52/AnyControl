@@ -1,4 +1,4 @@
-name: Browser E2E for Any Slicer web workspace
+name: Browser E2E for Any Slicer web workspace and multi-slot fix
 on:
   push:
     branches: [dot/validation-arm64-any-slicer-2026-12-28]

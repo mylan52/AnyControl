@@ -225,7 +225,9 @@ def register(app, backend):
             items.append({"id": folder.name, "modified": int(modified), "status": status, 
                           "filename": meta.get("model_filename") or meta.get("filename") or folder.name,
                           "machine": meta.get("machine"), "gcodes": meta.get("gcodes", []), "archive": meta.get("archive"),
-                          "plate_count": meta.get("plate_count", 0), "size": meta.get("size", 0)})
+                          "plate_count": meta.get("plate_count", 0), "size": meta.get("size", 0),
+                          "filament_slot_count": meta.get("filament_slot_count", 1),
+                          "error": meta.get("error"), "error_detail": meta.get("error_detail")})
         return {"items": items, "total": len(found)}
 
     @router.get("/web-api/jobs/{job_id}")
@@ -235,6 +237,10 @@ def register(app, backend):
             if data.get("status") == "slicing" and job_id not in backend.ACTIVE_JOBS:
                 data = {**data, "status": "interrupted"}
         return data
+
+    @router.get("/web-api/jobs/{job_id}/filament-slots")
+    def filament_slots(job_id: str):
+        return backend.filament_slots_data(job_id)
 
     @router.get("/web-api/jobs/{job_id}/preview")
     def preview(job_id: str):

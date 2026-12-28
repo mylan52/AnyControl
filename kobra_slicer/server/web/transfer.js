@@ -18,7 +18,9 @@
     const v=k=>[...sets[k]][0], machine=v("printer_settings_id"), model=v("printer_model"), nozzle=v("nozzle_diameter");
     const known=machines.find(m=>m.machine===machine&&m.model===model&&String(m.nozzle)===nozzle);
     if(!known||(expected&&expected!==machine))throw err("Machine ou buse du G-code incompatible avec le catalogue.");
-    return {machine,model,nozzle,process:v("print_settings_id"),filament:v("filament_settings_id")};
+    const filament=v("filament_settings_id");
+    if(filament.includes(";")||filament.includes('"'))throw err("Le transfert multi-emplacements n’est pas validé. Téléchargez le G-code localement.");
+    return {machine,model,nozzle,process:v("print_settings_id"),filament};
   }
   async function inspect(blob,machines,expected){
     if(!(blob instanceof Blob)||blob.size<1||blob.size>LIMIT)throw err("Fichier vide ou supérieur à 100 Mio.");
