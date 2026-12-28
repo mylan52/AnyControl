@@ -38,7 +38,7 @@ class IngressTests(unittest.TestCase):
         self.addCleanup(self.lan.close)
 
     def test_direct_lan_cannot_spoof_admin_or_forwarded_ip(self):
-        for path in ["/","/web/app.js","/web-api/overview","/web-api/machines","/web-api/jobs","/web-api/archives"]:
+        for path in ["/","/web/app.js","/web/model-preview.js","/web-api/jobs/abcdef0123456789/preview","/web-api/overview","/web-api/machines","/web-api/jobs","/web-api/archives"]:
             with self.subTest(path=path):
                 r = self.lan.get(path, headers={"X-Forwarded-For": "172.30.32.2", "Forwarded": "for=172.30.32.2"})
                 self.assertEqual(r.status_code, 403)
@@ -60,7 +60,7 @@ class IngressTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn(f'<base href="{BASE}/">', r.text)
         self.assertIn("frame-ancestors 'self'", r.headers["content-security-policy"])
-        for asset in ["app.js","style.css"]:
+        for asset in ["app.js","style.css","model-preview.js"]:
             r = self.admin.get("/web/"+asset)
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.headers["cache-control"], "no-store")
@@ -96,6 +96,23 @@ class IngressTests(unittest.TestCase):
         self.assertEqual(self.admin.get("/web-api/jobs").json()["items"][0]["id"],job)
         self.assertEqual(self.admin.post("/web-api/models",files={"file":("file.exe",b"no")}).status_code,415)
         self.assertEqual(self.admin.post("/web-api/models",files={"file":("file.stl",b"")}).status_code,422)
+
+    def test_preview_requires_ingress_preserves_original_and_handles_errors(self):
+        from test_model_preview import BINARY, package, TRI
+        for filename, body, triangles in (
+            ("sample.stl",BINARY,1),
+            ("sample.3mf",package(f"<object id='1'>{TRI}</object>","<item objectid='1'/>").getvalue(),1),
+        ):
+            upload=self.admin.post("/web-api/models",files={"file":(filename,body)})
+            job=upload.json()["job_id"]
+            path=f"/web-api/jobs/{job}/preview"
+            self.assertEqual(self.lan.get(path).status_code,403)
+            r=self.admin.get(path)
+            self.assertEqual(r.status_code,200)
+            self.assertEqual(r.json()["triangles"],triangles)
+            self.assertEqual((main.JOBS/job/("model"+Path(filename).suffix)).read_bytes(),body)
+        upload=self.admin.post("/web-api/models",files={"file":("broken.stl",b"bad model")})
+        self.assertEqual(self.admin.get("/web-api/jobs/"+upload.json()["job_id"]+"/preview").status_code,422)
 
     def test_slice_requires_explicit_machine_and_nozzle_then_shared_validation(self):
         with mock.patch.object(main,"slice_data",return_value={"status":"sliced"}) as core:

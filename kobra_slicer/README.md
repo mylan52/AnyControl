@@ -1,7 +1,7 @@
 # Kobra X Remote - Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
-Version actuelle : **0.6.14-alpha** (atelier web Ingress ; moteur et profils de 0.6.13-alpha conservés).
+Version actuelle : **0.6.15-alpha** (visualisateur 3D, transfert G-code assisté et atelier web Ingress ; moteur et profils de 0.6.13-alpha conservés).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -23,6 +23,18 @@ Dans **Paramètres → Applications (modules complémentaires) → Kobra X Remot
 Le serveur conserve le port API privé 8098 et la validation Bearer existante pour l’APK. Les routes de l’atelier sont réservées au véritable proxy Ingress Supervisor (172.30.32.2), à une session administrateur et à une requête provenant de l’atelier pour les POST. Elles refusent les accès directs même avec des en-têtes IP falsifiés. Le Supervisor doit transmettre les en-têtes d’identité et de groupes administrateur (version récente de HA). Aucun jeton ni secret n’est stocké dans le navigateur. Les profils et fichiers sont partagés entre les administrateurs de l’instance, comme les données du module.
 
 Si un tranchage est interrompu en quittant l’atelier, consulter l’historique avant de le relancer. Les G-code archivés restent accessibles indépendamment de l’expiration de la tâche. Les modèles et fichiers sont traités localement ; contrôler le G-code avant impression réelle.
+
+## Visualisateur 3D (0.6.15-alpha)
+
+Après import STL/3MF ou récupération d’un modèle depuis l’historique, un aperçu WebGL apparaît : rotation au glissement ou aux flèches, zoom (molette, pincement ou boutons), vue du dessus, recentrage, dimensions en mm et géométries visibles. La géométrie des assemblages 3MF et leurs transformations sont conservées. Lorsqu’une correspondance exacte des plateaux du projet Orca est disponible, sélectionner un plateau à afficher et à trancher ; sinon le projet complet est affiché avec un avertissement. L’aperçu ne modifie aucun fichier et ne simule pas les supports, les volumes négatifs ou la peinture.
+
+Pour limiter la mémoire sur Raspberry Pi, l’aperçu accepte jusqu’à 48 Mio, 150 000 triangles et des assemblages/ZIP internes bornés. Les modèles plus lourds restent disponibles au tranchage. WebGL doit être disponible sur le navigateur.
+
+## Envoyer un G-code depuis l’atelier (0.6.15-alpha)
+
+Dans le résultat, l’historique ou les archives, **Envoyer…** vérifie les commentaires de configuration du G-code (machine, buse, qualité et filament) et propose les destinations prises en charge. Pour les Kobra S1 et S1 Max, l’intégration communautaire [Anycubic Local Control](https://github.com/chrisfore/anycubic_ha_local) 1.6.0 et 1.7.1 expose une API compatible OctoPrint. Activez **Allow slicer uploads** pour l’imprimante concernée. L’atelier communique depuis le navigateur, exclusivement avec l’origine HTTPS de Home Assistant, en utilisant un jeton administrateur saisi dans le dialogue (jamais enregistré ni transmis au module slicer). Le registre permet de détecter les appareils exacts ou d’indiquer le numéro de série. La machine, son état disponible et la buse doivent être confirmés. Le fichier reçoit un nom unique ; **print=false et select=false** sont imposés. Aucun démarrage ni commande physique ; pas de renvoi après un résultat ambigu. Limite de 100 Mio.
+
+Les Kobra X et Kobra 4 ne sont pas incluses dans `PRINT_MODELS` de l’intégration 1.7.1 : l’interface les signale et ne tente pas de contourner ce refus. Téléchargez le G-code sur une clé USB (suivre le manuel) ou récupérez le modèle original pour le retrancher/envoyer via Anycubic Slicer Next en mode LAN. [Guide Kobra X](https://wiki.anycubic.com/en/fdm-3d-printer/anycubic-kobra-x/lan-connection-guide) ; [guide Kobra 4](https://wiki.anycubic.com/en/fdm-3d-printer/kobra-4-combo/lan-connection-guide). Le modèle original n’est disponible que tant que la tâche existe. La compatibilité G-code physique doit être contrôlée avant impression.
 
 ## Installation sur Home Assistant OS
 
