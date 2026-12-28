@@ -45,6 +45,16 @@ internal object PrinterDashboardPresentation {
         return if (english) pair.second else pair.first
     }
 
+    /** Status shown by the persistent notification and widget, not used for monitoring decisions. */
+    fun monitorSummary(raw: String?, progress: Int?, english: Boolean = false): String {
+        val headline = if (english) "Status" else "État"
+        val status = normalized(raw)
+        val label = "$headline : ${stateLabel(raw, english)}"
+        if (status in resting || status in missing || status in setOf("offline", "disconnected")) return label
+        return label + (progress?.takeIf { it in 0..100 }?.let { " · $it %" }
+            ?: if (english) " · progress unavailable" else " · progression indisponible")
+    }
+
     private fun temperatureLabel(raw: String, unit: String?): String {
         val value = raw.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: return "—"
         // Anycubic native temperatures use Celsius; when HA declares another

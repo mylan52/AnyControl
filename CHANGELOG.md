@@ -1,3 +1,10 @@
+## 1.7.45-alpha
+- Notification persistante de surveillance et widget : l’état est traduit (« Au repos », « Impression en cours », etc.), sans progression artificielle au repos. Les règles de surveillance et les états bruts restent inchangés.
+- Statut LAN : vérifie toutes les imprimantes enregistrées en arrière-plan au démarrage (registre partagé par connexion, jamais de jeton LAN direct) ; résultats indépendants par appareil, relance manuelle globale et annulation des réponses obsolètes.
+- Réactive le slicer sur les modèles Anycubic FDM disposant d’un profil machine 0,4 mm exact. Les qualités et filaments proviennent de la machine confirmée par le serveur ; paramètres distincts par machine. L’ancienne API reste compatible Kobra X seulement.
+- Add-on 0.6.11 : importe automatiquement les profils officiels Kobra 4 depuis le paquet constructeur vérifié ; 4 buses, 24 qualités et 56 filaments installés, 76 tranchages individuels Orca 2.5.4 hors ligne réussis. L’application sélectionne uniquement la buse stock 0,4 mm.
+- La génération de G-code est distincte de son transfert à l’imprimante. Les modèles sans profil exact et les imprimantes résine ne sont pas activés. Aucun ordre physique envoyé.
+
 ## 1.7.44-alpha
 - Corrige le menu « Personnaliser le tableau de bord » : cases à cocher visibles, flèches haut/bas, ordre par défaut et tout afficher. Enregistrer applique immédiatement l’ordre et la visibilité ; Annuler conserve les réglages.
 - Corrige le déplacement d’une section vers le bas et rend le glisser-déposer disponible depuis son en-tête, sans actualiser la connexion de l’imprimante.

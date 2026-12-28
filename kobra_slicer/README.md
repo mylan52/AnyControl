@@ -2,7 +2,9 @@
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FKobraXRemote)
 
-Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic, dont **Anycubic Kobra X 0.4 nozzle**. Il expose une API privée sur le port TCP 8098.
+Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
+
+L’application 1.7.45-alpha utilise les profils FDM 0,4 mm exacts exposés par le serveur. Elle vérifie la machine avant l’envoi du modèle, propose ses qualités et filaments compatibles, et refuse un résultat d’un autre modèle. L’ancien serveur Kobra X reste utilisable uniquement lorsqu’il confirme explicitement ce profil. Pour Kobra 4/les autres modèles, reconstruire ou mettre à jour l’add-on 0.6.11 (la mise à jour de l’APK seule ne modifie pas le Raspberry Pi). Les imprimantes résine et les modèles sans preset exact validé ne sont pas tranchés par OrcaSlicer ; aucun envoi automatique de G-code n’est ajouté.
 
 > **Important :** le bouton ouvre la boîte de dialogue officielle d'ajout de dépôt Home Assistant. Le dépôt GitHub est public et peut être ajouté à la boutique Home Assistant. Si l'add-on reste installé localement depuis `/addons/kobra_slicer`, Home Assistant ne suit toutefois pas ses commits comme une installation issue de la boutique.
 
@@ -25,7 +27,7 @@ L’option `ha_api_url` accepte une URL HTTP(S) de confiance vers votre instance
 
 Les fichiers persistants sont conservés dans `/share/kobra_slicer`. Les tâches de tranchage inactives sont automatiquement supprimées après 14 jours sans accès ; consulter, trancher ou télécharger une tâche renouvelle ce délai. Cela évite l'accumulation indéfinie de modèles et de G-code sur le stockage du Raspberry Pi.
 
-L'application Android peut enregistrer jusqu'à 12 profils de connexion chiffrés. Pour plusieurs imprimantes, chaque profil doit pointer vers le service slicer approprié et un jeton valide pour l’instance Home Assistant correspondante. Le champ `printer_host` est réservé à une future télémétrie sécurisée ; il reste facultatif et n'est pas utilisé tant que les endpoints LAN Anycubic sont désactivés. Le module actuel ne gère qu'une instance d'add-on par imprimante.
+L'application Android peut enregistrer jusqu'à 12 profils de connexion chiffrés. Pour plusieurs imprimantes, chaque profil doit pointer vers le service slicer approprié et un jeton valide pour l’instance Home Assistant correspondante. Le champ `printer_host` est réservé à une future télémétrie sécurisée ; il reste facultatif et n'est pas utilisé tant que les endpoints LAN Anycubic sont désactivés. Une instance de l’add-on 0.6.11 peut préparer les fichiers de plusieurs modèles FDM associés au même Home Assistant ; chaque requête de tranchage confirme son modèle. L’envoi physique du G-code reste une fonction indépendante, soumise à ses contrôles existants.
 
 ## Certificat client Anycubic — préparation facultative
 
@@ -42,11 +44,12 @@ Le script ne déclenche aucune action sur l'imprimante. Ne jamais publier ni par
 ## API
 
 - `GET /health` : disponibilité du moteur, état des profils, version de l'add-on et état de l'auto-updater (sans authentification). Aucun identifiant GitHub ni SHA privé n'est exposé.
-- `GET /api/profiles` : profils de couche et filaments disponibles (Bearer requis).
+- `GET /api/machines` : machines 0,4 mm installées et compatibles (Bearer requis).
+- `GET /api/profiles?machine=Anycubic%20Kobra%204%200.4%20nozzle` : profils exacts, machine confirmée, qualité et filament par défaut (Bearer requis). Sans paramètre, compatibilité Kobra X historique uniquement.
 - `GET /api/printer/status` : volontairement désactivé (HTTP 503). Le bootstrap des identifiants MQTT utilise actuellement HTTP non chiffré ; la présence d'un certificat MQTT ne protège pas cet échange initial. Aucun identifiant n'est demandé à l'imprimante.
 - `GET /api/printer/identify` : volontairement désactivé (HTTP 503). L'endpoint Anycubic `/info` transmet un jeton LAN tournant en HTTP non chiffré ; aucune requête n'est donc envoyée tant qu'un mécanisme de bootstrap authentifié/chiffré n'a pas été vérifié.
 - `POST /api/models` : import multipart STL/3MF non vide (Bearer requis). Les fichiers vides reçoivent HTTP 422.
-- `POST /api/jobs/{id}/slice` : tranchage (Bearer requis). `plate=0` demande à OrcaSlicer de trancher tous les plateaux du projet 3MF ; une valeur positive cible un plateau précis.
+- `POST /api/jobs/{id}/slice` : tranchage (Bearer requis), fournir le champ JSON `machine` avec le nom exact reçu de `/api/profiles`. Le serveur refuse les profils incompatibles et vérifie les métadonnées des G-code obtenus. `plate=0` demande à OrcaSlicer de trancher tous les plateaux du projet 3MF ; une valeur positive cible un plateau précis.
 - `GET /api/jobs/{id}` : état, statistiques et liste des G-code par plateau (Bearer requis).
 - `GET /api/jobs/{id}/gcode?plate={n}` : téléchargement du G-code du plateau `n` (Bearer requis). Sans paramètre, conserve la compatibilité et renvoie le premier G-code.
 

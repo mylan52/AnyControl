@@ -693,7 +693,8 @@ class PrinterMonitorService : Service() {
                 PrinterHistory.recordSample(prefs, progress, nozzle, bed)
                 checkThermalAlerts(host, token, scope, nozzle, bed, isPrintingNow)
                 if (!isCurrentMonitorScope(scope)) return@thread
-                val summary = "État : $current" + (progress?.let { " · $it %" } ?: " · progression indisponible")
+                val summary = PrinterDashboardPresentation.monitorSummary(current, progress,
+                    english = resources.configuration.locales[0].language.equals("en", true))
                 KobraStatusWidget.updateWidgets(this, summary, progressDisplay)
                 updateForeground(summary)
             } catch (e: Exception) {

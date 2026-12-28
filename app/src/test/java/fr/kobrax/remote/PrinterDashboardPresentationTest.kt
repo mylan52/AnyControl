@@ -68,6 +68,18 @@ class PrinterDashboardPresentationTest {
         assertEquals("Plateau : 0 °C", PrinterDashboardPresentation.render(mapOf("Plateau" to "0")).text)
     }
 
+    @Test fun persistentNotificationUsesTranslatedStateAndSuppressesIdleProgress() {
+        for (state in listOf("idle", "IDLE", "ready", "standby")) {
+            assertEquals("État : Au repos", PrinterDashboardPresentation.monitorSummary(state, 0))
+            assertEquals("État : Au repos", PrinterDashboardPresentation.monitorSummary(state, null))
+        }
+        assertEquals("État : Impression en cours · 42 %", PrinterDashboardPresentation.monitorSummary("printing", 42))
+        assertEquals("État : En pause · 18 %", PrinterDashboardPresentation.monitorSummary("paused", 18))
+        assertEquals("État : Indisponible", PrinterDashboardPresentation.monitorSummary("unavailable", 0))
+        assertEquals("État : Impression en cours · progression indisponible", PrinterDashboardPresentation.monitorSummary("printing", -1))
+        assertEquals("Status : Idle", PrinterDashboardPresentation.monitorSummary("idle", 0, true))
+    }
+
     @Test fun unknownAndFaultStateRemainExplicit() {
         assertEquals("Erreur", PrinterDashboardPresentation.stateLabel("error"))
         assertEquals("Non vérifié", PrinterDashboardPresentation.stateLabel("unknown"))

@@ -1,5 +1,6 @@
 """API regression coverage with synthetic data; never contacts a real printer or HA."""
 import io
+import json
 import subprocess
 import stat
 import os
@@ -155,11 +156,16 @@ class SliceLifecycleTests(unittest.TestCase):
             folder.mkdir()
         orca = root / "orca-fixture"
         orca.touch()
-        (machine / (main.MACHINE + ".json")).write_text("{}")
+        (machine / (main.MACHINE + ".json")).write_text(json.dumps({
+            "name": main.MACHINE, "printer_model": "Anycubic Kobra X", "type": "machine",
+            "instantiation": "true", "nozzle_diameter": ["0.4"],
+        }))
         self.process_file = process / main.PROCESS_PRESETS["0.20mm Standard"]
         self.filament_file = filament / main.FILAMENT_PRESETS["Anycubic PLA"]
-        self.process_file.write_text('{"outer_wall_speed":"100"}')
-        self.filament_file.write_text('{"nozzle_temperature":["215"]}')
+        self.process_file.write_text(json.dumps({"name": "0.20mm Standard @Anycubic Kobra X",
+            "type": "process", "instantiation": "true", "compatible_printers": [main.MACHINE], "outer_wall_speed": "100"}))
+        self.filament_file.write_text(json.dumps({"name": "Anycubic PLA @Anycubic Kobra X",
+            "type": "filament", "instantiation": "true", "compatible_printers": [main.MACHINE], "nozzle_temperature": ["215"]}))
         self.job_id = "0123456789abcdef"
         self.job = jobs / self.job_id
         self.job.mkdir()
@@ -175,11 +181,17 @@ class SliceLifecycleTests(unittest.TestCase):
         auth.start()
         self.addCleanup(auth.stop)
 
+    @staticmethod
+    def gcode_fixture(content):
+        if not content:
+            return content
+        return content + (f"\n; printer_model = Anycubic Kobra X\n; printer_settings_id = {main.MACHINE}\n; nozzle_diameter = 0.4\n; print_settings_id = 0.20mm Standard @Anycubic Kobra X\n; filament_settings_id = Anycubic PLA @Anycubic Kobra X\n").encode()
+
     def simulate(self, files):
         def fake_engine(command, **kwargs):
             output = Path(command[command.index("--outputdir") + 1])
             for name, content in files.items():
-                (output / name).write_bytes(content)
+                (output / name).write_bytes(self.gcode_fixture(content))
             return subprocess.CompletedProcess(command, 0, stdout="fixture success", stderr="")
         return fake_engine
 
@@ -211,7 +223,7 @@ class SliceLifecycleTests(unittest.TestCase):
         with TestClient(main.app) as client:
             response = client.get(f"/api/jobs/{self.job_id}/gcode?plate=10", headers=AUTH)
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.content, outputs["plate_10.gcode"])
+            self.assertEqual(response.content, self.gcode_fixture(outputs["plate_10.gcode"]))
 
     def test_arrangement_and_selected_plate_are_passed_to_engine(self):
         def engine(command, **kwargs):
@@ -226,7 +238,7 @@ class SliceLifecycleTests(unittest.TestCase):
         self.assertEqual(result["gcodes"][0]["plate"], 2)
         with TestClient(main.app) as client:
             response = client.get(f"/api/jobs/{self.job_id}/gcode?plate=2", headers=AUTH)
-            self.assertEqual(response.content, b"; selected plate")
+            self.assertEqual(response.content, self.gcode_fixture(b"; selected plate"))
             self.assertEqual(client.get(f"/api/jobs/{self.job_id}/gcode?plate=1", headers=AUTH).status_code, 404)
 
     def test_wrong_plate_output_is_not_accepted(self):

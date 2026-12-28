@@ -24,6 +24,7 @@ from fastapi import FastAPI, UploadFile, File, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from printer_lan import PrinterLanError, monitor
+import slicer_profiles
 
 ROOT = Path(os.environ.get("KOBRA_DATA_DIR", "/share/kobra_slicer"))
 JOBS = ROOT / "jobs"
@@ -52,7 +53,7 @@ ACTIVE_JOBS_LOCK = threading.Lock()
 ACTIVE_JOBS = set()
 JOB_RETENTION_SECONDS = 14 * 24 * 60 * 60
 
-MACHINE = "Anycubic Kobra X 0.4 nozzle"
+MACHINE = slicer_profiles.LEGACY_MACHINE
 PROCESS_PRESETS = {
     "0.08mm Standard": "0.08mm Standard @Anycubic Kobra X 0.4 nozzle.json",
     "0.12mm High Quality": "0.12mm High Quality @Anycubic Kobra X 0.4 nozzle.json",
@@ -215,11 +216,16 @@ def prepare_slice_output(folder: Path) -> Path:
     return output_dir
 
 
+def machine_presets(machine=MACHINE):
+    return slicer_profiles.resolve(machine, MACHINE_DIR, PROCESS_DIR, FILAMENT_DIR)
+
+
 def profile_status():
+    presets = machine_presets()
     return {
-        "machine": (MACHINE_DIR / (MACHINE + ".json")).is_file(),
-        "process_count": sum((PROCESS_DIR / f).is_file() for f in PROCESS_PRESETS.values()),
-        "filament_count": sum((FILAMENT_DIR / f).is_file() for f in FILAMENT_PRESETS.values()),
+        "machine": presets is not None,
+        "process_count": len(presets.processes) if presets else 0,
+        "filament_count": len(presets.filaments) if presets else 0,
         "engine": ORCA.is_file(),
     }
 
@@ -261,7 +267,7 @@ def health():
         "updated_at": None,
         "machine_profile": MACHINE,
         "profile_status": status,
-        "capabilities": {"arrangement_option": True, "selective_plate": True},
+        "capabilities": {"arrangement_option": True, "selective_plate": True, "machine_selection": True},
     }
 
 
@@ -507,17 +513,38 @@ async def install_printer_certificate(request: Request, authorization: Optional[
 
 
 @app.get("/api/profiles")
-def profiles(authorization: Optional[str] = Header(None)):
+def profiles(machine: str = MACHINE, authorization: Optional[str] = Header(None)):
     authorize(authorization)
-    status = profile_status()
-    if not status["machine"]:
-        raise HTTPException(503, "Profil machine Kobra X absent de l'image.")
+    if machine not in slicer_profiles.MACHINES:
+        raise HTTPException(400, "Modèle ou buse non pris en charge par le slicer FDM.")
+    presets = machine_presets(machine)
+    if not presets or not presets.ready or not ORCA.is_file():
+        raise HTTPException(503, f"Profils de tranchage exacts indisponibles pour {machine}.")
     return {
-        "machine": MACHINE,
-        "processes": [name for name, file in PROCESS_PRESETS.items() if (PROCESS_DIR / file).is_file()],
-        "filaments": [name for name, file in FILAMENT_PRESETS.items() if (FILAMENT_DIR / file).is_file()],
-        "status": status,
+        "machine": presets.machine,
+        "machine_model": presets.model,
+        "nozzle": "0.4",
+        "machine_selection": True,
+        "processes": list(presets.processes),
+        "filaments": list(presets.filaments),
+        "default_process": presets.default_process,
+        "default_filament": presets.default_filament,
+        "status": {"machine": True, "engine": True, "process_count": len(presets.processes),
+                   "filament_count": len(presets.filaments)},
     }
+
+
+@app.get("/api/machines")
+def machines(authorization: Optional[str] = Header(None)):
+    authorize(authorization)
+    available = []
+    if ORCA.is_file():
+        for machine, model in slicer_profiles.MACHINES.items():
+            presets = machine_presets(machine)
+            if presets and presets.ready:
+                available.append({"machine": machine, "model": model, "nozzle": "0.4",
+                                  "process_count": len(presets.processes), "filament_count": len(presets.filaments)})
+    return {"machine_selection": True, "machines": available}
 
 
 @app.post("/api/models")
@@ -555,14 +582,12 @@ async def upload_model(file: UploadFile = File(...), authorization: Optional[str
 def slice_model(job_id: str, options: dict, authorization: Optional[str] = Header(None)):
     authorize(authorization)
     folder = job_folder(job_id)
-    status = profile_status()
-    if not status["engine"] or not status["machine"]:
-        raise HTTPException(503, f"Moteur/profil machine indisponible : {status}")
+    machine = options.get("machine", MACHINE)
+    if not isinstance(machine, str) or machine not in slicer_profiles.MACHINES:
+        raise HTTPException(400, "Modèle ou buse non pris en charge par le slicer FDM.")
     for key in ("process", "filament", "infill_pattern", "support_type", "support_style"):
         if key in options and not isinstance(options[key], str):
             raise HTTPException(400, f"Le paramètre « {key} » doit être une chaîne de caractères.")
-    process_name = options.get("process", "0.20mm Standard")
-    filament_name = options.get("filament", "Anycubic PLA")
     layer_height = options.get("layer_height")
     infill_pattern = options.get("infill_pattern", "gyroid")
     speed_percent = options.get("speed_percent", 100)
@@ -601,10 +626,6 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
         raise HTTPException(400, "Style de support invalide.")
     if not 0 <= support_angle <= 90 or not math.isfinite(support_spacing) or not 0.5 <= support_spacing <= 10:
         raise HTTPException(400, "Angle ou espacement des supports invalide.")
-    if process_name not in PROCESS_PRESETS or not (PROCESS_DIR / PROCESS_PRESETS[process_name]).is_file():
-        raise HTTPException(400, "Profil de qualité indisponible.")
-    if filament_name not in FILAMENT_PRESETS or not (FILAMENT_DIR / FILAMENT_PRESETS[filament_name]).is_file():
-        raise HTTPException(400, "Profil filament indisponible.")
     if not 0 <= infill <= 100 or not 0 <= plate <= 99:
         raise HTTPException(400, "Paramètres de tranchage invalides.")
     if layer_height is not None and (isinstance(layer_height, bool) or not isinstance(layer_height, (int, float)) or not 0.05 <= float(layer_height) <= 0.4):
@@ -617,8 +638,20 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
         raise HTTPException(400, "Facteur de vitesse invalide (50 à 200 %).")
     if nozzle_temperature is not None and (isinstance(nozzle_temperature, bool) or not isinstance(nozzle_temperature, int) or not 180 <= nozzle_temperature <= 280):
         raise HTTPException(400, "Température de buse invalide (180 à 280 °C).")
-    if bed_temperature is not None and (isinstance(bed_temperature, bool) or not isinstance(bed_temperature, int) or not 0 <= bed_temperature <= 120):
-        raise HTTPException(400, "Température de plateau invalide (0 à 120 °C).")
+    # Manufacturer specifies a 100 °C maximum hotbed for Kobra X and Kobra 4.
+    bed_limit = 100 if machine in ("Anycubic Kobra X 0.4 nozzle", "Anycubic Kobra 4 0.4 nozzle") else 120
+    if bed_temperature is not None and (isinstance(bed_temperature, bool) or not isinstance(bed_temperature, int) or not 0 <= bed_temperature <= bed_limit):
+        raise HTTPException(400, f"Température de plateau invalide (0 à {bed_limit} °C).")
+
+    presets = machine_presets(machine)
+    if not presets or not presets.ready or not ORCA.is_file():
+        raise HTTPException(503, f"Profils de qualité, filament ou moteur indisponibles pour {machine}.")
+    process_name = options.get("process", presets.default_process)
+    filament_name = options.get("filament", presets.default_filament)
+    if process_name not in presets.processes:
+        raise HTTPException(400, f"Profil de qualité indisponible pour {machine}.")
+    if filament_name not in presets.filaments:
+        raise HTTPException(400, f"Profil filament indisponible pour {machine}.")
 
     models = [p for p in folder.iterdir() if p.suffix.lower() in (".stl", ".3mf")]
     if len(models) != 1 or models[0].is_symlink() or not models[0].is_file():
@@ -629,18 +662,17 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
     with slice_guard(job_id):
         output_dir = folder / "output"
         write_job_metadata(folder, {
-            "id": job_id, "status": "slicing", "process": process_name, "filament": filament_name
+            "id": job_id, "status": "slicing", "machine": machine,
+            "process": process_name, "filament": filament_name
         })
-        machine_file = MACHINE_DIR / (MACHINE + ".json")
-        process_file = PROCESS_DIR / PROCESS_PRESETS[process_name]
-        filament_file = FILAMENT_DIR / FILAMENT_PRESETS[filament_name]
+        # Freeze the official settings, resolving inherited defaults locally.
+        # Extra per-job overrides never mutate the shared profile bundle.
+        machine_file = folder / "slice-machine.json"
+        process_file = folder / "slice-process.json"
+        filament_file = folder / "slice-filament.json"
         data_dir = CONFIG / "orca-user"
-
-        # Keep both bundle presets consistent and restore their original bytes after every run.
         process_settings = {}
         filament_settings = {}
-        original_process_settings = None
-        original_filament_settings = None
 
         command = [
             "xvfb-run", "-a", str(ORCA), str(models[0]),
@@ -666,10 +698,13 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
             with SLICE_LOCK:
                 try:
                     output_dir = prepare_slice_output(folder)
-                    original_process_settings = process_file.read_bytes()
-                    original_filament_settings = filament_file.read_bytes()
-                    process_settings = json.loads(original_process_settings)
-                    filament_settings = json.loads(original_filament_settings)
+                    machine_settings = slicer_profiles.prepared_machine(presets.machine_file)
+                    process_settings = slicer_profiles.flatten_preset(presets.processes[process_name])
+                    filament_settings = slicer_profiles.prepared_filament(presets.filaments[filament_name])
+                    if machine in ("Anycubic Kobra X 0.4 nozzle", "Anycubic Kobra 4 0.4 nozzle"):
+                        # Both target machines ship with textured PEI. Preserve any
+                        # user's explicit bed temperature override below.
+                        process_settings["curr_bed_type"] = "Textured PEI Plate"
                     process_settings.update({
                         "sparse_infill_pattern": infill_pattern,
                         "wall_loops": str(wall_loops),
@@ -707,16 +742,13 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
                         for key in bed_keys:
                             if key in filament_settings:
                                 filament_settings[key] = [str(bed_temperature)]
+                    machine_file.write_text(json.dumps(machine_settings))
                     process_file.write_text(json.dumps(process_settings))
                     filament_file.write_text(json.dumps(filament_settings))
                     result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
                 finally:
-                    try:
-                        if original_process_settings is not None:
-                            process_file.write_bytes(original_process_settings)
-                    finally:
-                        if original_filament_settings is not None:
-                            filament_file.write_bytes(original_filament_settings)
+                    for temporary in (machine_file, process_file, filament_file):
+                        temporary.unlink(missing_ok=True)
         except subprocess.TimeoutExpired:
             write_job_metadata(folder, {"id": job_id, "status": "error", "error": "timeout"})
             raise HTTPException(504, "Tranchage interrompu après 30 minutes.")
@@ -760,6 +792,11 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
         if plate and seen_plates != {plate}:
             write_job_metadata(folder, {"id": job_id, "status": "error", "error": "unexpected_plate"})
             raise HTTPException(500, "OrcaSlicer n’a pas produit exclusivement le plateau demandé.")
+        if any(not slicer_profiles.gcode_matches_selection(
+                path, machine, presets.model, process_settings["name"], filament_settings["name"])
+                for path in gcode_files):
+            write_job_metadata(folder, {"id": job_id, "status": "error", "error": "profile_mismatch"})
+            raise HTTPException(500, "Le G-code ne confirme pas le modèle, la buse ou les profils demandés. Un projet 3MF multicolore peut intégrer des réglages différents.")
         gcode = gcode_files[0]
         stats = {}
         stats_file = next(iter(output_dir.glob("*statistics*.json")), None)
@@ -773,7 +810,9 @@ def slice_model(job_id: str, options: dict, authorization: Optional[str] = Heade
             "gcode": gcode.name, "size": gcode.stat().st_size,
             "gcodes": gcodes, "plate_count": len(gcodes),
             "requested_plate": plate, "arrange": arrange,
+            "machine": machine, "machine_model": presets.model, "nozzle": "0.4",
             "process": process_name, "filament": filament_name,
+            "process_preset": process_settings["name"], "filament_preset": filament_settings["name"],
             "infill": infill, "layer_height": layer_height, "infill_pattern": infill_pattern,
             "wall_loops": wall_loops, "top_shell_layers": top_layers, "bottom_shell_layers": bottom_layers,
             "speed_percent": speed_percent,
