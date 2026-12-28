@@ -3606,6 +3606,7 @@ class MainActivity : Activity() {
         }
         if (isKobraXPrinterSelected()) scanAceSlotsAndPrompt()
         enrichActiveProfileIfNeeded()
+        auditCentralBindings()
         refreshAceTileAccessories()
         aceScanHandler.removeCallbacks(aceScanTicker)
         aceScanHandler.postDelayed(aceScanTicker, 30_000L)
@@ -4188,7 +4189,7 @@ class MainActivity : Activity() {
                         statusText.setTextColor(Color.WHITE)
                         progress.progress = values["Progression"]?.toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: 0
                         val presentation = PrinterDashboardPresentation.render(values, english = appLanguage == "en", temperatureUnits = temperatureUnits)
-                        statusText.text = if (values.isEmpty()) "Home Assistant est connecté. Associe cette imprimante au registre depuis les réglages de sa tuile." else presentation.text
+                        statusText.text = if (values.isEmpty()) pendingBindingCaption(activePrinterProfile()) else presentation.text
                         progress.visibility = if (available && presentation.showProgress) View.VISIBLE else View.GONE
                         if (available) {
                             if (!monitorActive) PrinterHistory.recordSample(prefs,
@@ -4922,29 +4923,67 @@ class MainActivity : Activity() {
     private val auditingCentralBindings = java.util.concurrent.atomic.AtomicBoolean(false)
     private var lastBindingAuditAt = 0L
     private var lastBindingAuditEpoch = ""
+    private var lastBindingAuditProfiles = ""
+    private var automaticBindingStates: Map<String, AutomaticPrinterBinding.State> = emptyMap()
 
-    /** Revalidate saved associations without binding a new device by name. */
+    private fun pendingBindingCaption(profile: JSONObject?): String {
+        if (profile == null) return maintenanceText("Ajoute une imprimante.", "Add a printer.")
+        if (bindingConfirmed(profile)) return maintenanceText("Entités indisponibles pour le moment.", "Entities currently unavailable.")
+        return when (automaticBindingStates[profile.optString("name")]) {
+            AutomaticPrinterBinding.State.AMBIGUOUS -> maintenanceText(
+                "Plusieurs associations possibles. Choisis l’appareil via les réglages de la tuile.",
+                "Several associations are possible. Choose the device in the tile settings.")
+            AutomaticPrinterBinding.State.WAITING -> maintenanceText(
+                "En attente de l’appareil Home Assistant. Nouvelle détection automatique.",
+                "Waiting for the Home Assistant device. Automatic detection will retry.")
+            AutomaticPrinterBinding.State.MISSING_ENTITIES -> maintenanceText(
+                "En attente des entités de l’imprimante. Nouvelle détection automatique.",
+                "Waiting for printer entities. Automatic detection will retry.")
+            else -> if (profile.optString("ha_device_id").isNotBlank()) maintenanceText(
+                "Association enregistrée à vérifier. Détection manuelle disponible dans la tuile.",
+                "Saved association needs verification. Manual detection is available in the tile.")
+            else maintenanceText("Détection automatique des entités en cours…",
+                "Automatically detecting entities…")
+        }
+    }
+
+    /** Automatically associate pending profiles and revalidate saved mappings using one registry snapshot. */
     private fun auditCentralBindings() {
         val epoch = centralEpoch()
         val credentials = runCatching { centralCredentials() }.getOrNull() ?: return
         val snapshot = readPrinterProfiles()
         val savedAssociations = (0 until snapshot.length()).mapNotNull { snapshot.optJSONObject(it) }
             .filter { it.optString("ha_device_id").isNotBlank() && it.optJSONObject("entities") != null }
-        if (savedAssociations.isEmpty() || isOfflineMode() || epoch.isBlank()) return
+        val hasPending = (0 until snapshot.length()).mapNotNull { snapshot.optJSONObject(it) }.any {
+            it.optBoolean("isolated_entities") && it.optString("ha_device_id").isBlank() &&
+                (it.optJSONObject("entities")?.length() ?: 0) == 0
+        }
+        if ((!hasPending && savedAssociations.isEmpty()) || isOfflineMode() || epoch.isBlank() ||
+            isFinishing || isDestroyed || tileSelection.isPending) return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (lastBindingAuditEpoch == epoch && now - lastBindingAuditAt < 15_000L) return
+        if (lastBindingAuditEpoch == epoch && lastBindingAuditProfiles == snapshot.toString() &&
+            now - lastBindingAuditAt < 15_000L) return
         if (!auditingCentralBindings.compareAndSet(false, true)) return
-        lastBindingAuditEpoch = epoch; lastBindingAuditAt = now
+        lastBindingAuditEpoch = epoch; lastBindingAuditAt = now; lastBindingAuditProfiles = snapshot.toString()
         thread {
             try {
                 val registry = HomeAssistantRegistry.read(http, credentials.base, credentials.token)
                 runOnUiThread {
-                    if (isFinishing || isDestroyed || isOfflineMode() || centralEpoch() != epoch ||
+                    if (isFinishing || isDestroyed || isOfflineMode() || tileSelection.isPending || centralEpoch() != epoch ||
                         runCatching { centralCredentials() }.getOrNull() != credentials ||
                         readPrinterProfiles().toString() != snapshot.toString()) return@runOnUiThread
                     val profiles = readPrinterProfiles()
+                    val automatic = AutomaticPrinterBinding.plan(profiles, registry, epoch)
+                    automaticBindingStates = automatic.states
                     var changed = false
                     val items = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+                    for (profile in items) {
+                        val association = automatic.bindings[profile.optString("name")] ?: continue
+                        profile.put("ha_device_id", association.optString("ha_device_id"))
+                            .put("entities", association.optJSONObject("entities"))
+                            .put("isolated_entities", true).put(CentralHaProfiles.BINDING_EPOCH, epoch)
+                        changed = true
+                    }
                     // Recompute optional camera/light mappings from the current registry.
                     // Late-created entities need no model rename, restart or manual configuration.
                     val proposed = items.associateWith { original ->
@@ -4954,10 +4993,25 @@ class MainActivity : Activity() {
                         val old = original.optJSONObject("entities")
                         if (model != null && device != null && old != null && CentralHaProfiles.deviceEligible(device, model.name)) {
                             val previous = old.keys().asSequence().associateWith { old.optString(it) }
-                            val plan = CameraAccessoryDiscovery.plan(device, registry.entities, previous)
+                            val reserved = items.filter { it !== original }.flatMap { other ->
+                                other.optJSONObject("entities")?.let { obj -> obj.keys().asSequence().map { obj.optString(it) }.toList() }.orEmpty()
+                            }.toSet()
+                            val unique = registry.entities.groupBy { it.id }.values.filter { it.size == 1 }.map { it.single() }
+                            val plan = CameraAccessoryDiscovery.plan(device, unique, previous, reserved)
                             val mapped = JSONObject(old.toString())
+                            // Fill only absent, unambiguous non-camera roles on an already verified device.
+                            // Existing manual mappings remain untouched.
+                            if (CentralHaProfiles.verified(original, model.name, registry)) {
+                                val found = PrinterEntityDiscovery.match(device.id, unique.filter { it.platform == "anycubic" }, reserved)
+                                found.entities.filterKeys { it !in CameraAccessoryDiscovery.roles }.forEach { (role, id) ->
+                                    if (!mapped.has(role) && id !in mapped.keys().asSequence().map { mapped.optString(it) }.toSet())
+                                        mapped.put(role, id)
+                                }
+                            }
                             CameraAccessoryDiscovery.roles.forEach { mapped.remove(it) }
-                            plan.selected.forEach { (role, id) -> mapped.put(role, id) }
+                            plan.selected.forEach { (role, id) ->
+                                if (id !in mapped.keys().asSequence().map { mapped.optString(it) }.toSet()) mapped.put(role, id)
+                            }
                             next.put("entities", mapped)
                         }
                         next
@@ -5001,11 +5055,21 @@ class MainActivity : Activity() {
                         latestRefresh.invalidate()
                         updatePrinterConnection(false)
                         buildUi(animateTransitions = false, requestedPage = displayedPage)
+                        refreshAceTileAccessories(force = true)
                         refresh(force = true)
+                    } else if (!bindingConfirmed(activePrinterProfile()) && ::statusText.isInitialized &&
+                        activePrinterProfile()?.optString("name")?.let { it in automatic.states } == true) {
+                        statusText.text = pendingBindingCaption(activePrinterProfile())
                     }
                 }
-            } catch (_: Exception) { /* Leave every uncertain association pending. */ }
-            finally { auditingCentralBindings.set(false) }
+            } catch (_: Exception) { /* Leave every uncertain association pending; ticker retries. */ }
+            finally { runOnUiThread {
+                auditingCentralBindings.set(false)
+                // An add/edit or account change during an in-flight read must not wait a full retry period.
+                if (sliceChoiceForeground && !isFinishing && !isDestroyed &&
+                    (centralEpoch() != epoch || readPrinterProfiles().toString() != snapshot.toString()))
+                    auditCentralBindings()
+            } }
         }
     }
 
@@ -5059,9 +5123,9 @@ class MainActivity : Activity() {
                     }
                     val others = readPrinterProfiles()
                     val claims = (0 until others.length()).mapNotNull { others.optJSONObject(it) }
-                        .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }
+                        .filter { it.optString("name") != profile.optString("name") }
                     val claimedIds = (0 until others.length()).mapNotNull { others.optJSONObject(it) }
-                        .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }.map { it.optString("ha_device_id") }
+                        .filter { it.optString("name") != profile.optString("name") }.map { it.optString("ha_device_id") }
                         .filter { it.isNotBlank() }.toSet()
                     val reserved = claims.flatMap { other ->
                         val values = other.optJSONObject("entities")
@@ -5078,7 +5142,7 @@ class MainActivity : Activity() {
                         if (!sameAccount() || currentProfileFor(profile) == null) { message("Profil modifié : relance la détection."); return }
                         val all = readPrinterProfiles()
                         val duplicate = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.any {
-                            it.optString("name") != profile.optString("name") && bindingConfirmed(it) &&
+                            it.optString("name") != profile.optString("name") &&
                                 it.optString("ha_device_id") == device.id
                         }
                         if (duplicate) { message("Cet appareil est déjà associé à un autre profil."); return }
@@ -5101,7 +5165,7 @@ class MainActivity : Activity() {
                             { sameAccount() && currentProfileFor(profile) != null }) { selected ->
                             val current = readPrinterProfiles()
                             val otherProfiles = (0 until current.length()).mapNotNull { current.optJSONObject(it) }
-                                .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }
+                                .filter { it.optString("name") != profile.optString("name") }
                             val latestClaims = otherProfiles.map { it.optString("ha_device_id") }.filter { it.isNotBlank() }.toSet()
                             val latestReserved = otherProfiles.flatMap { other ->
                                 other.optJSONObject("entities")?.let { obj -> obj.keys().asSequence().map { obj.optString(it) }.toList() }.orEmpty()
@@ -5441,8 +5505,10 @@ class MainActivity : Activity() {
         buildUi(animateTransitions = !fromTile, requestedPage = if (fromTile) "Accueil" else null)
         refresh(force = true)
         message(if (bindingConfirmed(profile)) "Imprimante « $selectedName » sélectionnée."
-            else "Imprimante « $selectedName » sélectionnée. Association Home Assistant à vérifier.")
+            else maintenanceText("Imprimante « $selectedName » sélectionnée. Détection automatique en cours.",
+                "Printer « $selectedName » selected. Automatic detection in progress."))
         if (bindingConfirmed(profile)) enrichActiveProfileIfNeeded()
+        else auditCentralBindings()
         return true
     }
 
@@ -5550,6 +5616,7 @@ class MainActivity : Activity() {
     private val aceScanTicker = object : Runnable {
         override fun run() {
             if (!sliceChoiceForeground || isFinishing || isDestroyed) return
+            auditCentralBindings()
             refreshAceTileAccessories()
             aceScanHandler.postDelayed(this, 30_000L)
         }
@@ -6284,9 +6351,7 @@ class MainActivity : Activity() {
                     refreshAceTileAccessories(force = true)
                 }
                 val updated = updatedProfile
-                if (updated != null && model.id.endsWith("_combo") && updated.optString("ha_device_id").isBlank()) {
-                    discoverProfileEntities(updated)
-                }
+                if (updated != null && !bindingConfirmed(updated)) auditCentralBindings()
             }
         }
         dialog.show()
@@ -6355,6 +6420,7 @@ class MainActivity : Activity() {
                     }
                 }
                 val profile = JSONObject()
+                    .put("local_profile_id", java.util.UUID.randomUUID().toString())
                     .put("name", name)
                     .put("model_id", model.id)
                     .put("model_name", model.name)
@@ -6365,7 +6431,6 @@ class MainActivity : Activity() {
                 prefs.edit().putString("printer_profiles", current.toString()).apply()
                 addDialog.dismiss()
                 activatePrinterProfile(profile)
-                discoverProfileEntities(profile)
             }
         }
         addDialog.show()
@@ -6416,7 +6481,7 @@ class MainActivity : Activity() {
         fun currentConfiguration(name: String): JSONObject? {
             if (name.isBlank()) { message("Donne un nom à cette imprimante."); return null }
             val inferredModel = AnycubicPrinterCatalog.infer(name)
-            return JSONObject().put("name", name.trim().take(40))
+            return JSONObject().put("local_profile_id", java.util.UUID.randomUUID().toString()).put("name", name.trim().take(40))
                 .put("model_id", inferredModel?.id ?: "custom_fdm")
                 .put("model_name", inferredModel?.name ?: "Anycubic (modèle personnalisé)")
                 .put("printer_type", inferredModel?.technology ?: "fdm")
@@ -6466,11 +6531,12 @@ class MainActivity : Activity() {
                         if (newName.isBlank() || profileNames(readProfiles()).any { it.equals(newName, true) }) {
                             message("Choisis un nouveau nom unique pour le profil dupliqué.")
                         } else {
-                            val duplicate = JSONObject(selected.toString()).put("name", newName).put("isolated_entities", true).apply { remove("entities"); remove("ha_device_id"); remove(CentralHaProfiles.BINDING_EPOCH) }
+                            val duplicate = JSONObject(selected.toString()).put("name", newName).put("local_profile_id", java.util.UUID.randomUUID().toString()).put("isolated_entities", true).apply { remove("entities"); remove("ha_device_id"); remove(CentralHaProfiles.BINDING_EPOCH) }
                             if (persistProfile(duplicate)) {
                                 message("Profil « $newName » créé.")
                                 dialog.dismiss()
-                                discoverProfileEntities(duplicate)
+                                buildUi(animateTransitions = false)
+                                auditCentralBindings()
                             }
                         }
                     }.show()
@@ -6501,7 +6567,6 @@ class MainActivity : Activity() {
                     dialog.dismiss()
                     message("Configuration « ${profile.optString("name")} » enregistrée et activée.")
                     activatePrinterProfile(profile)
-                    discoverProfileEntities(profile)
                 }
             }
             addDialog.show()
