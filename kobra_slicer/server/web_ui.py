@@ -288,6 +288,10 @@ def register(app, backend):
                 data = {**data, "status": "interrupted"}
         return data
 
+    @router.get("/web-api/jobs/{job_id}/print-sequence")
+    def print_sequence(job_id: str):
+        return backend.sequence_data(job_id)
+
     @router.get("/web-api/jobs/{job_id}/filament-slots")
     def filament_slots(job_id: str):
         return backend.filament_slots_data(job_id)

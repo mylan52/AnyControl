@@ -46,3 +46,11 @@ dialog{width:min(640px,calc(100% - 24px));max-height:92vh;border:1px solid var(-
 #gcode-preview-dialog::backdrop{background:#0b1528b8}.gcode-dialog-panel{padding:20px}
 .gcode-preview small{line-height:1.55}.gcode-preview .preview-info{overflow-wrap:anywhere}
 @media(max-width:650px){.gcode-legend{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gcode-preview canvas{height:320px}.gcode-dialog-panel{padding:14px}}
+
+#color-mode-dialog{width:min(500px,calc(100% - 24px));border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:0}
+#color-mode-dialog::backdrop{background:#0b1528b8}
+#color-mode-dialog .actions{margin-top:16px}
+#color-mode-dialog .actions button{flex:1}
+#filament-slots{display:flex;flex-direction:column;gap:8px}
+
+@media(max-width:480px){#color-mode-dialog .actions{flex-direction:column}#color-mode-dialog .actions button{width:100%;min-height:44px}}

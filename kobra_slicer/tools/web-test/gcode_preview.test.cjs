@@ -62,6 +62,7 @@ const visibleCount=async page=>Number((await page.locator("#gcode-preview-info")
   const multi=process.env.WEB_MULTI_SLOT_FIXTURE;
   if(multi){
     await page.locator("#model").setInputFiles(multi);await page.click("#upload");
+    await page.locator("#color-mode-dialog").waitFor({state:"visible"});await page.click("#choose-colors-keep");
     await eventually(()=>page.locator("#confirm-slots").isEnabled());
     await page.check("#confirm-slots");await sliced(page);
     assert(await page.locator("#gcode-color-mode").isEnabled());
