@@ -1,0 +1,60 @@
+name: Validate Any Slicer 0.6.24-alpha ACE discovery
+on:
+  push:
+    branches: [dot/web-ace-0.6.24-alpha]
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r kobra_slicer/requirements.txt httpx==0.28.1
+      - working-directory: kobra_slicer
+        env:
+          KOBRA_DATA_DIR: /tmp/ace-test-data
+          PYTHONPATH: server
+        run: python -m unittest discover -s server
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r kobra_slicer/requirements.txt httpx==0.28.1
+      - working-directory: kobra_slicer
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - working-directory: kobra_slicer
+        env:
+          KOBRA_DATA_DIR: /tmp/ace-web-data
+          KOBRA_ADDON_VERSION: 0.6.24-alpha
+          PYTHONPATH: server
+          TEST_DYNAMIC_ACE: '1'
+          WEB_ARTIFACTS: /tmp/ace-web-results
+        run: |
+          mkdir -p "$WEB_ARTIFACTS"
+          python tools/web-test/ingress_fixture.py >/tmp/ace-fixture.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            curl -fsS http://127.0.0.1:19808/health >/dev/null && break
+            sleep .2
+          done
+          node tools/web-test/ace_overview.test.cjs
+          node --test tools/web-test/transfer.test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ace-web-test
+          path: |
+            /tmp/ace-web-results
+            /tmp/ace-fixture.log

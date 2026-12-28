@@ -9,6 +9,7 @@ import os
 import re
 import threading
 import time
+from collections import Counter
 from datetime import datetime, timezone
 
 from websockets.sync.client import connect
@@ -60,9 +61,149 @@ def _valid_state(row):
     return {**row, "attributes": attributes}
 
 
+# Anycubic Local Control uses <printer serial>_ace<box index> for accessories;
+# negative indices are integrated feeders (not external ACE 2 Pro devices).
+ACE_ID = re.compile(r"(.+)_ace(-?[0-9]{1,6})")
+ACE_SPECS = {
+    "box_temperature": ("sensor", "ace_box_temperature"),
+    "humidity": ("sensor", "ace_humidity"),
+    "drying_remaining": ("sensor", "ace_drying_remaining"),
+    "loaded_slot": ("sensor", "ace_loaded_slot"),
+    "drying": ("switch", "ace_drying"),
+    "auto_feed": ("switch", "ace_auto_feed"),
+}
+for _slot in range(1, 5):
+    ACE_SPECS[f"slot_{_slot}"] = ("sensor", "ace_slot")
+    ACE_SPECS[f"slot_{_slot}_remaining"] = ("sensor", "ace_slot_remaining")
+INVALID = {"", "unknown", "unavailable", "null", "offline", "disconnected", "—"}
+EMPTY = {"empty", "none", "not loaded", "no filament"}
+
+
+def _identity(device):
+    identifiers = device.get("identifiers")
+    if not isinstance(identifiers, list):
+        return None
+    ids = [pair[1] for pair in identifiers if isinstance(pair, list) and len(pair) == 2
+           and pair[0] == "anycubic" and isinstance(pair[1], str)]
+    return ids[0] if len(ids) == 1 else None
+
+
+def _accessory_kind(model, index):
+    name = re.sub(r"[^a-z0-9]+", " ", model.lower()).strip().removeprefix("anycubic ").strip()
+    if index < 0:
+        return "integrated"
+    if name in {"ace pro", "ace 1", "ace 1 pro", "ace1 pro", "40001"}:
+        return "ace_pro"
+    if name in {"ace 2", "ace 2 pro", "ace2", "ace2 pro", "40002"}:
+        return "ace_2_pro"
+    return "unknown"
+
+
+def _accessories(parent_id, serial, parent_offline, devices, by_device, by_state,
+                 device_counts, identity_counts, entity_counts, state_counts):
+    """Match only enabled registry-owned devices and exact integration role IDs.
+    Registry-only placeholders remain explicitly unconfirmed, with no telemetry."""
+    result = []
+    uncertain = 0
+    candidates = []
+    for child in devices:
+        if not isinstance(child, dict) or child.get("via_device_id") != parent_id:
+            continue
+        if _text(child.get("manufacturer")).lower() != "anycubic" or child.get("disabled_by"):
+            continue
+        identity = _identity(child)
+        match = ACE_ID.fullmatch(identity or "")
+        if not match:
+            continue
+        cid = child.get("id")
+        if (match[1] != serial or not isinstance(cid, str) or
+                not re.fullmatch(r"[a-fA-F0-9]{32}", cid) or cid == parent_id or
+                device_counts[cid] != 1 or identity_counts[identity] != 1):
+            uncertain += 1
+            continue
+        candidates.append((int(match[2]), cid, identity, child))
+    box_counts = Counter(c[0] for c in candidates)
+    for index, cid, identity, child in sorted(candidates, key=lambda c: (c[0], c[1])):
+        if box_counts[index] != 1:
+            uncertain += 1
+            continue
+        kind = _accessory_kind(_text(child.get("model")), index)
+        wanted = {identity + "_" + key: key for key in ACE_SPECS}
+        matches = {}
+        for e in by_device.get(cid, []):
+            key = wanted.get(e.get("unique_id")) if isinstance(e.get("unique_id"), str) else None
+            if key is None:
+                continue
+            domain, translation = ACE_SPECS[key]
+            eid = e.get("entity_id")
+            if (isinstance(eid, str) and re.fullmatch(domain + r"\.[a-z0-9_]+", eid)
+                    and e.get("translation_key") in (None, "", translation)
+                    and entity_counts[eid] == 1 and state_counts[eid] == 1):
+                matches.setdefault(key, []).append(eid)
+
+        def row(key):
+            ids = matches.get(key, [])
+            r = _valid_state(by_state.get(ids[0])) if len(ids) == 1 else None
+            if r is None or r["state"].strip().lower() in INVALID:
+                return None
+            return r
+
+        def value(key):
+            r = row(key)
+            return r["state"].strip() if r is not None else None
+
+        def metric(key, unit, low, high):
+            r = row(key)
+            if r is None or r["attributes"].get("unit_of_measurement") != unit:
+                return None
+            return _number(r["state"], low, high)
+
+        # Switch state alone (e.g. default off) does not prove presence.
+        # Empty slots and no active slot are genuine sensor reports.
+        present = not parent_offline and any(row(k) is not None for k, spec in ACE_SPECS.items()
+                                             if spec[0] == "sensor")
+        unit = {"kind": kind, "index": index, "availability": "reported" if present else "unconfirmed",
+                "temperature": None, "humidity": None, "drying": None, "drying_remaining": None,
+                "auto_feed": None, "loaded_slot": None, "slots": []}
+        if present:
+            unit["loaded_slot"] = _text(value("loaded_slot"), 24) or None
+            feed = value("auto_feed")
+            unit["auto_feed"] = {"on": True, "off": False}.get(feed)
+            if kind != "integrated":
+                unit["temperature"] = metric("box_temperature", "°C", -30, 100)
+                unit["humidity"] = metric("humidity", "%", 0, 100)
+                unit["drying"] = {"on": True, "off": False}.get(value("drying"))
+                r = row("drying_remaining")
+                if r:
+                    factor = {"min": 1, "h": 60, "s": 1/60}.get(r["attributes"].get("unit_of_measurement"))
+                    n = _number(r["state"], 0, 100000)
+                    if n is not None and factor is not None:
+                        unit["drying_remaining"] = round(n * factor)
+            for slot in range(1, 5):
+                r = row(f"slot_{slot}")
+                status = "unknown" if r is None else ("empty" if r["state"].strip().lower() in EMPTY else "loaded")
+                spool = {"slot": slot, "status": status, "material": None, "color": None, "remaining": None}
+                if status == "loaded":
+                    attrs = r["attributes"]
+                    material = _text(attrs.get("material"), 64)
+                    if material.lower() not in INVALID | EMPTY:
+                        spool["material"] = material
+                    color = attrs.get("color")
+                    if isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color):
+                        spool["color"] = color
+                    remaining = metric(f"slot_{slot}_remaining", "%", 0, 100)
+                    spool["remaining"] = remaining if remaining is not None else _number(attrs.get("remaining"), 0, 100)
+                unit["slots"].append(spool)
+        result.append(unit)
+    return result, uncertain
+
 def build_snapshot(devices, entities, states):
     if not all(isinstance(v, list) for v in (devices, entities, states)):
         raise OverviewError("Réponse Home Assistant non reconnue.")
+    device_counts = Counter(d["id"] for d in devices if isinstance(d, dict) and isinstance(d.get("id"), str))
+    identity_counts = Counter(_identity(d) for d in devices if isinstance(d, dict))
+    entity_counts = Counter(e["entity_id"] for e in entities if isinstance(e, dict) and isinstance(e.get("entity_id"), str))
+    state_counts = Counter(r["entity_id"] for r in states if isinstance(r, dict) and isinstance(r.get("entity_id"), str))
     by_device = {}
     for entry in entities:
         if isinstance(entry, dict) and entry.get("platform") == "anycubic" and not entry.get("disabled_by"):
@@ -77,7 +218,7 @@ def build_snapshot(devices, entities, states):
         if dev.get("via_device_id") or dev.get("disabled_by"):
             continue
         dev_id = dev.get("id")
-        if not isinstance(dev_id, str) or not re.fullmatch(r"[a-fA-F0-9]{32}", dev_id) or dev_id in seen:
+        if not isinstance(dev_id, str) or not re.fullmatch(r"[a-fA-F0-9]{32}", dev_id) or dev_id in seen or device_counts[dev_id] != 1:
             continue
         identifiers = dev.get("identifiers")
         if not isinstance(identifiers, list):
@@ -88,6 +229,8 @@ def build_snapshot(devices, entities, states):
         if len(serials) != 1:
             continue
         serial = serials[0]
+        if identity_counts[serial] != 1 or ACE_ID.fullmatch(serial):
+            continue
         model = _text(dev.get("model")) or "Anycubic (modèle inconnu)"
         # Exact registry ownership and integration unique IDs; never guess by friendly name.
         wanted = {serial + "_" + key: key for key in FIELDS}
@@ -142,6 +285,9 @@ def build_snapshot(devices, entities, states):
                 f = value("filename")
                 if f not in (None, "unknown", "unavailable"):
                     item["filename"] = _text(f, 200) or None
+        item["accessories"], item["accessories_uncertain"] = _accessories(
+            dev_id, serial, availability == "offline", devices, by_device, by_state,
+            device_counts, identity_counts, entity_counts, state_counts)
         result.append(item)
     return {"items": sorted(result, key=lambda x: (x["name"].casefold(), x["id"])),
             "checked_at": datetime.now(timezone.utc).isoformat()}
