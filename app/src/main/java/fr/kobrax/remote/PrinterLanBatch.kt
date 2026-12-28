@@ -18,9 +18,10 @@ internal object PrinterLanBatch {
     }
 
     enum class Kind { NOT_CONFIGURED, NOT_ASSOCIATED, HA_UNAVAILABLE, UNCONFIRMED, OBSERVED }
+    enum class IdentityIssue { DUPLICATE_PROFILE, MISSING_IDENTITY, REGISTRY_MISMATCH }
     data class Result(val kind: Kind, val address: String? = null,
                       val direct: PrinterLanStatus.Reachability = PrinterLanStatus.Reachability.UNKNOWN,
-                      val state: String? = null)
+                      val state: String? = null, val identityIssue: IdentityIssue? = null)
 
     private fun resolveDevice(profile: Profile, registry: HomeAssistantRegistry.Snapshot): String? {
         if (profile.deviceId.isNotBlank()) return profile.deviceId
@@ -71,7 +72,12 @@ internal object PrinterLanBatch {
                         val target = if (deviceId == null || collision) null
                             else PrinterLanStatus.resolve(registry, deviceId, profile.model, profile.statusId)
                         if (target == null) {
-                            publish(profile, Result(Kind.UNCONFIRMED)); continue
+                            val issue = when {
+                                collision -> IdentityIssue.DUPLICATE_PROFILE
+                                deviceId == null -> IdentityIssue.MISSING_IDENTITY
+                                else -> IdentityIssue.REGISTRY_MISMATCH
+                            }
+                            publish(profile, Result(Kind.UNCONFIRMED, identityIssue = issue)); continue
                         }
                         if (!current()) break
                         val direct = try { probe(target.address) } catch (_: Exception) { PrinterLanStatus.Reachability.UNKNOWN }
@@ -99,7 +105,11 @@ internal object PrinterLanBatch {
         Kind.NOT_CONFIGURED -> if (english) "Home Assistant configuration missing." else "Configuration Home Assistant manquante."
         Kind.NOT_ASSOCIATED -> if (english) "Link the printer with automatic entity detection." else "Associe l’imprimante avec la détection automatique des entités."
         Kind.HA_UNAVAILABLE -> if (english) "Home Assistant unreachable or registry unavailable." else "Home Assistant inaccessible ou registre indisponible."
-        Kind.UNCONFIRMED -> if (english) "Printer association not confirmed." else "Association de l’imprimante non confirmée."
+        Kind.UNCONFIRMED -> when (result.identityIssue) {
+            IdentityIssue.DUPLICATE_PROFILE -> if (english) "Identity ambiguous: multiple profiles point to the same device. Edit their associations." else "Identité ambiguë : plusieurs profils pointent vers le même appareil. Corrige leurs associations."
+            IdentityIssue.MISSING_IDENTITY -> if (english) "Identity not found in Home Assistant. Detect the printer entities again." else "Identité introuvable dans Home Assistant. Relance la détection des entités."
+            else -> if (english) "Identity cannot be verified in the Home Assistant registry. Detect the printer entities again." else "Identité non vérifiable dans le registre Home Assistant. Relance la détection des entités."
+        }
         Kind.OBSERVED -> PrinterLanStatus.describe(result.address, result.direct, result.state, english)
     }
 }

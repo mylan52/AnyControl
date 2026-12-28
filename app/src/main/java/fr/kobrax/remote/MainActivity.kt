@@ -754,8 +754,8 @@ class MainActivity : Activity() {
                     refreshAllLanStatuses(force = true)
                 })
                 root.addView(label(
-                    if (english) "Automatically checks all printers at startup. The local port and Home Assistant state are checked separately; no LAN token is requested."
-                    else "Vérification automatique au démarrage de chaque imprimante. Le port réseau et l’état Home Assistant sont contrôlés séparément. La télémétrie MQTT directe reste désactivée ; aucun jeton LAN n’est demandé.",
+                    if (english) "Automatically checks every printer at startup. Home Assistant verifies device identity and state. Direct LAN only tests port reachability, without direct authentication."
+                    else "Vérification automatique au démarrage de chaque imprimante. L’identité et l’état sont vérifiés via Home Assistant ; le LAN direct teste uniquement l’accessibilité du port, sans authentification directe ni jeton LAN.",
                     12f, paletteMuted()
                 ))
             }

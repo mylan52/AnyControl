@@ -70,6 +70,8 @@ class PrinterLanBatchTest {
         assertEquals(PrinterLanBatch.Kind.NOT_ASSOCIATED, results[unbound]?.kind)
         assertEquals(PrinterLanBatch.Kind.UNCONFIRMED, results[kx]?.kind)
         assertEquals(PrinterLanBatch.Kind.UNCONFIRMED, results[duplicate]?.kind)
+        assertEquals(PrinterLanBatch.IdentityIssue.DUPLICATE_PROFILE, results[duplicate]?.identityIssue)
+        assertTrue(PrinterLanBatch.describe(results.getValue(duplicate), false).contains("plusieurs profils"))
     }
 
     @Test fun historicalKobraXOnlyResolvesExactSensorOwner() {

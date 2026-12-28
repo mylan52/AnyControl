@@ -35,9 +35,12 @@ internal object PrinterLanStatus {
     fun resolve(registry: HomeAssistantRegistry.Snapshot, deviceId: String, model: String, statusId: String): Target? {
         if (deviceId.isBlank() || statusId.isBlank()) return null
         val device = registry.devices.singleOrNull { it.id == deviceId } ?: return null
+        val identity = device.identifiers.filter { it.first == "anycubic" && it.second.isNotBlank() }.toSet()
         if (device.disabled || device.viaDeviceId.isNotBlank() || !device.manufacturer.equals("Anycubic", true) ||
-            device.identifiers.none { it.first == "anycubic" } ||
-            !PrinterEntityDiscovery.samePrinterModel(device.model, model)) return null
+            identity.isEmpty() || !PrinterEntityDiscovery.samePrinterModel(device.model, model)) return null
+        // A duplicated native hardware identity is ambiguous, even if the registry exposes two device IDs.
+        if (registry.devices.any { other -> other.id != deviceId && !other.disabled &&
+                    other.viaDeviceId.isBlank() && other.identifiers.any { it in identity } }) return null
         val entity = registry.entities.singleOrNull { it.id == statusId } ?: return null
         if (entity.disabled || entity.deviceId != deviceId || entity.platform != "anycubic" ||
             PrinterEntityDiscovery.match(deviceId, registry.entities).entities["status"] != statusId) return null
@@ -72,15 +75,15 @@ internal object PrinterLanStatus {
         val lines = mutableListOf<String>()
         if (address != null) lines.add(if (english) "Local address: $address" else "Adresse locale : $address")
         lines.add(when (direct) {
-            Reachability.REACHABLE -> if (english) "Direct LAN: TCP port reachable (identity not authenticated)" else "LAN direct : port TCP accessible (identité non authentifiée)"
+            Reachability.REACHABLE -> if (english) "Direct LAN: network port reachable" else "LAN direct : port réseau accessible"
             Reachability.UNREACHABLE -> if (english) "Direct LAN: port unreachable from this phone" else "LAN direct : port inaccessible depuis ce téléphone"
             Reachability.UNKNOWN -> if (english) "Direct LAN: no confirmed private address" else "LAN direct : aucune adresse privée confirmée"
         })
         lines.add(if (state == null) {
-            if (english) "Local Anycubic integration (HA): state unavailable" else "Intégration Anycubic locale (HA) : état indisponible"
+            if (english) "Identity: device linked via Home Assistant; live state unavailable" else "Identité : appareil associé via Home Assistant ; état indisponible"
         } else {
             val label = PrinterDashboardPresentation.stateLabel(state, english)
-            if (english) "State reported by local Anycubic integration (HA): $label" else "État remonté par l’intégration Anycubic locale (HA) : $label"
+            if (english) "Identity: verified via Home Assistant (device and state) · $label" else "Identité : confirmée via Home Assistant (appareil et état) · $label"
         })
         return lines.joinToString("\n")
     }

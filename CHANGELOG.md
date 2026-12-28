@@ -1,3 +1,6 @@
+## 1.7.48-alpha
+- Identité LAN : confirmation explicite via le registre Anycubic et état Home Assistant, refus des identifiants matériels dupliqués, diagnostic détaillé si association ambiguë. Le test de port direct n’est pas assimilé à une authentification.
+
 ## 1.7.47-alpha
 - Archivage optionnel des G-code validés sur Home Assistant : dossier /share/kobra_slicer/archives distinct des tâches temporaires, choix avant tranchage, reçu et chemin vérifiés dans le résultat et l’historique ; désactivé par défaut.
 - Catalogue Anycubic étendu à 72 références exactes (43 FDM et 29 Photon), variantes simples/Combo distinguées et 15 illustrations spécifiques ajoutées.

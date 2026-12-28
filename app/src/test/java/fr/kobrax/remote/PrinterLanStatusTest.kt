@@ -38,6 +38,14 @@ class PrinterLanStatusTest {
         assertNull(PrinterLanStatus.resolve(registry, "kx", "Kobra X", kxStatus.id)?.address)
     }
 
+    @Test fun duplicatedNativeHardwareIdentityIsNotConfirmed() {
+        val registry = snapshot(devices = listOf(k4, kx.copy(identifiers = k4.identifiers)))
+        assertNull(PrinterLanStatus.resolve(registry, "k4", "Anycubic Kobra 4", k4Status.id))
+        assertNull(PrinterLanStatus.resolve(registry, "kx", "Anycubic Kobra X", kxStatus.id))
+        val blank = snapshot(devices = listOf(k4.copy(identifiers=setOf("anycubic" to "")), kx))
+        assertNull(PrinterLanStatus.resolve(blank, "k4", "Anycubic Kobra 4", k4Status.id))
+    }
+
     @Test fun onlyPrivateLiteralAddressesAccepted() {
         for (valid in listOf("10.0.0.10", "172.16.0.1", "192.168.10.8")) {
             assertEquals(valid, PrinterLanStatus.privateAddress("http://$valid"))
@@ -78,8 +86,10 @@ class PrinterLanStatusTest {
         val text = PrinterLanStatus.describe("192.168.10.8", PrinterLanStatus.Reachability.UNREACHABLE, "idle", false)
         assertTrue(text.contains("port inaccessible depuis ce téléphone"))
         assertTrue(text.contains("Au repos"))
+        assertTrue(text.contains("Identité : confirmée via Home Assistant"))
         val direct = PrinterLanStatus.describe("192.168.10.8", PrinterLanStatus.Reachability.REACHABLE, null, false)
-        assertTrue(direct.contains("identité non authentifiée"))
+        assertTrue(direct.contains("LAN direct : port réseau accessible"))
+        assertFalse(direct.contains("Identité : confirmée"))
         assertTrue(direct.contains("état indisponible"))
     }
 }
