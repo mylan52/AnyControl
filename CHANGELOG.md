@@ -1,5 +1,5 @@
 ## 1.7.47-alpha
-- Préchauffage intelligent : les profils FDM exacts peuvent préparer les températures du prochain tranchage. Uniquement S1/S1 Max : préchauffage au repos avec entités Anycubic vérifiées, limites lues et confirmation explicite. Kobra X et Kobra 4 : aucune commande au repos, refus imposé par l’intégration.
+- Préchauffage intelligent : les profils FDM exacts peuvent préparer les températures du prochain tranchage. S1/S1 Max : préchauffage au repos avec entités Anycubic vérifiées, limites lues et confirmation explicite. Autres modèles FDM identifiés (Kobra X, Kobra 4, etc.) : commande normale Home Assistant uniquement si l’utilisateur confirme avoir déjà vérifié le chauffage réel à l’arrêt sur la machine sélectionnée. Aucun contournement du refus Home Assistant, aucun essai automatique.
 
 ## 1.7.46-alpha
 - Slicer : intitulés permanents et lisibles en thème clair et sombre, valeurs des curseurs mises à jour en direct, profils personnalisés identifiés.

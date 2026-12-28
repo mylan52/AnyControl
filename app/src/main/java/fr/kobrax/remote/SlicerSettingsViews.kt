@@ -1,6 +1,8 @@
 package fr.kobrax.remote
 
 import android.content.Context
+import android.app.AlertDialog
+import android.widget.CheckBox
 import android.view.View
 import android.widget.ArrayAdapter
 import android.view.ViewGroup
@@ -45,6 +47,13 @@ internal object SlicerSettingsViews {
                     text = display(getItem(position).orEmpty())
                 }
         }
+
+    fun requireConfirmation(dialog: AlertDialog, checkbox: CheckBox) {
+        val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        checkbox.isChecked = false
+        button.isEnabled = false
+        checkbox.setOnCheckedChangeListener { _, checked -> button.isEnabled = checked }
+    }
 
     fun slider(panel: LinearLayout, title: String, control: SeekBar, value: (Int) -> String): TextView {
         val caption = SlicerSettingsViews.title(panel, title + " : " + value(control.progress), control)

@@ -734,9 +734,9 @@ class MainActivity : Activity() {
                 val preheatMachine = expectedSlicerMachine()
                 val preheatModel = selectedModel?.id
                 root.addView(availableFeature("Préchauffage intelligent",
-                    SmartPreheatPolicy.canPrepare(preheatMachine) || SmartPreheatPolicy.supportsIdle(preheatModel)) { showSmartPreheat() })
+                    SmartPreheatPolicy.canPrepare(preheatMachine) || SmartPreheatPolicy.supportsIdle(preheatModel) || SmartPreheatPolicy.canConfirmManual(preheatModel)) { showSmartPreheat() })
                 if (!SmartPreheatPolicy.supportsIdle(preheatModel) && SmartPreheatPolicy.canPrepare(preheatMachine))
-                    root.addView(label("Prépare les températures du prochain tranchage. Chauffage au repos non pris en charge par l’intégration de ce modèle.", 11f, paletteMuted()))
+                    root.addView(label("Prépare les températures ou utilise les consignes Home Assistant au repos si tu as confirmé leur fonctionnement sur cette imprimante.", 11f, paletteMuted()))
                 root.addView(action("Plage silencieuse des notifications", false) { showQuietHoursPreferences() })
                 root.addView(availableFeature(
                     if (monitorActive && canMonitor) "Désactiver les alertes automatiques" else "Activer les alertes automatiques", canMonitor
@@ -8920,8 +8920,10 @@ class MainActivity : Activity() {
         val modelId = selectedPrinterModel()?.id
         val machine = expectedSlicerMachine()
         val connection = currentRefreshConnection()
-        val target = SmartPreheatPolicy.target(modelId, profile)
-        if (!SmartPreheatPolicy.canPrepare(machine) && !SmartPreheatPolicy.supportsIdle(modelId)) {
+        val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
+        // The target may be displayed as a candidate; a manual confirmation is required before dispatch.
+        val target = SmartPreheatPolicy.target(modelId, profile, manualConfirmed = manualCandidate)
+        if (!SmartPreheatPolicy.canPrepare(machine) && !SmartPreheatPolicy.supportsIdle(modelId) && !manualCandidate) {
             message("Aucun profil de tranchage ou de préchauffage exact pour ce modèle.")
             return
         }
@@ -8930,9 +8932,9 @@ class MainActivity : Activity() {
         fun sameSelection() = sameProfile(activePrinterProfile(), profile) && expectedSlicerMachine() == machine &&
             selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection
         val explanation = when {
-            !compatible -> "L’intégration Anycubic refuse le chauffage au repos pour ce modèle. Tu peux préparer les températures de la prochaine tranche sans chauffer l’imprimante."
-            target == null -> "Les entités de température de cette imprimante ne sont pas confirmées. Détecte-les avant de préchauffer ; tu peux déjà préparer le prochain tranchage."
-            !printerIsConnected || isOfflineMode() -> "Imprimante hors ligne ou non vérifiée. Tu peux préparer les températures sans lancer le préchauffage."
+            target == null -> "Les entités de température et d’état de cette imprimante ne sont pas confirmées. Détecte-les avant de préchauffer." + if (machine != null) " Tu peux déjà préparer le prochain tranchage." else ""
+            !printerIsConnected || isOfflineMode() -> "Imprimante hors ligne ou non vérifiée." + if (machine != null) " Tu peux préparer les températures sans lancer le préchauffage." else ""
+            !compatible -> "Le préchauffage au repos n’est pas officiellement confirmé pour ce modèle. Si tu as déjà réussi à chauffer cette imprimante au repos depuis Home Assistant, tu peux utiliser ces mêmes consignes. Un refus de Home Assistant arrêtera immédiatement l’action."
             else -> "Préchauffage au repos compatible. L’imprimante et les limites seront vérifiées avant toute commande."
         }
         val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
@@ -8941,19 +8943,27 @@ class MainActivity : Activity() {
         SlicerSettingsViews.title(content, explanation, secondary = true)
         SlicerSettingsViews.title(content, "Choisis le filament")
         val materials = android.widget.RadioGroup(context).apply { orientation = android.widget.RadioGroup.VERTICAL }
+        val materialIds = SmartPreheatPolicy.presets.map { View.generateViewId() }
         for ((index, preset) in SmartPreheatPolicy.presets.withIndex()) {
             materials.addView(android.widget.RadioButton(context).apply {
-                id = 10000 + index
+                id = materialIds[index]
                 text = "${preset.material} · buse ${preset.nozzle} °C / plateau ${preset.bed} °C"
             })
         }
-        materials.check(10000)
+        materials.check(materialIds.first())
         content.addView(materials)
         SlicerSettingsViews.title(content, "Valeurs indicatives : vérifie la bobine, le plateau et les limites de l’imprimante. Le profil de filament du slicer ne change pas.", secondary = true)
+        val manualConfirm = if (manualCandidate && target != null && printerIsConnected && !isOfflineMode()) {
+            CheckBox(context).apply {
+                text = "Je confirme avoir déjà chauffé cette imprimante au repos depuis Home Assistant (température réelle en hausse)."
+                isChecked = false
+                content.addView(this)
+            }
+        } else null
         val dialog = builder.setTitle("Préchauffage intelligent · $name")
             .setView(ScrollView(context).apply { addView(content) }).setNegativeButton("Fermer", null)
         if (machine != null) dialog.setNeutralButton("Préparer le tranchage") { _, _ ->
-            val preset = SmartPreheatPolicy.presets.getOrNull(materials.checkedRadioButtonId - 10000) ?: return@setNeutralButton
+            val preset = SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId)) ?: return@setNeutralButton
             if (!sameSelection()) { message("Imprimante modifiée. Recommence."); return@setNeutralButton }
             prefs.edit()
                 .putString(SlicerMachineProfiles.preferenceKey("slicer_nozzle_temperature", machine), preset.nozzle.toString())
@@ -8961,24 +8971,28 @@ class MainActivity : Activity() {
             message("Températures enregistrées pour le prochain tranchage de $name. Aucun chauffage lancé.")
         }
         if (target != null && profile != null && printerIsConnected && !isOfflineMode()) {
-            dialog.setPositiveButton("Préchauffer") { _, _ ->
-                val preset = SmartPreheatPolicy.presets.getOrNull(materials.checkedRadioButtonId - 10000) ?: return@setPositiveButton
+            dialog.setPositiveButton(if (compatible) "Préchauffer" else "Préchauffer via HA") { _, _ ->
+                val manualConfirmed = manualConfirm?.isChecked == true
+                if (!SmartPreheatPolicy.canUseIdle(modelId, manualConfirmed)) return@setPositiveButton
+                val preset = SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId)) ?: return@setPositiveButton
                 if (!sameSelection() || !requirePrinterConnection()) return@setPositiveButton
                 android.app.AlertDialog.Builder(this).setTitle("Confirmer le préchauffage de $name")
                     .setMessage("Chauffer la buse à ${preset.nozzle} °C et le plateau à ${preset.bed} °C ? Vérifie que l’imprimante est libre et surveillée.")
                     .setNegativeButton("Annuler", null)
                     .setPositiveButton("Préchauffer") { _, _ ->
                         requestSensitiveCommandAccess {
-                            if (sameSelection() && requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection)
+                            if (sameSelection() && requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection, manualConfirmed)
                         }
                     }.show()
             }
         }
-        dialog.show()
+        val shown = dialog.create()
+        shown.show()
+        manualConfirm?.let { checkbox -> SlicerSettingsViews.requireConfirmation(shown, checkbox) }
     }
 
     private fun applySmartPreheat(profile: JSONObject, modelId: String?, target: SmartPreheatPolicy.Target,
-                                  preset: SmartPreheatPolicy.Preset, connection: RefreshConnection) {
+                                  preset: SmartPreheatPolicy.Preset, connection: RefreshConnection, manualConfirmed: Boolean) {
         fun stillCurrent() = !isFinishing && !isDestroyed && !tileSelection.isPending && !isOfflineMode() &&
             printerIsConnected && verifiedRefreshConnection == connection && currentRefreshConnection() == connection &&
             sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId
@@ -8988,7 +9002,7 @@ class MainActivity : Activity() {
             try {
                 val client = http.newBuilder().retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
                 val registry = HomeAssistantRegistry.read(client, profile.optString("ha_host"), profile.optString("ha_token"))
-                if (!SmartPreheatPolicy.verified(modelId, target, registry)) throw IOException("Modèle, intégration ou entités non confirmés.")
+                if (!SmartPreheatPolicy.verified(modelId, target, registry, manualConfirmed)) throw IOException("Modèle, intégration ou entités non confirmés.")
                 SmartPreheatPolicy.apply(preset, target, readState = { entity ->
                     if (!stillCurrent()) throw IOException("Profil modifié.")
                     client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {

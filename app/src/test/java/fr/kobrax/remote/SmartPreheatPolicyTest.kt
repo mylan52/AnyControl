@@ -34,6 +34,22 @@ class SmartPreheatPolicyTest {
         assertFalse(SmartPreheatPolicy.canPrepare(null))
     }
 
+    @Test fun manualConfirmationIsModelSpecificAndNeverImplicit() {
+        for ((id, name) in listOf("kobra_x" to "Anycubic Kobra X", "kobra_4_combo" to "Anycubic Kobra 4",
+                "kobra_3_v2" to "Anycubic Kobra 3 V2", "kobra_go" to "Anycubic Kobra Go")) {
+            assertTrue(SmartPreheatPolicy.canConfirmManual(id))
+            assertNull(SmartPreheatPolicy.target(id, profile()))
+            assertEquals(target, SmartPreheatPolicy.target(id, profile(), manualConfirmed = true))
+            val registry = HomeAssistantRegistry.Snapshot(listOf(device(name)), entities)
+            assertFalse(SmartPreheatPolicy.verified(id, target, registry))
+            assertTrue(SmartPreheatPolicy.verified(id, target, registry, manualConfirmed = true))
+            assertFalse(SmartPreheatPolicy.verified(id, target, HomeAssistantRegistry.Snapshot(listOf(device()), entities), manualConfirmed = true))
+        }
+        assertFalse(SmartPreheatPolicy.canConfirmManual("photon"))
+        assertNull(SmartPreheatPolicy.target("photon", profile(), manualConfirmed = true))
+        assertNull(SmartPreheatPolicy.target("kobra_x", null, manualConfirmed = true))
+    }
+
     @Test fun requiresExactRegistryRolesAndModel() {
         assertEquals(target, SmartPreheatPolicy.target("kobra_s1", profile()))
         assertNull(SmartPreheatPolicy.target("kobra_s1", null))

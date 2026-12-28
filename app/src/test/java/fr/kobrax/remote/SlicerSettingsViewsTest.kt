@@ -38,6 +38,25 @@ class SlicerSettingsViewsTest {
         }
     }
 
+    @Test fun manualHeatingRequiresExplicitCheckboxEachTime() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        var called = false
+        val checkbox = android.widget.CheckBox(activity)
+        val dialog = android.app.AlertDialog.Builder(activity).setView(checkbox)
+            .setPositiveButton("Préchauffer") { _, _ -> called = true }.create()
+        dialog.show()
+        SlicerSettingsViews.requireConfirmation(dialog, checkbox)
+        val button = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+        assertFalse(button.isEnabled)
+        assertFalse(called)
+        checkbox.isChecked = true
+        assertTrue(button.isEnabled)
+        checkbox.isChecked = false
+        assertFalse(button.isEnabled)
+        SlicerSettingsViews.requireConfirmation(dialog, checkbox)
+        assertFalse(button.isEnabled)
+    }
+
     @Test fun translatedChoicePreservesRawIdentifier() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val panel = LinearLayout(activity)
