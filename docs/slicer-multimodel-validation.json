@@ -1,0 +1,2323 @@
+[
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.08mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 350692,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.12mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 241368,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.12mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 255920,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.16mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 200484,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 201848,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 166250,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 167394,
+    "seconds": 0.24,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.24mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 149012,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 133761,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 167199,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 167287,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 167216,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Glow",
+    "gcode_size": 167466,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 165873,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 167241,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 167495,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 166948,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PVA",
+    "gcode_size": 165554,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU 95A",
+    "gcode_size": 165440,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU for ACE",
+    "gcode_size": 167504,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra X 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 167214,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.08mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 348404,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.12mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 255110,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.12mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 255107,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.16mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 199721,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 200873,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 165191,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 166381,
+    "seconds": 0.19,
+    "ok": true,
+    "k4_stock_pei_60c": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.24mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 147596,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 132219,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 166360,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 166992,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 166173,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG-CF",
+    "gcode_size": 166315,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Glow",
+    "gcode_size": 166508,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 164865,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Marble",
+    "gcode_size": 166342,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 166273,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 166311,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Wood",
+    "gcode_size": 166515,
+    "seconds": 0.26,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 165931,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA-CF",
+    "gcode_size": 166451,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PVA",
+    "gcode_size": 164525,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU 95A",
+    "gcode_size": 164416,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU",
+    "gcode_size": 164473,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU for ACE",
+    "gcode_size": 166554,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 167000,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA Silk",
+    "gcode_size": 166353,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 4 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA+",
+    "gcode_size": 166115,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 154428,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 154510,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 154330,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 155806,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 156031,
+    "seconds": 0.26,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 156034,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 156080,
+    "seconds": 0.27,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU",
+    "gcode_size": 152899,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.08mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 343613,
+    "seconds": 0.3,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.12mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 250648,
+    "seconds": 0.33,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.16mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 196468,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 183951,
+    "seconds": 0.26,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 152441,
+    "seconds": 0.34,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 153152,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.24mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 137255,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 123806,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 153329,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 153448,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PA",
+    "gcode_size": 182859,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PA6-CF",
+    "gcode_size": 154201,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PAHT-CF",
+    "gcode_size": 153986,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PC",
+    "gcode_size": 153966,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PC-CF",
+    "gcode_size": 153921,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PC-GF",
+    "gcode_size": 153921,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PEBA",
+    "gcode_size": 154623,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PET-CF",
+    "gcode_size": 154913,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 153903,
+    "seconds": 0.24,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG-CF",
+    "gcode_size": 181693,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Glow",
+    "gcode_size": 154463,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 184127,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 153634,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 154735,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Translucent",
+    "gcode_size": 154415,
+    "seconds": 0.27,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 154474,
+    "seconds": 0.31,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA-CF",
+    "gcode_size": 183215,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PVA",
+    "gcode_size": 152793,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU 95A",
+    "gcode_size": 153387,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU for ACE",
+    "gcode_size": 154545,
+    "seconds": 0.3,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra S1 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 153730,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.08mm HighDetail",
+    "filament": "Anycubic PLA",
+    "gcode_size": 303578,
+    "seconds": 0.27,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.12mm Detail",
+    "filament": "Anycubic PLA",
+    "gcode_size": 218781,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.16mm Optimal",
+    "filament": "Anycubic PLA",
+    "gcode_size": 168543,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 141247,
+    "seconds": 0.24,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.24mm Draft",
+    "filament": "Anycubic PLA",
+    "gcode_size": 125082,
+    "seconds": 0.24,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.28mm SuperDraft",
+    "filament": "Anycubic PLA",
+    "gcode_size": 111843,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 140956,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 141053,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Glow",
+    "gcode_size": 139895,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 141563,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 141626,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA SE",
+    "gcode_size": 141271,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Slik",
+    "gcode_size": 139711,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 141240,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 141115,
+    "seconds": 0.3,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 141049,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 140982,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 140957,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 141778,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.08mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 336186,
+    "seconds": 0.36,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.12mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 241025,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.12mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 244210,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.16mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 185431,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 199715,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm High Quality",
+    "filament": "Anycubic PLA",
+    "gcode_size": 153899,
+    "seconds": 0.26,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 165772,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.24mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 144397,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 129282,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 165598,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 165530,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 165635,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Galaxy",
+    "gcode_size": 165779,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Glow",
+    "gcode_size": 194419,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 165869,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Marble",
+    "gcode_size": 166043,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 166118,
+    "seconds": 0.3,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Metal",
+    "gcode_size": 165871,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA SE",
+    "gcode_size": 165817,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 164284,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Translucent",
+    "gcode_size": 166386,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU",
+    "gcode_size": 166277,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.08mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 350503,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.12mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 254253,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 199883,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 165213,
+    "seconds": 0.29,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.24mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 147995,
+    "seconds": 0.24,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 132284,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 166178,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PEBA 95A",
+    "gcode_size": 164812,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 166181,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 165468,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Luminous",
+    "gcode_size": 165666,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 165539,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 165520,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 165456,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU",
+    "gcode_size": 166133,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 164617,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 164801,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 165310,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG Basic",
+    "gcode_size": 165629,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 164676,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 163294,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.08mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 360675,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.12mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 266629,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 211063,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 177844,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.24mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 160163,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 144381,
+    "seconds": 0.31,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ABS",
+    "gcode_size": 178812,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic ASA",
+    "gcode_size": 178812,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PEBA 95A",
+    "gcode_size": 177342,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PETG",
+    "gcode_size": 178812,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Glow",
+    "gcode_size": 178236,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA High Speed",
+    "gcode_size": 178030,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Matte",
+    "gcode_size": 178102,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA Silk",
+    "gcode_size": 177962,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA+",
+    "gcode_size": 177975,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic TPU",
+    "gcode_size": 178788,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 178585,
+    "seconds": 0.32,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 178775,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 178457,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA Silk",
+    "gcode_size": 178668,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 3 Max V2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 178619,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 177791,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 142229,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 105084,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 142252,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 142447,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 142048,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 142551,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 142062,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 142664,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 142484,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 142478,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 142506,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Neo 0.4 nozzle",
+    "process": "0.12mm Detail",
+    "filament": "Anycubic PLA",
+    "gcode_size": 225958,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Neo 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 140277,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Neo 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 121208,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Neo 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 100788,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Pro 0.4 nozzle",
+    "process": "0.16mm Optimal",
+    "filament": "Anycubic PLA",
+    "gcode_size": 146238,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 124505,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Pro 0.4 nozzle",
+    "process": "0.28mm Draft",
+    "filament": "Anycubic PLA",
+    "gcode_size": 119015,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 157904,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 2 Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 150105,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 195224,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 158670,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 124628,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 158733,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 158724,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 158855,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 158889,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 158585,
+    "seconds": 0.26,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 158660,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 158725,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 158719,
+    "seconds": 0.2,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 158570,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Neo 0.4 nozzle",
+    "process": "0.12mm Detail",
+    "filament": "Anycubic PLA",
+    "gcode_size": 225366,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Neo 0.4 nozzle",
+    "process": "0.16mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 139685,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Neo 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 120616,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Neo 0.4 nozzle",
+    "process": "0.28mm Standard",
+    "filament": "Anycubic PLA",
+    "gcode_size": 100195,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 195437,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 157115,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 124584,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 156778,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 156849,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 156627,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 156640,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 156558,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 157108,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 157057,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 157051,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Plus 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 156027,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 195421,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 157121,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 124568,
+    "seconds": 0.15,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 156762,
+    "seconds": 0.22,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 156833,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 156622,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 156635,
+    "seconds": 0.19,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 156553,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 157114,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 157063,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 157057,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Kobra Max 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 156033,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 198154,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 158637,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 125245,
+    "seconds": 0.15,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 158386,
+    "seconds": 0.25,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 158412,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 157975,
+    "seconds": 0.23,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 157988,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 157999,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 158579,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 158441,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 158435,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Vyper 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 156289,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 140871,
+    "seconds": 0.15,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 141004,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 141008,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 141419,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 141237,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 141323,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 140922,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 140923,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 140917,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 140759,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 177929,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 141544,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 108426,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 141669,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 141649,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 141982,
+    "seconds": 0.24,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 142000,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 141761,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 141668,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 141694,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 141688,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic 4Max Pro 2 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 140275,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 179565,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 143898,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 103271,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 143875,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 143885,
+    "seconds": 0.15,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 143613,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 143618,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 143569,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 144161,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 144191,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 144185,
+    "seconds": 0.21,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic Chiron 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 143474,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.15mm Optimal",
+    "filament": "Generic PLA",
+    "gcode_size": 178863,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA",
+    "gcode_size": 143512,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.30mm Draft",
+    "filament": "Generic PLA",
+    "gcode_size": 102691,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ABS",
+    "gcode_size": 143621,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic ASA",
+    "gcode_size": 143651,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA",
+    "gcode_size": 143711,
+    "seconds": 0.18,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PA-CF",
+    "gcode_size": 143716,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PC",
+    "gcode_size": 143718,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PETG",
+    "gcode_size": 143775,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PLA-CF",
+    "gcode_size": 143879,
+    "seconds": 0.17,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic PVA",
+    "gcode_size": 143873,
+    "seconds": 0.16,
+    "ok": true
+  },
+  {
+    "machine": "Anycubic i3 Mega S 0.4 nozzle",
+    "process": "0.20mm Standard",
+    "filament": "Generic TPU",
+    "gcode_size": 144545,
+    "seconds": 0.16,
+    "ok": true
+  }
+]

@@ -1,0 +1,1374 @@
+{
+  "total": 76,
+  "passed": 76,
+  "results": [
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.06mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 706515,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.08mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 546073,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.10mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic ABS @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 447907,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.10mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic ASA @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 447907,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.10mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic PETG @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 445905,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.10mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 445133,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.12mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 386053,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.25 nozzle",
+      "process": "0.14mm Standard @Anycubic Kobra 4 0.25 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.25 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 338982,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.08mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 374461,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.12mm High Quality @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 263435,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.12mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 263412,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.16mm High Quality @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 207319,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.16mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 211190,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm High Quality @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 175375,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic ABS @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177284,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic ASA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 178219,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PETG @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177882,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PETG-CF @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177836,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177253,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA Glow @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177679,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA High Speed @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 175085,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA Marble @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177287,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA Matte @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177504,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA Silk @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 178010,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA Wood @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177586,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA+ @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 176613,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA-CF @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177452,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PVA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 174605,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic TPU 95A @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 175120,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic TPU @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 175177,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic TPU for ACE @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177491,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Generic ASA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 178227,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Generic PLA Silk @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 178029,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.20mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Generic PLA+ @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 177931,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.24mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 158144,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.4 nozzle",
+      "process": "0.28mm Standard @Anycubic Kobra 4 0.4 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.4 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 144371,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.18mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 180103,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.24mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 145887,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic ABS @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122110,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic ASA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122310,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PETG @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122020,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PETG-CF @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122258,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 123103,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA Glow @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122418,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA High Speed @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122440,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA Marble @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122425,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA Matte @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122423,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA Silk @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 123113,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA Wood @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122421,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA+ @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122411,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA-CF @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122083,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PVA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122386,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic TPU @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122498,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.30mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic TPU for ACE @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 122504,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.36mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 110196,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.6 nozzle",
+      "process": "0.42mm Standard @Anycubic Kobra 4 0.6 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.6 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 99541,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.24mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 137507,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.32mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 113287,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic ABS @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97991,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic ASA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97890,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PETG @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97652,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PETG-CF @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97901,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97968,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA Glow @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97773,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA High Speed @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 98286,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA Marble @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97780,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA Matte @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97999,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA Silk @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97637,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA Wood @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97997,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA+ @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 98024,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA-CF @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 98027,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PVA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 98017,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic TPU @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 97827,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.40mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic TPU for ACE @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 98099,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.48mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 89404,
+      "error": "Success."
+    },
+    {
+      "machine": "Anycubic Kobra 4 0.8 nozzle",
+      "process": "0.56mm Standard @Anycubic Kobra 4 0.8 nozzle",
+      "filament": "Anycubic PLA @Anycubic Kobra 4 0.8 nozzle",
+      "success": true,
+      "checks": {
+        "exit": true,
+        "gcode": true,
+        "machine": true,
+        "process": true,
+        "filament": true,
+        "nozzle": true,
+        "plate": true,
+        "warnings": true
+      },
+      "gcode_bytes": 82917,
+      "error": "Success."
+    }
+  ]
+}
