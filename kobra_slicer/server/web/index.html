@@ -22,12 +22,21 @@
       <article><span>Stockage disponible</span><strong id="storage">—</strong><small id="capacity">Sur le serveur</small></article>
     </section>
     <nav class="tabs" aria-label="Navigation">
+      <button type="button" class="tab" data-page="printers">Imprimantes <span id="printers-tab-count"></span></button>
       <button type="button" class="tab selected" data-page="slice" aria-current="page">Trancher</button>
       <button type="button" class="tab" data-page="jobs">Historique</button>
       <button type="button" class="tab" data-page="archives">Archives G-code</button>
       <button type="button" class="tab" data-page="profiles">Profils</button>
     </nav>
     <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
+    <section id="printers" class="page" hidden>
+      <article class="card">
+        <div class="section-head"><div><h2>Mes imprimantes</h2><p>Appareils Anycubic détectés automatiquement dans Home Assistant. Consultation uniquement.</p></div><button id="reload-printers" class="secondary" type="button">↻ Actualiser</button></div>
+        <p id="printers-status" role="status" aria-live="polite" class="muted">Recherche des imprimantes…</p>
+        <div id="printers-list" class="printers-grid"></div>
+        <p class="muted printers-note">Données de l’intégration Home Assistant, actualisées toutes les 15 secondes sur cet onglet. Un état indisponible ne prouve pas que la machine est éteinte. Les profils de tranchage n’indiquent pas la buse physiquement installée.</p>
+      </article>
+    </section>
     <section id="slice" class="page">
       <div class="grid">
         <article class="card">
