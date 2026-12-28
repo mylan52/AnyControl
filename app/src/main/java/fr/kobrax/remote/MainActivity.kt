@@ -325,10 +325,6 @@ class MainActivity : Activity() {
             if (!available) unavailable(title)
             else if (requiresConnection) printerAction(title, false, click)
             else action(title, false, click)
-        fun legacyFeature(title: String, requiresConnection: Boolean = false, click: () -> Unit): Button =
-            if (!kobraXControlsEnabled) unavailable(title)
-            else if (requiresConnection) printerAction(title, false, click)
-            else action(title, false, click)
         fun capabilityAction(title: String, key: String, legacy: () -> Unit, mapped: (JSONObject) -> Unit): Button {
             val route = PrinterMenuPolicy.route(kobraXControlsEnabled, deviceBound,
                 selectedProfile?.let { mappedEntity(it, key) } != null)
@@ -735,8 +731,12 @@ class MainActivity : Activity() {
                 root.addView(action("Personnaliser les notifications", false) { showAlertPreferences() })
                 root.addView(action("Nouvelles options et automatisations", false) { showEnhancementSettings() })
                 root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
-                root.addView(legacyFeature("Préchauffage intelligent", true) { showSmartPreheat() })
-                if (!kobraXControlsEnabled) root.addView(label("Préchauffage à l’arrêt : non validé par l’intégration pour ce modèle. Les consignes restent réglables pendant une impression si les entités existent.", 11f, paletteMuted()))
+                val preheatMachine = expectedSlicerMachine()
+                val preheatModel = selectedModel?.id
+                root.addView(availableFeature("Préchauffage intelligent",
+                    SmartPreheatPolicy.canPrepare(preheatMachine) || SmartPreheatPolicy.supportsIdle(preheatModel)) { showSmartPreheat() })
+                if (!SmartPreheatPolicy.supportsIdle(preheatModel) && SmartPreheatPolicy.canPrepare(preheatMachine))
+                    root.addView(label("Prépare les températures du prochain tranchage. Chauffage au repos non pris en charge par l’intégration de ce modèle.", 11f, paletteMuted()))
                 root.addView(action("Plage silencieuse des notifications", false) { showQuietHoursPreferences() })
                 root.addView(availableFeature(
                     if (monitorActive && canMonitor) "Désactiver les alertes automatiques" else "Activer les alertes automatiques", canMonitor
@@ -8916,28 +8916,96 @@ class MainActivity : Activity() {
     }
 
     private fun showSmartPreheat() {
-        if (!isKobraXPrinterSelected()) { message("Préchauffage indisponible pour ce profil."); return }
-        if (!requirePrinterConnection()) return
-        val presets = arrayOf(
-            "PLA · buse 200 °C / plateau 60 °C", "PLA+ · buse 210 °C / plateau 60 °C",
-            "PETG · buse 240 °C / plateau 80 °C", "ABS · buse 250 °C / plateau 100 °C",
-            "TPU · buse 220 °C / plateau 50 °C"
-        )
-        val nozzle = intArrayOf(200, 210, 240, 250, 220)
-        val bed = intArrayOf(60, 60, 80, 100, 50)
-        android.app.AlertDialog.Builder(this).setTitle("Préchauffage selon le filament")
-            .setMessage("Choisis une matière. Vérifie les recommandations du fabricant de ta bobine.")
-            .setItems(presets) { _, which ->
-                android.app.AlertDialog.Builder(this).setTitle("Confirmer le préchauffage")
-                    .setMessage("Régler la buse à ${nozzle[which]} °C et le plateau à ${bed[which]} °C ?")
+        val profile = activePrinterProfile()
+        val modelId = selectedPrinterModel()?.id
+        val machine = expectedSlicerMachine()
+        val connection = currentRefreshConnection()
+        val target = SmartPreheatPolicy.target(modelId, profile)
+        if (!SmartPreheatPolicy.canPrepare(machine) && !SmartPreheatPolicy.supportsIdle(modelId)) {
+            message("Aucun profil de tranchage ou de préchauffage exact pour ce modèle.")
+            return
+        }
+        val name = profile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
+        val compatible = SmartPreheatPolicy.supportsIdle(modelId)
+        fun sameSelection() = sameProfile(activePrinterProfile(), profile) && expectedSlicerMachine() == machine &&
+            selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection
+        val explanation = when {
+            !compatible -> "L’intégration Anycubic refuse le chauffage au repos pour ce modèle. Tu peux préparer les températures de la prochaine tranche sans chauffer l’imprimante."
+            target == null -> "Les entités de température de cette imprimante ne sont pas confirmées. Détecte-les avant de préchauffer ; tu peux déjà préparer le prochain tranchage."
+            !printerIsConnected || isOfflineMode() -> "Imprimante hors ligne ou non vérifiée. Tu peux préparer les températures sans lancer le préchauffage."
+            else -> "Préchauffage au repos compatible. L’imprimante et les limites seront vérifiées avant toute commande."
+        }
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        SlicerSettingsViews.title(content, explanation, secondary = true)
+        SlicerSettingsViews.title(content, "Choisis le filament")
+        val materials = android.widget.RadioGroup(context).apply { orientation = android.widget.RadioGroup.VERTICAL }
+        for ((index, preset) in SmartPreheatPolicy.presets.withIndex()) {
+            materials.addView(android.widget.RadioButton(context).apply {
+                id = 10000 + index
+                text = "${preset.material} · buse ${preset.nozzle} °C / plateau ${preset.bed} °C"
+            })
+        }
+        materials.check(10000)
+        content.addView(materials)
+        SlicerSettingsViews.title(content, "Valeurs indicatives : vérifie la bobine, le plateau et les limites de l’imprimante. Le profil de filament du slicer ne change pas.", secondary = true)
+        val dialog = builder.setTitle("Préchauffage intelligent · $name")
+            .setView(ScrollView(context).apply { addView(content) }).setNegativeButton("Fermer", null)
+        if (machine != null) dialog.setNeutralButton("Préparer le tranchage") { _, _ ->
+            val preset = SmartPreheatPolicy.presets.getOrNull(materials.checkedRadioButtonId - 10000) ?: return@setNeutralButton
+            if (!sameSelection()) { message("Imprimante modifiée. Recommence."); return@setNeutralButton }
+            prefs.edit()
+                .putString(SlicerMachineProfiles.preferenceKey("slicer_nozzle_temperature", machine), preset.nozzle.toString())
+                .putString(SlicerMachineProfiles.preferenceKey("slicer_bed_temperature", machine), preset.bed.toString()).apply()
+            message("Températures enregistrées pour le prochain tranchage de $name. Aucun chauffage lancé.")
+        }
+        if (target != null && profile != null && printerIsConnected && !isOfflineMode()) {
+            dialog.setPositiveButton("Préchauffer") { _, _ ->
+                val preset = SmartPreheatPolicy.presets.getOrNull(materials.checkedRadioButtonId - 10000) ?: return@setPositiveButton
+                if (!sameSelection() || !requirePrinterConnection()) return@setPositiveButton
+                android.app.AlertDialog.Builder(this).setTitle("Confirmer le préchauffage de $name")
+                    .setMessage("Chauffer la buse à ${preset.nozzle} °C et le plateau à ${preset.bed} °C ? Vérifie que l’imprimante est libre et surveillée.")
                     .setNegativeButton("Annuler", null)
                     .setPositiveButton("Préchauffer") { _, _ ->
                         requestSensitiveCommandAccess {
-                            dispatchService("number", "set_value", JSONObject().put("entity_id", "number.anycubic_kobra_x_nozzle_target_temperature").put("value", nozzle[which]))
-                            dispatchService("number", "set_value", JSONObject().put("entity_id", "number.anycubic_kobra_x_bed_target_temperature").put("value", bed[which]))
+                            if (sameSelection() && requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection)
                         }
                     }.show()
-            }.show()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun applySmartPreheat(profile: JSONObject, modelId: String?, target: SmartPreheatPolicy.Target,
+                                  preset: SmartPreheatPolicy.Preset, connection: RefreshConnection) {
+        fun stillCurrent() = !isFinishing && !isDestroyed && !tileSelection.isPending && !isOfflineMode() &&
+            printerIsConnected && verifiedRefreshConnection == connection && currentRefreshConnection() == connection &&
+            sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId
+        if (!stillCurrent()) return
+        message("Vérification de l’imprimante avant préchauffage…")
+        thread {
+            try {
+                val client = http.newBuilder().retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
+                val registry = HomeAssistantRegistry.read(client, profile.optString("ha_host"), profile.optString("ha_token"))
+                if (!SmartPreheatPolicy.verified(modelId, target, registry)) throw IOException("Modèle, intégration ou entités non confirmés.")
+                SmartPreheatPolicy.apply(preset, target, readState = { entity ->
+                    if (!stillCurrent()) throw IOException("Profil modifié.")
+                    client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                        if (!it.isSuccessful) throw IOException("État non disponible (HTTP ${it.code}).")
+                        JSONObject(it.body?.string().orEmpty())
+                    }
+                }, stillCurrent = ::stillCurrent, write = { entity, value ->
+                    val payload = JSONObject().put("entity_id", entity).put("value", value)
+                    client.newCall(profileRequest(profile, "/api/services/number/set_value", payload)).execute().use {
+                        if (!it.isSuccessful) throw IOException("Home Assistant a refusé la consigne (HTTP ${it.code}).")
+                    }
+                })
+                runOnUiThread { if (stillCurrent()) { message("Consignes acceptées par Home Assistant. Vérifie les températures réelles sur l’imprimante."); refresh() } }
+            } catch (e: Exception) {
+                runOnUiThread { if (!isFinishing && !isDestroyed) message("Préchauffage : ${e.message ?: "non confirmé"}") }
+            }
+        }
     }
 
     private fun paletteText(): Int = if (darkTheme) Color.rgb(239, 244, 252) else Color.rgb(25, 34, 48)
