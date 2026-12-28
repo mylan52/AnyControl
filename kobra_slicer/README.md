@@ -1,7 +1,7 @@
 # Any Slicer — add-on local Home Assistant OS (Raspberry Pi 5)
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmylan52%2FAnyControl)
-Version actuelle : **0.6.17-alpha** (renommage en Any Slicer et correction du tranchage 3MF multi-emplacements, historique d’erreurs détaillé).
+Version actuelle : **0.6.18-alpha** (nouveau visualisateur des trajectoires G-code après tranchage, supports inclus, en complément de l’aperçu du modèle avant tranchage).
 
 
 Le service embarque OrcaSlicer 2.5.4 et les profils officiels Anycubic FDM compatibles. Depuis **0.6.11**, le modèle de machine est choisi explicitement et vérifié dans le G-code : la Kobra X et la Kobra 4 ne partagent jamais leurs profils. Le paquet constructeur Kobra 4 (Slicer Next 2.0.0.7) est automatiquement téléchargé, vérifié et extrait par le Dockerfile, sans installer son exécutable. Voir [provenance et tests des profils Kobra 4](../docs/kobra4-slicer-profiles.md). Il expose une API privée sur le port TCP 8098.
@@ -39,6 +39,26 @@ L’onglet Imprimantes affiche les machines Anycubic enregistrées par l’inté
 Après import STL/3MF ou récupération d’un modèle depuis l’historique, un aperçu WebGL apparaît : rotation au glissement ou aux flèches, zoom (molette, pincement ou boutons), vue du dessus, recentrage, dimensions en mm et géométries visibles. La géométrie des assemblages 3MF et leurs transformations sont conservées. Lorsqu’une correspondance exacte des plateaux du projet Orca est disponible, sélectionner un plateau à afficher et à trancher ; sinon le projet complet est affiché avec un avertissement. L’aperçu ne modifie aucun fichier et ne simule pas les supports, les volumes négatifs ou la peinture.
 
 Pour limiter la mémoire sur Raspberry Pi, l’aperçu accepte jusqu’à 48 Mio, 150 000 triangles et des assemblages/ZIP internes bornés. Les modèles plus lourds restent disponibles au tranchage. WebGL doit être disponible sur le navigateur.
+
+## Visualisateur des trajectoires après tranchage (0.6.18-alpha)
+
+Après un tranchage réussi, le résultat affiche automatiquement un second aperçu, cette fois construit à partir du **vrai G-code généré par OrcaSlicer**, et non du maillage STL/3MF initial. Chaque plateau possède ses propres trajectoires ; le sélecteur permet de basculer sans relancer le tranchage. L’historique des tâches et les archives permanentes disposent aussi d’un bouton **Aperçu G-code**, avec sélection du fichier exact. Le téléchargement reste indépendant, même si l’aperçu échoue.
+
+- Rotation 3D, zoom à la molette ou au pincement tactile, vue de dessus, recentrage et navigation clavier.
+- Curseur et boutons de couche, hauteur Z, affichage de la couche seule ou cumul depuis le début de l’impression.
+- Couleurs distinctes pour parois, remplissage/surfaces, extrusion non classée, **supports (verts)**, tour de purge et déplacements sans extrusion. Chaque catégorie peut être affichée ou masquée sans changer les données. Les supports sont identifiés par les commentaires de type OrcaSlicer, lorsqu’ils existent.
+- Mode couleur filament si les noms et couleurs d’outil sont confirmés par les métadonnées du G-code ; supports, purge et déplacements conservent leurs couleurs distinctes. Les couleurs très sombres sont éclaircies pour le contraste.
+- Les mouvements G0/G1, axes absolus/relatifs, extrusion absolue/relative, remises à zéro G92, changements Tn et rétractions sont interprétés ; les arcs G2/G3 dans le plan XY (I/J ou R) sont approchés par segments. Les transformations/modes géométriques non pris en charge sont refusés explicitement. Les macros propres au firmware et les mouvements de démarrage avant la première couche ne sont pas simulés.
+
+Le serveur lit le G-code en flux, sans jamais le modifier ni le transmettre à l’imprimante. L’aperçu est limité à 160 Mio, 2,5 millions de lignes, 10 000 couches, 5 millions de segments interprétés et 35 secondes de traitement ; jusqu’à 220 000 segments sont affichés, avec échantillonnage explicite lorsque nécessaire. Chaque couche détectée est conservée et les premières trajectoires de chaque catégorie/couche sont préservées. Un modèle trop volumineux peut rester téléchargeable, même si sa visualisation est indisponible. Le rendu WebGL s’exécute localement dans le navigateur, sans CDN. Les filtres et le curseur n’entraînent aucune nouvelle lecture du G-code.
+
+Routes privées réservées à l’Ingress administrateur :
+- `GET /web-api/jobs/{job_id}/gcode-preview?plate=1` : aperçu d’un G-code d’un travail terminé, avec plateau vérifié.
+- `GET /web-api/archives/{directory}/{filename}/preview` : aperçu du fichier archivé sélectionné.
+
+Validation hors ligne avec OrcaSlicer 2.5.4 : surplomb STL avec supports réellement générés (147 couches, 9 856 segments, dont 2 024 segments de supports), projet 3MF à deux plateaux (15 et 30 couches), projet peint de 7 emplacements (50 couches, outils T0 et T6, couleurs confirmées). Tests Chromium ordinateur/mobile : filtre des supports modifiant réellement les trajectoires visibles, couches, zoom, rotation et pincement, sélection de plateau, historique et archives. Aucun appel vers une imprimante. **Ce visualisateur n’est pas un simulateur de firmware ni une validation de sécurité ou de conformité d’impression** ; les lignes ne représentent pas leur largeur réelle.
+
+**English:** The 0.6.18-alpha web workspace renders the actual sliced G-code toolpaths, including supports, walls, infill, purge tower and travels. Inspect one layer or cumulative layers, switch exact plates, toggle features, view confirmed tool colours, rotate/zoom/touch-pinch. History and archives use the same private read-only viewer. Large jobs may be explicitly sampled or rejected within stated limits; no G-code is modified or sent to a printer. The preview does not simulate firmware or certify a print.
 
 ## Envoyer un G-code depuis l’atelier (0.6.15-alpha)
 
