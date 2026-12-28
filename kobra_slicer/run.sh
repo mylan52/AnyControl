@@ -15,4 +15,4 @@ export KOBRA_CLIENT_CERT="/share/kobra_slicer/config/anycubic_slicer.pem"
 export KOBRA_CLIENT_KEY="/share/kobra_slicer/config/anycubic_slicer_key.pem"
 export ORCA_BIN="/usr/local/bin/orca-slicer"
 export ORCA_PROFILES="/opt/orca-profiles/Anycubic"
-exec uvicorn main:app --host 0.0.0.0 --port 8098
+exec uvicorn main:app --host 0.0.0.0 --port 8098 --no-proxy-headers

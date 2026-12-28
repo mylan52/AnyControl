@@ -1,0 +1,133 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const state = {machines:[], profile:null, file:null, job:null, pending:false, importing:false, page:"slice", offsets:{jobs:0,archives:0}, profileRequest:0};
+const bytes = n => !Number.isFinite(n) ? "—" : n >= 1024**3 ? (n/1024**3).toFixed(1)+" Gio" : n >= 1024**2 ? (n/1024**2).toFixed(1)+" Mio" : n===0?"0 octet":Math.max(1,Math.round(n/1024))+" Kio";
+const url = path => new URL("web-api/"+path,document.baseURI).href;
+const text = (tag,value,cls) => {const e=document.createElement(tag);e.textContent=value??"";if(cls)e.className=cls;return e;};
+const el = (tag,cls) => text(tag,"",cls);
+const notice=(message,error=false)=>{$("notice").hidden=!message;$("notice").textContent=message;$("notice").className=error?"notice error":"notice";};
+const statuses={uploaded:"Importé",slicing:"Tranchage en cours",sliced:"Tranché",error:"Erreur",interrupted:"Interrompu"};
+async function api(path,options={}){
+  const headers=new Headers(options.headers||{}); headers.set("X-Any-Control","1");
+  const response=await fetch(url(path),{...options,headers,credentials:"same-origin",cache:"no-store"});
+  if(!response.ok){let detail;try{detail=(await response.json()).detail;}catch{}throw new Error(typeof detail==="string"?detail:"Le serveur a répondu "+response.status);}
+  return response.json();
+}
+function updateButtons(){
+  $("upload").disabled=!state.file||state.pending||state.importing;
+  $("slice-button").disabled=!state.job||!state.profile||state.pending||state.importing;
+  $("model").disabled=state.pending||state.importing;
+  for(const field of ["machine","quality","filament"])$(field).disabled=state.pending||state.importing||(!state.profile&&field!=="machine")||!state.machines.length;
+}
+function setConnection(ok){
+  $("connection").textContent=ok?"Connecté à HA":"Service indisponible";$("connection").className="pill "+(ok?"ok":"bad");
+}
+async function overview(){
+  try{const d=await api("overview");setConnection(true);$("engine").textContent=d.ok?"Opérationnel":"À vérifier";$("version").textContent="Module "+d.addon_version;$("active").textContent=d.active;$("storage").textContent=bytes(d.storage.free);$("capacity").textContent="Sur "+bytes(d.storage.total);$("limit").textContent="STL · 3MF · "+d.max_upload_mb+" Mo maximum";}catch(e){setConnection(false);$("engine").textContent="Indisponible";$("active").textContent="—";$("storage").textContent="—";}
+}
+function fillSelect(id,values,selected){
+  const sel=$(id);sel.replaceChildren(...values.map(v=>{const o=text("option",typeof v==="string"?v:v.label);o.value=typeof v==="string"?v:v.value;return o;}));
+  if(values.some(v=>(typeof v==="string"?v:v.value)===selected))sel.value=selected;
+}
+async function catalogue(){
+  const old=$("machine").value;
+  try{
+    const d=await api("machines");state.machines=d.machines||[];$("machine-count").textContent=state.machines.length;
+    fillSelect("machine",state.machines.map(m=>({value:m.machine,label:m.model+" · "+m.nozzle+" mm"})),old);
+    if(!state.machines.length)notice("Aucun profil FDM exact disponible.",true);
+    await loadProfile();renderProfiles();
+  }catch(e){state.machines=[];state.profile=null;$("machine-count").textContent="—";notice(e.message,true);updateButtons();}
+}
+async function loadProfile(){
+  const requested=++state.profileRequest;state.profile=null;fillSelect("quality",[]);fillSelect("filament",[]);updateButtons();
+  const machine=$("machine").value;if(!machine)return;
+  try{
+    const p=await api("profiles?machine="+encodeURIComponent(machine));if(requested!==state.profileRequest)return;
+    const exact=state.machines.find(m=>m.machine===machine);
+    if(!exact||p.machine!==machine||p.nozzle!==exact.nozzle)throw new Error("Le profil reçu ne correspond pas à la machine sélectionnée.");
+    state.profile=p;fillSelect("quality",p.processes,p.default_process);fillSelect("filament",p.filaments,p.default_filament);
+    $("height").min=p.layer_height_min;$("height").max=p.layer_height_max;$("height").value="";$("bed-temp").max=p.bed_temperature_max;$("bed-temp").value="";$("nozzle-temp").value="";
+    notice("");
+  }catch(e){if(requested===state.profileRequest)notice(e.message,true);}
+  updateButtons();
+}
+function chooseFile(file){
+  if(state.pending||state.importing)return;
+  state.job=null;state.file=file&&/\.(stl|3mf)$/i.test(file.name)?file:null;
+  $("file-info").textContent=state.file?state.file.name+" · "+bytes(state.file.size):"Aucun modèle STL / 3MF valide";
+  $("import-status").textContent="";$("slice-status").textContent="";$("result").hidden=true;updateButtons();
+}
+$("model").addEventListener("change",e=>chooseFile(e.target.files[0]));
+for(const t of ["dragover","dragleave","drop"])$("drop-zone").addEventListener(t,e=>{e.preventDefault();$("drop-zone").classList.toggle("drag",t==="dragover");if(t==="drop")chooseFile(e.dataTransfer.files[0]);});
+$("upload").addEventListener("click",async()=>{
+  if(!state.file||state.importing||state.pending)return;
+  state.importing=true;updateButtons();notice("");$("import-status").textContent="Import en cours…";
+  try{const form=new FormData();form.append("file",state.file);const d=await api("models",{method:"POST",body:form});state.job=d.job_id;$("import-status").textContent="Modèle importé. Prêt à trancher.";}
+  catch(e){state.job=null;$("import-status").textContent="Import échoué.";notice(e.message,true);}
+  finally{state.importing=false;updateButtons();}
+});
+function download(path,label){const a=text("a",label,"download");a.href=url(path);a.download="";return a;}
+function renderResult(d){
+  $("result").hidden=false;const root=$("result-body");root.replaceChildren();
+  root.append(text("h3",d.machine||"Modèle"),text("p",(d.model_filename||"")+" · "+(d.plate_count||0)+" plateau(x)"));
+  const actions=el("div","actions");
+  for(const item of d.gcodes||[])actions.append(download("jobs/"+encodeURIComponent(d.id)+"/gcode?plate="+encodeURIComponent(item.plate),"Plateau "+item.plate+" · "+bytes(item.size)));
+  root.append(actions);
+  const stats=d.statistics?.summary;
+  if(d.plate_count===1 && stats && Number.isFinite(stats.time) && Number.isFinite(stats.weight)){
+    const minutes=Math.ceil(stats.time/60), duration=minutes>=60?Math.floor(minutes/60)+" h "+minutes%60+" min":minutes+" min";
+    root.append(text("p","Estimation OrcaSlicer : "+duration+" · "+stats.weight.toFixed(2)+" g"+(Number.isFinite(stats.layer_count)?" · "+stats.layer_count+" couches":"")));
+  }
+  if(d.archive?.status==="saved")root.append(text("p","Sauvegarde : "+d.archive.path));
+  if(d.archive?.status==="error")root.append(text("p","Tranchage réussi mais archive non enregistrée : "+d.archive.error,"badge error"));
+  if(d.archive?.status==="disabled")root.append(text("p","Archivage non demandé."));
+}
+$("slice-form").addEventListener("submit",async e=>{
+  e.preventDefault();if(!state.profile||!state.job||state.pending)return;
+  const profile=state.profile, id=state.job;
+  const options={machine:profile.machine,nozzle:profile.nozzle,process:$("quality").value,filament:$("filament").value,infill:Number($("infill").value),infill_pattern:$("pattern").value,wall_loops:Number($("walls").value),speed_percent:Number($("speed").value),plate:Number($("plate").value),supports:$("supports").checked,arrange:$("arrange").checked,archive_gcode:$("archive").checked};
+  for(const [field,key] of [["height","layer_height"],["nozzle-temp","nozzle_temperature"],["bed-temp","bed_temperature"]])if($(field).value!=="")options[key]=Number($(field).value);
+  state.pending=true;updateButtons();notice("");$("result").hidden=true;
+  $("slice-status").replaceChildren(el("span","busy"),document.createTextNode("Tranchage en cours… La tâche reste visible dans l’historique."));
+  try{const d=await api("jobs/"+encodeURIComponent(id)+"/slice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});if(d.status!=="sliced"||d.machine!==profile.machine||d.nozzle!==profile.nozzle)throw new Error("Résultat non confirmé.");renderResult(d);$("slice-status").textContent="Tranchage terminé.";}
+  catch(e){$("slice-status").textContent="Résultat non confirmé. Consultez l’historique avant de réessayer.";notice(e.message,true);}
+  finally{state.pending=false;updateButtons();overview();}
+});
+function badge(status){return text("span",statuses[status]||"Inconnu","badge "+(status==="sliced"?"ok":status==="error"||status==="interrupted"?"error":""));}
+function pager(section,total){
+  const offset=state.offsets[section];$(section+"-page").textContent=total?Math.floor(offset/50)+1+" / "+Math.ceil(total/50):"0 résultat";
+  $(section+"-prev").disabled=offset===0;$(section+"-next").disabled=offset+50>=total;
+}
+async function listJobs(){
+  const root=$("jobs-list");try{
+    const d=await api("jobs?offset="+state.offsets.jobs);root.replaceChildren();
+    for(const job of d.items){
+      const row=el("div","row"), info=el("div");info.append(text("h3",job.filename),badge(job.status),text("p",job.machine||"Machine non sélectionnée"),text("p",new Date(job.modified*1000).toLocaleString("fr-FR")));row.append(info);
+      const actions=el("div","actions");if(job.status==="sliced")for(const gc of job.gcodes||[])actions.append(download("jobs/"+encodeURIComponent(job.id)+"/gcode?plate="+encodeURIComponent(gc.plate),"Plateau "+gc.plate));
+      if(job.status==="uploaded"||job.status==="interrupted"||job.status==="error"){const b=text("button","Reprendre","secondary");b.type="button";b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}state.job=job.id;state.file=null;$("file-info").textContent=job.filename;$("model").value="";$("import-status").textContent="Modèle récupéré depuis l’historique.";$("result").hidden=true;if(state.machines.some(m=>m.machine===job.machine)){$("machine").value=job.machine;loadProfile();}show("slice");updateButtons();});actions.append(b);}
+      row.append(actions);root.append(row);
+    }
+    if(!d.items.length)root.append(text("p","Aucun tranchage sur cette page."));
+    pager("jobs",d.total);
+  }catch(e){root.replaceChildren(text("p",e.message,"muted"));}
+}
+async function listArchives(){
+  const root=$("archives-list");try{
+    const d=await api("archives?offset="+state.offsets.archives);root.replaceChildren();
+    for(const a of d.items){const row=el("div","row"),info=el("div"),actions=el("div","actions");info.append(text("h3",a.name),text("p",a.files.length+" fichier(s) · "+bytes(a.files.reduce((s,f)=>s+f.size,0))));for(const f of a.files)actions.append(download("archives/"+encodeURIComponent(a.name)+"/"+encodeURIComponent(f.filename),f.filename));row.append(info,actions);root.append(row);}
+    if(!d.items.length)root.append(text("p","Aucune archive permanente. Activez la sauvegarde lors d’un tranchage."));
+    pager("archives",d.total);
+  }catch(e){root.replaceChildren(text("p",e.message,"muted"));}
+}
+function renderProfiles(){
+  const root=$("profiles-list"),q=$("search").value.toLowerCase();root.replaceChildren();let matches=0;
+  for(const m of state.machines){if(!m.machine.toLowerCase().includes(q))continue;matches++;const row=el("div","row"),info=el("div"),b=text("button","Utiliser","secondary");info.append(text("h3",m.model+" · "+m.nozzle+" mm"),text("p",m.process_count+" qualités · "+m.filament_count+" filaments · "+m.layer_height_min+"–"+m.layer_height_max+" mm"));b.addEventListener("click",()=>{if(state.pending||state.importing){notice("Un travail est déjà en cours.",true);return;}$("machine").value=m.machine;loadProfile();show("slice");});row.append(info,b);root.append(row);}
+  if(!matches)root.append(text("p","Aucun profil correspondant."));
+}
+function show(page){state.page=page;for(const tab of document.querySelectorAll(".tab")){const selected=tab.dataset.page===page;tab.classList.toggle("selected",selected);if(selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}for(const section of document.querySelectorAll(".page"))section.hidden=section.id!==page;if(page==="jobs")listJobs();if(page==="archives")listArchives();if(page==="profiles")renderProfiles();}
+for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>show(tab.dataset.page));
+$("machine").addEventListener("change",loadProfile);$("search").addEventListener("input",renderProfiles);
+$("reload-jobs").addEventListener("click",listJobs);$("reload-archives").addEventListener("click",listArchives);
+for(const section of ["jobs","archives"])for(const [direction,delta] of [["prev",-50],["next",50]])$(section+"-"+direction).addEventListener("click",()=>{state.offsets[section]=Math.max(0,state.offsets[section]+delta);section==="jobs"?listJobs():listArchives();});
+$("refresh").addEventListener("click",()=>{overview();if(!state.pending&&!state.importing)catalogue();if(state.page==="jobs")listJobs();if(state.page==="archives")listArchives();});
+overview();catalogue();setInterval(()=>{if(document.visibilityState==="visible"){overview();if(state.page==="jobs")listJobs();}},10000);

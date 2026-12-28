@@ -516,6 +516,10 @@ async def install_printer_certificate(request: Request, authorization: Optional[
 @app.get("/api/profiles")
 def profiles(machine: str = MACHINE, authorization: Optional[str] = Header(None)):
     authorize(authorization)
+    return profiles_data(machine)
+
+
+def profiles_data(machine):
     if machine not in slicer_profiles.MACHINES:
         raise HTTPException(400, "Modèle ou buse non pris en charge par le slicer FDM.")
     presets = machine_presets(machine)
@@ -542,6 +546,10 @@ def profiles(machine: str = MACHINE, authorization: Optional[str] = Header(None)
 @app.get("/api/machines")
 def machines(authorization: Optional[str] = Header(None)):
     authorize(authorization)
+    return machines_data()
+
+
+def machines_data():
     available = []
     if ORCA.is_file():
         process_index = slicer_profiles.preset_index(PROCESS_DIR, "process")
@@ -559,6 +567,10 @@ def machines(authorization: Optional[str] = Header(None)):
 @app.post("/api/models")
 async def upload_model(file: UploadFile = File(...), authorization: Optional[str] = Header(None)):
     await run_in_threadpool(authorize, authorization)
+    return await upload_data(file)
+
+
+async def upload_data(file):
     filename = Path(file.filename or "model.stl").name
     suffix = Path(filename).suffix.lower()
     if suffix not in (".stl", ".3mf"):
@@ -590,6 +602,10 @@ async def upload_model(file: UploadFile = File(...), authorization: Optional[str
 @app.post("/api/jobs/{job_id}/slice")
 def slice_model(job_id: str, options: dict, authorization: Optional[str] = Header(None)):
     authorize(authorization)
+    return slice_data(job_id, options)
+
+
+def slice_data(job_id, options):
     folder = job_folder(job_id)
     machine = options.get("machine", MACHINE)
     if not isinstance(machine, str) or machine not in slicer_profiles.MACHINES:
@@ -893,12 +909,20 @@ def read_job_metadata(folder: Path):
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str, authorization: Optional[str] = Header(None)):
     authorize(authorization)
+    return job_data(job_id)
+
+
+def job_data(job_id):
     return read_job_metadata(job_folder(job_id))
 
 
 @app.get("/api/jobs/{job_id}/gcode")
 def download_gcode(job_id: str, authorization: Optional[str] = Header(None), plate: Optional[int] = None):
     authorize(authorization)
+    return gcode_data(job_id, plate)
+
+
+def gcode_data(job_id, plate=None):
     folder = job_folder(job_id)
     meta = read_job_metadata(folder)
     if meta.get("status") != "sliced":
@@ -926,3 +950,8 @@ def download_gcode(job_id: str, authorization: Optional[str] = Header(None), pla
     if path.stat().st_size == 0:
         raise HTTPException(409, "Le G-code enregistré est vide.")
     return FileResponse(path, filename=filename, media_type="application/octet-stream")
+
+
+# Only this allowlisted router exposes the web workspace; the Android API keeps its bearer checks.
+import web_ui
+web_ui.register(app, __import__(__name__))
