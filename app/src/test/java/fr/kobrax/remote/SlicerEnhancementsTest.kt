@@ -55,6 +55,10 @@ class SlicerEnhancementsTest {
         assertEquals(listOf("PLA"),loadedX.names); assertTrue(loadedX.unavailable)
         val loaded4 = AceAccessoryDiscovery.loadedMaterials(AceAccessoryDiscovery.Target(k4.model,k4.id),registry,read=::read)
         assertEquals(listOf("PETG-CF"),loaded4.names)
+        val restored4 = AceAccessoryDiscovery.loadedMaterials(AceAccessoryDiscovery.Target(k4.model,k4.id),registry) { id ->
+            read(id).apply { getJSONObject("attributes").put("restored",true) }
+        }
+        assertTrue(restored4.names.isEmpty()); assertTrue(restored4.unavailable)
         assertNull(SmartPreheatPolicy.exactPreset("PETG-CF"))
         assertNotNull(SmartPreheatPolicy.exactPreset("pla"))
     }

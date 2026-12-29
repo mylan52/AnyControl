@@ -175,7 +175,7 @@ internal object AceAccessoryDiscovery {
         }.orEmpty()
         for (id in (aceSlots + directSlots).distinct()) {
             val state = read(id)
-            if (state == null || state.optString("entity_id") != id) { unavailable = true; continue }
+            if (state == null || state.optString("entity_id") != id || state.optJSONObject("attributes")?.optBoolean("restored", false) == true) { unavailable = true; continue }
             val value = state.optString("state").trim().lowercase(Locale.ROOT)
             if (value in setOf("empty","none","not loaded","no filament")) continue
             if (value in setOf("","unavailable","unknown","null","offline","disconnected","—")) { unavailable = true; continue }

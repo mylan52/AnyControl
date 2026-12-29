@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /** Maintenance is deliberately a read/heat-only assistant, never a movement or extrusion control. */
 internal object PrinterMaintenancePolicy {
-    data class Material(val name: String, val normalRange: IntRange, val suggested: Int)
+    data class Material(val name: String, val normalRange: IntRange, val suggested: Int, val selection: MaintenanceFilamentChoices.Selection? = null)
     // Anycubic's filament loading guide and PLA+ product guide; normal filament temperatures,
     // not a high-temperature deep-cleaning procedure. The user's spool/model must permit the value.
     val materials = listOf(
@@ -18,7 +18,7 @@ internal object PrinterMaintenancePolicy {
     /** Normal bed temperature references from Anycubic's filament guide.
      * Choose the low end only; these are not guaranteed detachment temperatures.
      * Removal remains manual and only after full cooling. */
-    data class BedMaterial(val name: String, val normalRange: IntRange, val suggested: Int)
+    data class BedMaterial(val name: String, val normalRange: IntRange, val suggested: Int, val selection: MaintenanceFilamentChoices.Selection? = null)
     val bedMaterials = listOf(
         BedMaterial("PLA", 60..80, 60),
         BedMaterial("PLA+", 55..65, 55),
@@ -31,7 +31,7 @@ internal object PrinterMaintenancePolicy {
      * request. The bed and nozzle must both be cool and their setpoints zero. */
     fun releaseHeatingReady(material: BedMaterial, selected: Int, heater: SmartPreheatPolicy.Target,
                             cooling: CoolingTarget, readState: (String) -> JSONObject, stillCurrent: () -> Boolean): Boolean {
-        if (material !in bedMaterials || selected != material.suggested || selected !in material.normalRange ||
+        if (!(material in bedMaterials || material.selection?.let { MaintenanceFilamentChoices.bed(it) == material } == true) || selected != material.suggested || selected !in material.normalRange ||
             cooling.device != heater.device || cooling.entities["status"] != heater.status ||
             cooling.entities["printing"] != heater.printing || cooling.entities["bed_target"] != heater.bed ||
             cooling.entities["nozzle_target"] != heater.nozzle || !stillCurrent()) return false
@@ -77,7 +77,7 @@ internal object PrinterMaintenancePolicy {
 
     fun normalForAssistedHeating(material: Material, actual: JSONObject, selected: Int): Boolean {
         val measured = temperature("nozzle", actual) ?: return false
-        return material in materials && selected in material.normalRange && measured <= selected + 10
+        return (material in materials || material.selection?.let { MaintenanceFilamentChoices.nozzle(it) == material } == true) && selected == material.suggested && selected in material.normalRange && measured <= selected + 10
     }
 
     enum class CoolingStatus { COOL, WAIT, HEATING_ENABLED, NOT_IDLE, UNKNOWN }

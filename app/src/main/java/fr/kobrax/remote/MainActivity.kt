@@ -10127,6 +10127,51 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadMaintenanceFilaments(picker: MaintenanceFilamentPicker, shown: android.app.AlertDialog,
+                                         profile: JSONObject?, modelId: String?, connection: RefreshConnection,
+                                         session: SlicerSession?, sameSelection: () -> Boolean) {
+        fun current() = shown.isShowing && !isFinishing && !isDestroyed && sameSelection()
+        if (session == null || isOfflineMode()) picker.showRemote(null) else thread {
+            val presets = runCatching {
+                val health = checkSlicerHealth(session)
+                if (health.optJSONObject("capabilities")?.opt("filament_preheat_profiles") != true ||
+                    !sameSlicerSession(session)) throw IOException("Profils de filament indisponibles.")
+                http.newCall(slicerRequestFor(session.base,session.connection.token,
+                    SlicerMachineProfiles.profilesPath(session.machine))).execute().use {
+                    if (!it.isSuccessful) throw IOException("Profils indisponibles.")
+                    val data = JSONObject(it.body?.string().orEmpty())
+                    val verified = SlicerMachineProfiles.parse(session.machine,data)
+                    SmartPreheatPolicy.remotePresets(data,verified.filaments).also {
+                        if (it.size != verified.filaments.size) throw IOException("Inventaire incomplet.")
+                    }
+                }
+            }.getOrNull()
+            runOnUiThread { if (current() && sameSlicerSession(session)) picker.showRemote(presets) }
+        }
+        val model = SmartPreheatPolicy.modelName(modelId)
+        val device = profile?.takeIf { bindingConfirmed(it) }?.optString("ha_device_id").orEmpty()
+        if (profile == null || device.isBlank() || model == null || !printerIsConnected || isOfflineMode()) {
+            picker.showLoaded(null); return
+        }
+        val target = AceAccessoryDiscovery.Target(model,device)
+        val name = profile.optString("name")
+        thread {
+            val observed = runCatching {
+                val registry = readCentralRegistry(http)
+                val claims = aceBoundProfileClaims().filter { it.first != name && it.second == connection.host }.map { it.third }.toSet()
+                val states = mutableMapOf<String,JSONObject?>()
+                AceAccessoryDiscovery.loadedMaterials(target,registry,claims) { entity ->
+                    if (!sameSelection() || isOfflineMode()) null else states.getOrPut(entity) {
+                        aceStateHttp.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                            if (!it.isSuccessful) null else JSONObject(it.body?.string().orEmpty())
+                        }
+                    }
+                }
+            }.getOrNull()
+            runOnUiThread { if (current()) picker.showLoaded(observed) }
+        }
+    }
+
     private fun showNozzleMaintenance() {
         val profile = activePrinterProfile()
         val modelId = selectedPrinterModel()?.id
@@ -10146,12 +10191,10 @@ class MainActivity : Activity() {
         SlicerSettingsViews.title(panel, maintenanceText(
             "1. Vérifie le trajet du filament, le ventilateur du dissipateur (hotend), le ventilateur de pièce et la sonde de température. Si l’un est défectueux ou une alarme apparaît, ne chauffe pas.",
             "1. Check the filament path, hotend heatsink fan, part cooling fan and temperature sensor. If any is faulty or an alarm appears, do not heat."))
-        val options = listOf(maintenanceText("Filament inconnu / mélangé", "Unknown / mixed filament")) + PrinterMaintenancePolicy.materials.map { it.name }
-        val spinner = Spinner(context).apply {
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options)
-        }
-        panel.addView(spinner)
-        val guidance = label("", 13f, paletteText()); panel.addView(guidance)
+        val session = currentSlicerSession()
+        fun sameSelection() = sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId &&
+            currentRefreshConnection() == connection && currentSlicerSession() == session
+        val picker = MaintenanceFilamentPicker(context,panel,modelId,SmartPreheatPolicy.Heating.NOZZLE,::maintenanceText)
         SlicerSettingsViews.title(panel, maintenanceText(
             "2. Suis la procédure officielle de ton modèle pour retirer le filament. Ne force pas et ne touche jamais la buse chaude. Si l’obstruction persiste, arrête, laisse refroidir et contacte l’assistance.",
             "2. Follow your model's official filament removal procedure. Never force it or touch a hot nozzle. If still blocked, stop, let it cool and contact support."))
@@ -10169,15 +10212,14 @@ class MainActivity : Activity() {
         } else null
         if (!available) SlicerSettingsViews.title(panel, maintenanceText(
             "Chauffage indisponible : vérifie la connexion et les entités de la buse et d’état.", "Heating unavailable: check connection and nozzle/status entities."), secondary = true)
-        fun material() = PrinterMaintenancePolicy.materials.getOrNull(spinner.selectedItemPosition - 1)
+        fun material() = picker.selection(safety.isChecked)?.let(MaintenanceFilamentChoices::nozzle)
         builder.setTitle(maintenanceText("Débouchage de la buse", "Nozzle unclogging") + " · $name")
             .setView(ScrollView(context).apply { addView(panel) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
         if (available && profile != null && target != null && sensor != null) builder.setPositiveButton(maintenanceText("Chauffer la buse", "Heat nozzle")) { _, _ ->
             val m = material() ?: return@setPositiveButton
             val confirmed = manual?.isChecked == true
             if (!safety.isChecked || !SmartPreheatPolicy.canUseIdle(modelId, confirmed) ||
-                !sameProfile(activePrinterProfile(), profile) || selectedPrinterModel()?.id != modelId ||
-                currentRefreshConnection() != connection || !requirePrinterConnection()) return@setPositiveButton
+                !sameSelection() || !requirePrinterConnection()) return@setPositiveButton
             android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Confirmer : buse seule", "Confirm: nozzle only"))
                 .setMessage("$name · ${m.name} · ${m.suggested} °C\n\n" + maintenanceText(
                     "Le plateau reste inchangé. Aucun mouvement ni extrusion. Surveille la température réelle et annule la chauffe en cas d’anomalie.",
@@ -10185,8 +10227,7 @@ class MainActivity : Activity() {
                 .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
                 .setPositiveButton(maintenanceText("Chauffer", "Heat")) { _, _ ->
                     requestSensitiveCommandAccess {
-                        if (sameProfile(activePrinterProfile(), profile) && currentRefreshConnection() == connection &&
-                            selectedPrinterModel()?.id == modelId && requirePrinterConnection())
+                        if (sameSelection() && requirePrinterConnection())
                             applySmartPreheat(profile, modelId, target, SmartPreheatPolicy.Preset(m.name, m.suggested, 0), connection,
                                 confirmed, SmartPreheatPolicy.Heating.NOZZLE, m, sensor)
                     }
@@ -10195,18 +10236,14 @@ class MainActivity : Activity() {
         val shown = builder.create(); shown.show()
         fun update() {
             val m = material()
-            guidance.text = if (m == null) maintenanceText("Ne chauffe pas un filament inconnu. Identifie-le d’abord.", "Do not heat unknown filament. Identify it first.")
-                else "${m.name} · ${m.normalRange.first}–${m.normalRange.last} °C · " + maintenanceText("suggestion : ", "suggested: ") + "${m.suggested} °C"
-            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = available && m != null && safety.isChecked &&
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = available && sameSelection() && m != null && safety.isChecked &&
                 SmartPreheatPolicy.canUseIdle(modelId, manual?.isChecked == true)
         }
-        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { safety.isChecked = false; update() }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) { update() }
-        }
+        picker.onChanged = { safety.isChecked = false; update() }
         safety.setOnCheckedChangeListener { _, _ -> update() }
         manual?.setOnCheckedChangeListener { _, _ -> update() }
         update()
+        loadMaintenanceFilaments(picker,shown,profile,modelId,connection,session,::sameSelection)
     }
 
     private fun showPrintRemoval() {
@@ -10311,28 +10348,25 @@ class MainActivity : Activity() {
         profile: JSONObject, modelId: String?, heater: SmartPreheatPolicy.Target,
         cooling: PrinterMaintenancePolicy.CoolingTarget, connection: RefreshConnection, stop: Boolean
     ) {
+        val session = currentSlicerSession()
         fun sameSelection() = bindingConfirmed(profile) && sameProfile(activePrinterProfile(), profile) &&
-            selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection
+            selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection && currentSlicerSession() == session
         if (!sameSelection() || !requirePrinterConnection()) return
         val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
         val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
         val context = builder.context
         val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
         val name = profile.optString("name")
-        var materials: Spinner? = null
+        var picker: MaintenanceFilamentPicker? = null
         var safety: CheckBox? = null
-        var guidance: TextView? = null
         if (!stop) {
             SlicerSettingsViews.title(panel, maintenanceText(
-                "Aide de dernier recours : uniquement une pièce connue, entièrement refroidie, sur un plateau compatible. Les valeurs sont des références basses de chauffe normale du filament, pas des températures de décollage garanties.",
-                "Last resort only: a known, fully cooled part on a compatible plate. Temperatures are low normal bed settings for the filament, not guaranteed release temperatures."), secondary = true)
-            materials = Spinner(context).apply {
-                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                    listOf(maintenanceText("Filament inconnu / mélangé", "Unknown / mixed filament")) + PrinterMaintenancePolicy.bedMaterials.map { it.name })
-                setSelection(0)
-            }
-            panel.addView(materials)
-            guidance = label("", 13f, paletteText()); panel.addView(guidance)
+                "Aide de dernier recours : uniquement une pièce connue, entièrement refroidie, sur un plateau compatible. Les valeurs sont des références de chauffe normale du filament, pas des températures de décollage garanties.",
+                "Last resort only: a known, fully cooled part on a compatible plate. Temperatures are normal bed settings for the filament, not guaranteed release temperatures."), secondary = true)
+            picker = MaintenanceFilamentPicker(context,panel,modelId,SmartPreheatPolicy.Heating.BED,::maintenanceText)
+            SlicerSettingsViews.title(panel, maintenanceText(
+                "Les bobines actuellement chargées ne prouvent pas la matière de la pièce oubliée. Identifie la pièce avant de sélectionner un profil.",
+                "Currently loaded spools do not prove the forgotten print’s material. Identify the part before choosing a profile."), secondary = true)
             safety = CheckBox(context).apply {
                 text = maintenanceText(
                     "Je connais le filament et le plateau ; cette température est permise par la bobine, le plateau et l’imprimante. Machine au repos, froide, sans anomalie, et je reste à côté.",
@@ -10355,7 +10389,7 @@ class MainActivity : Activity() {
         SlicerSettingsViews.title(panel, maintenanceText(
             "Aucune chauffe de buse, aucun déplacement. Ne touche jamais la plaque chaude ; annule la chauffe, vérifie le refroidissement puis retire la pièce à froid.",
             "No nozzle heating, no movement. Never touch the hot plate; cancel heating, verify cooling, then remove the print when cold."), secondary = true)
-        fun selectedMaterial() = PrinterMaintenancePolicy.bedMaterials.getOrNull((materials?.selectedItemPosition ?: 0) - 1)
+        fun selectedMaterial() = picker?.selection(safety?.isChecked == true)?.let(MaintenanceFilamentChoices::bed)
         val shown = builder.setTitle((if (stop) maintenanceText("Arrêter le plateau", "Stop bed heating") else
             maintenanceText("Chauffage d’aide au retrait", "Assisted bed heating")) + " · $name")
             .setView(ScrollView(context).apply { addView(panel) })
@@ -10383,21 +10417,14 @@ class MainActivity : Activity() {
         shown.show()
         fun update() {
             val selected = selectedMaterial()
-            guidance?.text = if (selected == null) maintenanceText("Ne chauffe pas un filament inconnu ou mélangé.", "Do not heat unknown or mixed filament.")
-                else "${selected.name} · ${selected.normalRange.first}–${selected.normalRange.last} °C · " +
-                    maintenanceText("consigne proposée : ", "suggested setting: ") + "${selected.suggested} °C"
             shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled =
-                (stop || (selected != null && safety?.isChecked == true)) && SmartPreheatPolicy.canUseIdle(modelId, manual?.isChecked == true)
+                sameSelection() && (stop || (selected != null && safety?.isChecked == true)) && SmartPreheatPolicy.canUseIdle(modelId, manual?.isChecked == true)
         }
-        materials?.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                safety?.isChecked = false; update()
-            }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) { update() }
-        }
+        picker?.onChanged = { safety?.isChecked = false; update() }
         safety?.setOnCheckedChangeListener { _, _ -> update() }
         manual?.setOnCheckedChangeListener { _, _ -> update() }
         update()
+        picker?.let { loadMaintenanceFilaments(it,shown,profile,modelId,connection,session,::sameSelection) }
     }
 
     private fun applySmartPreheat(profile: JSONObject, modelId: String?, target: SmartPreheatPolicy.Target,
@@ -10428,12 +10455,14 @@ class MainActivity : Activity() {
                     }
                 }
                 if (material != null && (heating != SmartPreheatPolicy.Heating.NOZZLE || nozzleSensor == null ||
+                    material.selection?.let { it.modelId != modelId } == true ||
                     !PrinterMaintenancePolicy.verifiedNozzleSensor(modelId, target, nozzleSensor, registry) ||
                     !PrinterMaintenancePolicy.normalForAssistedHeating(material, read(nozzleSensor), preset.nozzle)))
                     throw IOException("Unverified nozzle temperature or material")
                 if (bedReleaseStop && (heating != SmartPreheatPolicy.Heating.BED || preset.bed != 0 || bedReleaseMaterial != null))
                     throw IOException("Unverified stop request")
                 if (bedReleaseMaterial != null && (heating != SmartPreheatPolicy.Heating.BED || material != null || releaseCooling == null ||
+                    bedReleaseMaterial.selection?.let { it.modelId != modelId } == true ||
                     !PrinterMaintenancePolicy.verifiedCooling(modelId, releaseCooling, registry) ||
                     !PrinterMaintenancePolicy.releaseHeatingReady(bedReleaseMaterial, preset.bed, target, releaseCooling, ::read, ::stillCurrent)))
                     throw IOException("Unverified bed release temperature or printer cooling")
