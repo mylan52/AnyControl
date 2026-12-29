@@ -1,0 +1,58 @@
+name: Publish verified Any Control 1.7.61-alpha
+on:
+  push:
+    branches: [dot/publish-1.7.61-alpha]
+    paths: ['.github/workflows/publish-verified-1.7.61-alpha.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'mylan52/AnyControl'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish previously validated APK (no build)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: 665f5456a770c5bd1134b695ebb7aa79111be9af
+          SOURCE_RUN: '52413568654'
+          EXPECTED_APK_SHA: 2d8b5f6c74334ce3f5b1ae71842cab643d3dd52a0b1f0876773fb7c6c09672e3
+          RELEASE_TAG: v1.7.61-alpha
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.7.60-alpha
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          mkdir -p dist
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name KobraXRemote-debug-apk --dir dist
+          test -s dist/app-debug.apk
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/app-debug.apk | sha256sum --check
+          mv dist/app-debug.apk dist/AnyRemote-1.7.61-alpha.apk
+          (cd dist && sha256sum AnyRemote-1.7.61-alpha.apk > AnyRemote-1.7.61-alpha.apk.sha256)
+          cat > dist/notes.md <<'NOTES'
+          ## Any Control 1.7.61-alpha
+          - Débouchage de la buse et aide au retrait d’une pièce : tous les profils compatibles exacts Any Slicer et les matières des bobines réellement détectées, ACE, intégrées et externes.
+          - Bobines chargées signalées et prioritaires, aucune sélection automatique. Les matières sans valeur vérifiée nécessitent une consigne fabricant et une confirmation explicite.
+          - Buse ou plateau uniquement, contrôles d’état, limites, refroidissement et association de l'imprimante conservés ; aucune chauffe, extrusion ou manipulation automatique.
+          - 38 tests JVM ciblés, tests Android (deux sélecteurs), lint, compilation CI et certificat historique vérifiés. Aucun essai physique ni installation sur téléphone.
+          - Any Slicer 0.6.24-alpha reste inchangé. Mettre uniquement l’APK à jour.
+
+          EN: printer/nozzle-specific maintenance filament profiles and verified loaded spool materials, explicit temperature selection and unchanged heater safeguards.
+          Code : https://github.com/mylan52/AnyControl/pull/60
+          Compilation : https://github.com/mylan52/AnyControl/actions/runs/52413568654
+          NOTES
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" \
+            --title "Any Control 1.7.61-alpha" --notes-file dist/notes.md --latest \
+            dist/AnyRemote-1.7.61-alpha.apk dist/AnyRemote-1.7.61-alpha.apk.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)" = "$SOURCE_COMMIT"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name as $tag | select(.draft == false and .prerelease == false) | $tag' | grep -Fx "$RELEASE_TAG"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'AnyRemote-1.7.61-alpha.apk' --dir dist/verified
+          printf '%s  %s\n' "$EXPECTED_APK_SHA" dist/verified/AnyRemote-1.7.61-alpha.apk | sha256sum --check
