@@ -150,8 +150,9 @@ object AdvancedPrinterTools {
         val technology = model?.technology ?: profile?.optString("printer_type", "fdm").orEmpty()
         val entities = profile?.optJSONObject("entities") ?: JSONObject()
         val missing = listOf("status", "progress").filter { entities.optString(it).isBlank() }
-        val haHost = profile?.optString("ha_host").orEmpty().ifBlank { prefs.getString("host", "").orEmpty() }
-        val slicerHost = profile?.optString("slicer_url").orEmpty().ifBlank { prefs.getString("slicer_url", "").orEmpty() }
+        val haHost = prefs.getString("host", "").orEmpty()
+        val savedSlicer = CentralHaProfiles.slicerSaved(profile, prefs.getString("slicer_url", ""))
+        val slicerHost = SlicerConnection.base(savedSlicer.first, haHost, savedSlicer.second)
         val specsKey = SPECS_PREFIX + profileKey(profile, model)
         val specs = try { JSONObject(prefs.getString(specsKey, "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
         val result = buildString {
