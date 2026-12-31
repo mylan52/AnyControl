@@ -19,11 +19,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceError
 import android.widget.*
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -53,23 +48,81 @@ class MainActivity : Activity() {
             "Accueil" to "Home", "Impression" to "Printing", "Caméra" to "Camera", "Réglages" to "Settings",
             "Imprimer" to "Print", "Réglages" to "Settings", "Contrôle local · Home Assistant + Tailscale" to "Local control · Home Assistant + Tailscale",
             "TABLEAU DE BORD" to "DASHBOARD", "MES IMPRIMANTES" to "MY PRINTERS",
-            "Vérifier les mises à jour" to "Check for updates", "Mise à jour vérifiée" to "Update verified", "ⓘ Informations sur l’application" to "ⓘ App information",
+            "Vérifier les mises à jour" to "Check for updates", "Vérifier quand même" to "Check anyway", "Mise à jour vérifiée" to "Update verified", "Vérification en cours…" to "Checking for updates…", "ⓘ Informations sur l’application" to "ⓘ App information",
             "MISES À JOUR" to "UPDATES", "Prêt" to "Ready", "Connecté" to "Connected",
-            "Home Assistant" to "Home Assistant", "Modifier la connexion" to "Edit connection",
+            "Home Assistant" to "Home Assistant", "Imprimante : connectée" to "Printer: connected", "Modifier la connexion" to "Edit connection",
             "✎ Modifier la connexion" to "✎ Edit connection", "Tester / actualiser" to "Test / refresh",
             "Enregistrer la connexion" to "Save connection", "Adresse Home Assistant" to "Home Assistant address",
             "Jeton HA (saisi ici, jamais partagé)" to "HA token (entered here, never shared)",
             "Gérer plusieurs imprimantes / profils" to "Manage multiple printers / profiles",
+            "Réglages de l’imprimante" to "Printer settings",
+            "● IMPRIMANTE ACTIVE" to "● ACTIVE PRINTER", "Sélection…" to "Selecting…",
+            "Modifier le modèle / la photo" to "Edit model / photo",
+            "Détecter automatiquement les entités" to "Automatically detect entities",
+            "Supprimer de la configuration" to "Remove from configuration",
+            "ACE : vérification…" to "ACE: checking…",
+            "ACE : appareil non associé" to "ACE: printer not linked",
+            "ACE : aucun détecté" to "ACE: none detected",
+            "ACE : indisponible / non confirmé" to "ACE: unavailable / unconfirmed",
+            "ACE : association ambiguë" to "ACE: ambiguous association",
+            "ACE : non vérifié" to "ACE: not verified",
+            "ACE : hors ligne" to "ACE: offline",
+            "Changeur multicolore intégré" to "Built-in multi-colour unit",
+            "ACE · type non identifié" to "ACE · unidentified type",
+            "Unité(s) non confirmée(s)" to "Unconfirmed unit(s)",
+            "Annuler" to "Cancel",
             "Diagnostic réseau et services" to "Network and service diagnostics",
             "Assistant de dépannage guidé" to "Guided troubleshooting",
             "Assistant de configuration guidée" to "Guided setup assistant",
             "Versions et état des composants" to "Component versions and status",
+            "Connexion au slicer" to "Slicer connection",
+            "Profil de qualité d’impression" to "Print quality profile",
+            "Profil de filament (matière)" to "Filament profile (material)",
+            "Température de buse (°C)" to "Nozzle temperature (°C)",
+            "Température du plateau (°C)" to "Bed temperature (°C)",
+            "Densité de remplissage" to "Infill density",
+            "Hauteur de couche (mm)" to "Layer height (mm)",
+            "Motif de remplissage" to "Infill pattern",
+            "Nombre de parois" to "Wall count",
+            "Couches supérieures" to "Top layers",
+            "Couches inférieures" to "Bottom layers",
+            "Type de support" to "Support type",
+            "Style de support" to "Support style",
+            "Angle de déclenchement des supports" to "Support threshold angle",
+            "Espacement de base des supports" to "Support base spacing",
+            "Vitesse globale" to "Global speed",
+            "Prix du filament (€/kg)" to "Filament price (€/kg)",
+            "Profils personnalisés" to "Custom profiles",
+            "Profil personnalisé à charger" to "Custom profile to load",
+            "Nom du profil personnalisé" to "Custom profile name",
+            "Générer automatiquement des supports" to "Generate supports automatically",
+            "Supports uniquement depuis le plateau" to "Supports from build plate only",
+            "Lignes" to "Rectilinear",
+            "Grille" to "Grid",
+            "Étoiles" to "Stars",
+            "Cubique" to "Cubic",
+            "Gyroïde" to "Gyroid",
+            "Nid d’abeille" to "Honeycomb",
+            "Nid d’abeille 3D" to "3D honeycomb",
+            "Cubique adaptatif" to "Adaptive cubic",
+            "Éclair" to "Lightning",
+            "Normal (automatique)" to "Normal (automatic)",
+            "Arborescent (automatique)" to "Tree (automatic)",
+            "Par défaut" to "Default",
+            "Ajusté" to "Snug",
+            "Organique" to "Organic",
+            "Arbre fin" to "Tree slim",
+            "Arbre robuste" to "Tree strong",
+            "Arbre hybride" to "Tree hybrid",
+            "Auto – température définie par le filament" to "Auto – filament temperature",
+            "Auto – épaisseur définie par le profil de qualité" to "Auto – quality profile layer height",
+            "Sélectionne un profil enregistré ou crée-en un ci-dessous." to "Select a saved profile or create one below.",
             "Activer le mode hors ligne" to "Enable offline mode", "Désactiver le mode hors ligne" to "Disable offline mode",
             "Verrouillage des commandes sensibles" to "Sensitive controls lock",
             "Recherche les versions stables publiées sur GitHub. Le téléchargement est vérifié par SHA-256 avant de proposer l’installation Android." to "Checks for stable versions published on GitHub. Downloads are verified with SHA-256 before Android installation is offered.",
             "Version actuellement installée :" to "Currently installed version:",
             "Code de version :" to "Version code:",
-            "Cette version correspond à celle installée sur ce téléphone." to "This is the version currently installed on this phone.",
+            "Une version alpha est une version de développement encore en test. Elle peut contenir des bugs ou des fonctionnalités incomplètes ; des mises à jour régulières l’améliorent. Ce n’est pas une version stable." to "An alpha is a development version still being tested. It may have bugs or incomplete features; regular updates improve it. It is not a stable version.",
             "Fermer" to "Close", "Oui, c'est activé" to "Yes, it's enabled", "Pas encore" to "Not yet",
             "Vérification Tailscale" to "Tailscale check",
             "As-tu bien activé Tailscale sur ton téléphone ?\n\nIl doit être connecté pour accéder à Home Assistant et au slicer à distance." to "Have you enabled Tailscale on your phone?\n\nIt must be connected to access Home Assistant and the slicer remotely.",
@@ -141,6 +194,7 @@ class MainActivity : Activity() {
     private var updateProgressText: TextView? = null
     private var updateCheckButton: Button? = null
     private val updateCheckCacheMs = 30L * 60L * 1000L
+    private val updateCheckGate = UpdateCheckGate()
     private lateinit var root: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var printerUnavailableView: LinearLayout
@@ -154,23 +208,29 @@ class MainActivity : Activity() {
     private lateinit var tokenInput: EditText
     private lateinit var feedback: TextView
     private lateinit var printerLanText: TextView
+    private var activeDashboardSections: LinearLayout? = null
     private var pendingGcodeFile: File? = null
     private var pendingTimelapseFile: File? = null
     private var pendingProfileBackupPassword: CharArray? = null
     @Volatile private var timelapseRunning = false
     private var darkTheme = true
+    private var configuredAccent: Int? = null
+    private val tileSelection = PrinterTileSelection()
+    private var restoreCancelledTileSelection = false
+    private var displayedPage = "Accueil"
     @Volatile private var printerIsConnected = false
     private val printerDependentViews = mutableListOf<View>()
     private var monitorActive = false
     private var nfcAdapter: NfcAdapter? = null
     @Volatile private var nfcReaderActive = false
-    @Volatile private var refreshInFlight = false
+    private val latestRefresh = LatestRefresh<RefreshConnection>()
+    private var verifiedRefreshConnection: RefreshConnection? = null
     @Volatile private var sensitiveUnlockUntil = 0L
     private var pendingDiagnosticsReport: String? = null
     private var pendingHistoryExport: String? = null
     private val tabletMode: Boolean get() = resources.configuration.smallestScreenWidthDp >= 600
 
-    private var host = "http://100.119.86.121:80"
+    @Volatile private var host = ""
 
     private val ids = linkedMapOf(
         "État" to "sensor.anycubic_kobra_x_status",
@@ -196,17 +256,13 @@ class MainActivity : Activity() {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
 
-        host = prefs.getString("host", host) ?: host
-        if (host == "http://100.119.86.121:8123") {
-            host = "http://100.119.86.121:80"
-            prefs.edit().putString("host", host).apply()
-        }
+        restoreActiveHaConnection()
         darkTheme = prefs.getBoolean("dark_theme", true)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         monitorActive = prefs.getBoolean("monitor_enabled", false) &&
-            !prefs.getBoolean("offline_mode", false) && isKobraXPrinterSelected()
+            !prefs.getBoolean("offline_mode", false) && canMonitorSelectedPrinter()
         if (!monitorActive && prefs.getBoolean("monitor_enabled", false) &&
-            (prefs.getBoolean("offline_mode", false) || !isKobraXPrinterSelected())) {
+            (prefs.getBoolean("offline_mode", false) || !canMonitorSelectedPrinter())) {
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
@@ -214,6 +270,7 @@ class MainActivity : Activity() {
         buildUi()
         if (monitorActive) startMonitorService()
         refresh()
+        enrichActiveProfileIfNeeded()
         maybeCheckForUpdates()
 
         // Tailscale must be active on the phone for remote access to the
@@ -223,7 +280,9 @@ class MainActivity : Activity() {
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Vérification Tailscale")
                     .setMessage("As-tu bien activé Tailscale sur ton téléphone ?\n\nIl doit être connecté pour accéder à Home Assistant et au slicer à distance.")
-                    .setPositiveButton("Oui, c'est activé", null)
+                    .setPositiveButton("Oui, c'est activé") { _, _ ->
+                        refreshAllLanStatuses(force = lanRefresh.needsRetry())
+                    }
                     .setNegativeButton("Pas encore") { _, _ ->
                         message("Pense à activer Tailscale avant de te connecter à Home Assistant ou au slicer à distance.")
                     }
@@ -232,11 +291,49 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildUi() {
+    private fun buildUi(animateTransitions: Boolean = true, requestedPage: String? = null) {
+        configuredAccent = readConfiguredAccent()
+        if (verifiedRefreshConnection == null || verifiedRefreshConnection != currentRefreshConnection()) printerIsConnected = false
         printerDependentViews.clear()
-        val kobraXControlsEnabled = isKobraXPrinterSelected()
-        val pageNames = listOf("Accueil", "Impression", "Caméra", "Slicer", "Réglages")
-        val visiblePageNames = if (kobraXControlsEnabled) pageNames else listOf("Accueil", "Réglages")
+        val pageNames = PrinterMenuPolicy.pages
+        val selectedProfile = activePrinterProfile()
+        val kobraXControlsEnabled = isLegacyKobraX(selectedProfile)
+        val selectedName = selectedProfile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
+        val selectedModel = selectedPrinterModel()
+        val deviceBound = bindingConfirmed(selectedProfile)
+        fun hasRole(key: String) = deviceBound && selectedProfile?.let { mappedEntity(it, key) } != null
+        val canMonitor = kobraXControlsEnabled || hasRole("status")
+        val fdm = selectedModel?.technology == "fdm"
+        val canUpload = kobraXControlsEnabled && PrinterMenuPolicy.canUploadGcode(true, hasSharedPrinterEndpoint(host))
+        val cameraCompatible = kobraXControlsEnabled || hasRole("camera")
+        val lightsCompatible = kobraXControlsEnabled || hasRole("camera_light") || hasRole("chamber_light")
+        fun unavailable(title: String): Button = action(title, false) {}.apply {
+            isEnabled = false
+            alpha = 0.42f
+            contentDescription = "$title · non disponible pour ce profil"
+        }
+        fun availableFeature(title: String, available: Boolean, requiresConnection: Boolean = false, click: () -> Unit): Button =
+            if (!available) unavailable(title)
+            else if (requiresConnection) printerAction(title, false, click)
+            else action(title, false, click)
+        fun capabilityAction(title: String, key: String, legacy: () -> Unit, mapped: (JSONObject) -> Unit): Button {
+            val route = PrinterMenuPolicy.route(kobraXControlsEnabled, deviceBound,
+                selectedProfile?.let { mappedEntity(it, key) } != null)
+            return when (route) {
+                PrinterMenuPolicy.Route.LEGACY -> printerAction(title, false, legacy)
+                PrinterMenuPolicy.Route.MAPPED -> printerAction(title, false) {
+                    selectedProfile?.let { if (sameProfile(activePrinterProfile(), it)) mapped(it) }
+                }
+                PrinterMenuPolicy.Route.UNAVAILABLE -> unavailable(title)
+            }
+        }
+        fun profileNotice() {
+            if (!kobraXControlsEnabled) root.addView(label(
+                if (selectedProfile == null) maintenanceText("Ajoute une imprimante à l’instance Home Assistant.", "Add a printer to the Home Assistant instance.")
+                else if (!deviceBound) maintenanceText("Profil : $selectedName. Association à vérifier. Utilise Détecter les entités dans les réglages de la tuile.", "Profile: $selectedName. Association needs verification. Detect entities in its tile settings.")
+                else "Profil : $selectedName. Les commandes dépendent des entités confirmées et des capacités de cette imprimante. Les fonctions non prises en charge restent grisées.",
+                12f, paletteMuted()))
+        }
         val pages = linkedMapOf<String, LinearLayout>()
         pageNames.forEach { name ->
             pages[name] = LinearLayout(this).apply {
@@ -326,7 +423,7 @@ class MainActivity : Activity() {
             background = roundedBackground(paletteSurface(), 18f, if (darkTheme) Color.rgb(39, 54, 75) else Color.rgb(222, 230, 240))
         }
         val navButtons = linkedMapOf<String, Button>()
-        fun showPage(name: String) {
+        fun showPage(name: String, animatePage: Boolean = true) {
             val pageChanged = pages[name]?.visibility != View.VISIBLE
             pages.forEach { (page, view) -> view.visibility = if (page == name) View.VISIBLE else View.GONE }
             navButtons.forEach { (page, button) ->
@@ -334,9 +431,10 @@ class MainActivity : Activity() {
                 button.alpha = if (page == name) 1f else 0.78f
             }
             scroll.scrollTo(0, 0)
-            if (pageChanged) pages[name]?.let { animateEntrance(it, 0L, 12f, 190L) }
+            displayedPage = name
+            if (pageChanged && animatePage) pages[name]?.let { animateEntrance(it, 0L, 12f, 190L) }
         }
-        visiblePageNames.forEach { name ->
+        pageNames.forEach { name ->
             val button = Button(this).apply {
                 text = when (name) { "Accueil" -> "⌂\n"+tr("Accueil"); "Impression" -> "▣\n"+tr("Imprimer"); "Caméra" -> "◉\n"+tr("Caméra"); "Slicer" -> "⌘\nSlicer"; else -> "⚙\n"+tr("Réglages") }
                 isAllCaps = false
@@ -419,8 +517,11 @@ class MainActivity : Activity() {
         }
 
         root.addView(action("Tester / actualiser", true) {
-            if (!hasSavedHomeAssistantConnection) saveConfig()
-            refresh()
+            if (!hasSavedHomeAssistantConnection) {
+                val newHost = hostInput.text.toString()
+                val newToken = tokenInput.text.toString()
+                testHomeAssistantDraft(newHost, newToken)
+            } else refresh(force = true)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -433,6 +534,9 @@ class MainActivity : Activity() {
                     (5 * resources.displayMetrics.density).toInt()
                 )
             }
+        })
+        root.addView(action(maintenanceText("Diagnostic connexion Home Assistant", "Home Assistant connection diagnostics"), false) {
+            showHomeAssistantConfigDialog()
         })
         root.addView(action("Gérer plusieurs imprimantes / profils", false) { showPrinterProfiles() })
 
@@ -450,7 +554,7 @@ class MainActivity : Activity() {
         root.addView(gap(10))
         root.addView(label("MISES À JOUR", 15f, Color.CYAN, true))
         root.addView(label("Recherche les versions stables publiées sur GitHub. Le téléchargement est vérifié par SHA-256 avant de proposer l’installation Android.", 12f, Color.LTGRAY))
-        val updateButton = action(updateCheckButtonLabel(), true) { checkForUpdates(showUpToDate = true) }
+        val updateButton = action(updateCheckButtonLabel(), true) { checkForUpdates(UpdateCheckTrigger.MANUAL) }
         updateCheckButton = updateButton
         root.addView(updateButton)
         scheduleUpdateCheckButtonReset()
@@ -459,7 +563,11 @@ class MainActivity : Activity() {
             val installedVersionCode = BuildConfig.VERSION_CODE
             android.app.AlertDialog.Builder(this)
                 .setTitle("Any Control")
-                .setMessage("Version actuellement installée : $installedVersion\nCode de version : $installedVersionCode\n\nCette version correspond à celle installée sur ce téléphone.")
+                .setMessage(maintenanceText("Version actuellement installée : ", "Installed version: ") + installedVersion +
+                    "\n" + maintenanceText("Code de version : ", "Version code: ") + installedVersionCode + "\n\n" +
+                    maintenanceText(
+                        "Une version alpha est une version de développement encore en test. Elle peut contenir des bugs ou des fonctionnalités incomplètes ; des mises à jour régulières l’améliorent. Ce n’est pas une version stable.",
+                        "An alpha is a development version still being tested. It may have bugs or incomplete features; regular updates improve it. It is not a stable version."))
                 .setPositiveButton("Fermer", null)
                 .show()
         })
@@ -478,7 +586,12 @@ class MainActivity : Activity() {
 
         fun addDashboardSection(key: String, title: String, content: () -> Unit) {
             val card = dashboardCard().apply { tag = key }
-            card.addView(label("☰  $title", 13f, paletteAccent(), true))
+            val header = label("☰  $title", 13f, paletteAccent(), true)
+            header.setOnLongClickListener {
+                if (activeDashboardSections !== dashboardSections || card.parent !== dashboardSections) false
+                else card.startDragAndDrop(ClipData.newPlainText("dashboard-section", key), View.DragShadowBuilder(card), card, 0)
+            }
+            card.addView(header)
             val body = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(2, 0, 2, 2)
@@ -491,7 +604,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(action("Personnaliser le tableau de bord", true) {
-            showDashboardCustomization(dashboardSections)
+            showDashboardCustomization()
         })
 
         addDashboardSection("printers", "MES IMPRIMANTES") {
@@ -499,7 +612,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, 0, 0, 4)
             }
-            renderPrinterTiles(printerTiles)
+            renderPrinterTiles(printerTiles, animateTransitions)
             root.addView(printerTiles)
             root.addView(action("Accessoires et pièces par imprimante", false) { ProjectLibrary.showAccessories(this, prefs) })
             root.addView(action("Bibliothèque de projets 3D", false) { ProjectLibrary.showProjects(this, prefs) })
@@ -515,6 +628,9 @@ class MainActivity : Activity() {
         }
         overviewCard.addView(instanceConnectionText)
         overviewCard.addView(printerConnectionText)
+        overviewCard.addView(action(maintenanceText("Réparer / tester la connexion HA", "Repair / test HA connection"), false) {
+            showHomeAssistantConfigDialog()
+        })
         statusText = label("Récupération des données…", 15f, Color.WHITE)
         statusText.setPadding(12, 8, 12, 8)
         overviewCard.addView(statusText)
@@ -532,8 +648,7 @@ class MainActivity : Activity() {
         }
         val printerImageSize = (150 * resources.displayMetrics.density).toInt()
         val unavailablePrinterImage = ImageView(this).apply {
-            val model = selectedPrinterModel()
-            setImageResource(model?.drawableRes ?: AnycubicPrinterCatalog.fallbackDrawableRes(model?.technology))
+            setImageResource(AnycubicPrinterCatalog.standaloneDrawable(selectedModel, selectedModel?.technology))
             alpha = 0.30f
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Illustration de l’imprimante indisponible"
@@ -572,11 +687,14 @@ class MainActivity : Activity() {
             root.addView(completedPrintCountText)
         }
 
-        if (kobraXControlsEnabled) {
+        run {
             addDashboardSection("tools", "OUTILS DE L’IMPRIMANTE") {
-                root.addView(action("Santé imprimante & diagnostic", false) { showPrinterHealth() })
-                root.addView(action("Maintenance préventive", false) { showMaintenanceTracker() })
-                root.addView(printerAction("Scénarios Home Assistant", false) { showHomeAssistantScenarios() })
+                profileNotice()
+                root.addView(availableFeature("Santé imprimante & diagnostic", deviceBound) { showPrinterHealth() })
+                root.addView(availableFeature("Maintenance préventive", fdm) { showMaintenanceTracker() })
+                root.addView(availableFeature("Scénarios Home Assistant", lightsCompatible, true) {
+                    if (kobraXControlsEnabled) showHomeAssistantScenarios() else selectedProfile?.let { showMappedScenarios(it) }
+                })
                 root.addView(action("Historique & statistiques impression", false) { showPrinterHistory() })
                 root.addView(action("Notifications récentes", false) {
                     android.app.AlertDialog.Builder(this)
@@ -587,6 +705,8 @@ class MainActivity : Activity() {
                 root.addView(action("Vue globale multi-imprimantes", false) { showMultiPrinterOverview() })
             }
             addDashboardSection("alerts", "SURVEILLANCE & ALERTES") {
+                profileNotice()
+                if (kobraXControlsEnabled) {
                 root.addView(label("Entité HA du capteur de fin de filament (facultatif)", 12f, Color.LTGRAY, true))
                 filamentSensorEntityInput = EditText(this).apply {
                     hint = "binary_sensor.capteur_filament"
@@ -610,74 +730,77 @@ class MainActivity : Activity() {
                         refresh()
                     }
                 })
+                } else {
+                    root.addView(label(if (hasRole("filament_runout")) "Capteur de filament détecté : ${selectedProfile?.let { mappedEntity(it, "filament_runout") }}" else "Aucun capteur de fin de filament confirmé dans Home Assistant.", 12f, paletteMuted()))
+                    root.addView(action("Configurer le capteur filament", false) { showPrinterEntityConfig() })
+                }
                 root.addView(action("Personnaliser les notifications", false) { showAlertPreferences() })
-        root.addView(action("Nouvelles options et automatisations", true) { showEnhancementSettings() })
-        root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
-        root.addView(action("Préchauffage intelligent", false) { showSmartPreheat() })
+                root.addView(action("Nouvelles options et automatisations", false) { showEnhancementSettings() })
+                root.addView(action("Rechercher une fonction", false) { showFeatureSearch() })
+                val preheatMachine = expectedSlicerMachine()
+                val preheatModel = selectedModel?.id
+                root.addView(availableFeature(maintenanceText("Préchauffage intelligent", "Smart preheating"),
+                    SmartPreheatPolicy.canPrepare(preheatMachine) || SmartPreheatPolicy.supportsIdle(preheatModel) || SmartPreheatPolicy.canConfirmManual(preheatModel)) { showSmartPreheat() })
+                if (!SmartPreheatPolicy.supportsIdle(preheatModel) && SmartPreheatPolicy.canPrepare(preheatMachine))
+                    root.addView(label(maintenanceText("Prépare les températures ou utilise les consignes Home Assistant au repos si tu as confirmé leur fonctionnement sur cette imprimante.",
+                        "Prepare temperatures, or use Home Assistant setpoints at idle if you have confirmed they work on this printer."), 11f, paletteMuted()))
+                root.addView(availableFeature(maintenanceText("Débouchage de la buse", "Nozzle unclogging"),
+                    PrinterMaintenancePolicy.applicable(preheatModel)) { showNozzleMaintenance() })
+                root.addView(availableFeature(maintenanceText("Retirer une pièce oubliée", "Remove a forgotten print"),
+                    PrinterMaintenancePolicy.applicable(preheatModel)) { showPrintRemoval() })
                 root.addView(action("Plage silencieuse des notifications", false) { showQuietHoursPreferences() })
-                root.addView(action(
-                    if (monitorActive) "Désactiver les alertes automatiques" else "Activer les alertes automatiques",
-                    false
+                root.addView(availableFeature(
+                    if (monitorActive && canMonitor) "Désactiver les alertes automatiques" else "Activer les alertes automatiques", canMonitor
                 ) { toggleMonitoring() })
                 root.addView(label("La surveillance utilise un service Android au premier plan et continue en arrière-plan. Android 15 limite ce type de service à 6 h par période de 24 h ; si le système l’arrête, rouvre l'application pour réactiver la surveillance.", 11f, Color.LTGRAY))
             }
-            addDashboardSection("lan", "SURVEILLANCE LAN DIRECTE") {
-                root.addView(label("SURVEILLANCE LAN DIRECTE — LECTURE SEULE", 15f, Color.CYAN, true))
+            addDashboardSection("lan", "STATUT LAN") {
+                val english = appLanguage == "en"
                 printerLanText = label(
-                    "Statut LAN direct désactivé par sécurité : le bootstrap Anycubic transmet actuellement un jeton en HTTP non chiffré. Aucun contact avec l'imprimante.",
-                    14f,
-                    Color.WHITE
+                    if (english) "Local network: not checked" else "Réseau local : non vérifié",
+                    14f, paletteText()
                 )
                 root.addView(printerLanText)
-                root.addView(action("Pourquoi le statut LAN direct est désactivé ?", false) {
-                    message("Le bootstrap Anycubic /info → /ctrl utilise HTTP non chiffré. Le certificat MQTT ne protège pas cet échange. Aucun appel n'est envoyé à l'imprimante.")
+                root.addView(action(if (english) "Refresh all LAN statuses" else "Actualiser tous les statuts LAN", false) {
+                    refreshAllLanStatuses(force = true)
                 })
                 root.addView(label(
-                    "Le certificat client seul ne sécurise pas le bootstrap HTTP. Le statut restera bloqué tant qu'un échange initial chiffré et authentifié n'aura pas été vérifié.",
-                    12f,
-                    Color.LTGRAY
+                    if (english) "Automatically checks every printer at startup. Home Assistant verifies device identity and state. Direct LAN only tests port reachability, without direct authentication."
+                    else "Vérification automatique au démarrage de chaque imprimante. L’identité et l’état sont vérifiés via Home Assistant ; le LAN direct teste uniquement l’accessibilité du port, sans authentification directe ni jeton LAN.",
+                    12f, paletteMuted()
                 ))
-            }
-        } else {
-            addDashboardSection("profile", "PROFIL DE L’IMPRIMANTE") {
-                val selectedModel = selectedPrinterModel()
-                root.addView(label(
-                    if (selectedModel?.technology == "resin")
-                        "Profil Photon résine sélectionné. Les commandes FDM sont masquées. Configure les entités de cette machine dans Home Assistant pour afficher sa télémétrie."
-                    else
-                        "Profil Anycubic sélectionné. Les commandes Kobra X sont désactivées pour éviter d'envoyer des ordres au mauvais modèle. Configure les entités Home Assistant de cette imprimante pour afficher ses données.",
-                    12f, Color.LTGRAY
-                ))
-                root.addView(action("Configurer les entités Home Assistant", true) { showPrinterEntityConfig() })
-                root.addView(action("Actualiser les données de cette imprimante", false) { refresh() })
             }
         }
-
-        fun persistDashboardOrder() {
-            val order = (0 until dashboardSections.childCount).mapNotNull { dashboardSections.getChildAt(it).tag as? String }
-            prefs.edit().putString("dashboard_section_order", order.joinToString(",")).apply()
+        addDashboardSection("profile", "PROFIL DE L’IMPRIMANTE") {
+            root.addView(label("Imprimante sélectionnée : $selectedName", 13f, paletteText(), true))
+            root.addView(label(
+                if (kobraXControlsEnabled) "Configuration historique Kobra X."
+                else if (deviceBound) "Entités Home Assistant associées à cet appareil."
+                else "Détecte ou configure les entités Home Assistant de cet appareil.",
+                12f, paletteMuted()))
+            root.addView(action("Détecter automatiquement les entités", true) {
+                activePrinterProfile()?.let { discoverProfileEntities(it) } ?: showPrinterProfiles()
+            })
+            root.addView(action("Configurer les entités Home Assistant", false) { showPrinterEntityConfig() })
+            root.addView(action("Actualiser les données de cette imprimante", false) { refresh(force = true) })
         }
 
         dashboardSectionViews.values.forEach { section ->
-            section.setOnLongClickListener {
-                val key = section.tag as? String ?: return@setOnLongClickListener false
-                val clip = ClipData.newPlainText("dashboard-section", key)
-                section.startDragAndDrop(clip, View.DragShadowBuilder(section), section, 0)
-            }
             section.setOnDragListener { target, event ->
+                val dragged = event.localState as? View
                 when (event.action) {
-                    android.view.DragEvent.ACTION_DRAG_STARTED -> true
+                    android.view.DragEvent.ACTION_DRAG_STARTED ->
+                        activeDashboardSections === dashboardSections && dragged != null &&
+                            dragged.parent === dashboardSections && target.parent === dashboardSections
                     android.view.DragEvent.ACTION_DRAG_ENTERED -> { target.alpha = 0.72f; true }
                     android.view.DragEvent.ACTION_DRAG_EXITED -> { target.alpha = 1f; true }
                     android.view.DragEvent.ACTION_DROP -> {
                         target.alpha = 1f
-                        val dragged = event.localState as? View
-                        if (dragged != null && dragged !== target && dragged.parent === dashboardSections) {
-                            val from = dashboardSections.indexOfChild(dragged)
-                            val to = dashboardSections.indexOfChild(target)
-                            dashboardSections.removeView(dragged)
-                            dashboardSections.addView(dragged, (if (from < to) to - 1 else to).coerceIn(0, dashboardSections.childCount))
-                            persistDashboardOrder()
+                        val from = dragged?.tag as? String
+                        val to = target.tag as? String
+                        if (activeDashboardSections === dashboardSections && dragged?.parent === dashboardSections &&
+                            target.parent === dashboardSections && from != null && to != null && from != to) {
+                            saveDashboardLayout(readDashboardLayout().moveTo(from, to))
                         }
                         true
                     }
@@ -687,71 +810,66 @@ class MainActivity : Activity() {
             }
         }
 
-        val savedOrder = (prefs.getString("dashboard_section_order", "") ?: "")
-            .split(",").filter { it.isNotBlank() }
-        val orderedKeys = savedOrder.filter { dashboardSectionViews.containsKey(it) } +
-            dashboardSectionViews.keys.filter { it !in savedOrder }
-        val hiddenSections = prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toSet() ?: emptySet()
+        val layout = readDashboardLayout()
         var sectionAnimationIndex = 0
-        orderedKeys.forEach { key ->
+        layout.order.forEach { key ->
             val section = dashboardSectionViews.getValue(key)
-            section.visibility = if (key in hiddenSections) View.GONE else View.VISIBLE
+            section.visibility = if (key in layout.hidden) View.GONE else View.VISIBLE
             dashboardSections.addView(section)
-            if (key !in hiddenSections) {
+            if (animateTransitions && key !in layout.hidden) {
                 animateEntrance(section, sectionAnimationIndex * 45L, 10f, 210L)
                 sectionAnimationIndex++
             }
         }
+        activeDashboardSections = dashboardSections
         root = dashboardPage
         root.addView(dashboardSections)
         root = pages.getValue("Impression")
         root.addView(label("COMMANDES", 15f, Color.CYAN, true))
-
+        profileNotice()
         row {
-            addView(printerAction("⏸ Pause", false) {
-                press("button.anycubic_kobra_x_pause")
+            addView(capabilityAction("⏸ Pause", "pause", { press("button.anycubic_kobra_x_pause") }) {
+                mappedCommand(it, "pause", "press")
             }, weight())
-
-            addView(printerAction("▶ Reprendre", false) {
-                press("button.anycubic_kobra_x_resume")
+            addView(capabilityAction("▶ Reprendre", "resume", { press("button.anycubic_kobra_x_resume") }) {
+                mappedCommand(it, "resume", "press")
             }, weight())
-
-            addView(printerAction("■ Arrêter", false) {
-                confirmStop()
+            addView(capabilityAction("■ Arrêter", "stop", { confirmStop() }) { profile ->
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Arrêter ${profile.optString("name")} ?")
+                    .setNegativeButton("Annuler", null)
+                    .setPositiveButton("Arrêter") { _, _ -> mappedCommand(profile, "stop", "press") }.show()
             }, weight())
         }
 
         root = pages.getValue("Caméra")
         root.addView(label("SURVEILLANCE VIDÉO", 15f, Color.CYAN, true))
+        profileNotice()
+        if (!kobraXControlsEnabled && deviceBound && selectedProfile?.let { mappedEntity(it, "camera") } != null)
+            root.addView(label(maintenanceText("Direct vidéo Home Assistant · délai variable selon le flux.", "Home Assistant live video · delay varies by stream."), 12f, paletteMuted()))
         row {
-            addView(printerAction("Caméra", false) {
-                cameraSnapshot()
+            addView(capabilityAction(maintenanceText("Direct caméra", "Live camera"), "camera", { cameraSnapshot() }) { cameraSnapshot() }, weight())
+            addView(capabilityAction("Instantané", "camera", { activePrinterProfile()?.let { mappedCamera(it, save = true) } }) { mappedCamera(it, save = true) }, weight())
+            addView(capabilityAction("Lumière caméra", "camera_light", { toggleLight("light.salle_a_manger_anycubic_kobra_x_camera_light") }) {
+                mappedCommand(it, "camera_light", "toggle")
             }, weight())
-
-            addView(printerAction("Instantané", false) {
-                cameraSnapshotImage()
-            }, weight())
-
-            addView(printerAction("Lumière caméra", false) {
-                toggleLight(
-                    "light.salle_a_manger_anycubic_kobra_x_camera_light"
-                )
-            }, weight())
-
-            addView(printerAction("Lumière enceinte", false) {
-                toggleLight(
-                    "light.salle_a_manger_anycubic_kobra_x_chamber_light"
-                )
+            addView(capabilityAction("Lumière enceinte", "chamber_light", { toggleLight("light.salle_a_manger_anycubic_kobra_x_chamber_light") }) {
+                mappedCommand(it, "chamber_light", "toggle")
             }, weight())
         }
 
-        root.addView(action("Configurer l'entité caméra", false) { configureCameraEntity() })
+        root.addView(action(maintenanceText("Détecter caméra et éclairages", "Detect camera and lights"), false) {
+            activePrinterProfile()?.let { discoverProfileEntities(it, cameraOnly = true) } ?: showPrinterProfiles()
+        })
+        root.addView(action("Configurer l'entité caméra", false) {
+            if (kobraXControlsEnabled) configureCameraEntity() else showPrinterEntityConfig()
+        })
+        if (cameraCompatible && canMonitor) {
         val cameraChangeSwitch = registerPrinterDependent(Switch(this).apply {
             text = "Alerte si l'image caméra change fortement (contrôle toutes les 5 min pendant l'impression)"
             setTextColor(Color.WHITE)
-            isChecked = prefs.getBoolean("camera_change_alert_enabled", false)
+            isChecked = prefs.getBoolean(monitorSettingKey("camera_change_alert_enabled"), false)
             setOnCheckedChangeListener { _, enabled ->
-                prefs.edit().putBoolean("camera_change_alert_enabled", enabled)
+                prefs.edit().putBoolean(monitorSettingKey("camera_change_alert_enabled"), enabled)
                     .remove("camera_change_reference").putLong("camera_change_last_sample", 0L).apply()
                 message(if (enabled) "Surveillance des changements d'image activée." else "Surveillance des changements d'image désactivée.")
             }
@@ -760,41 +878,49 @@ class MainActivity : Activity() {
         val cameraAiSwitch = registerPrinterDependent(Switch(this).apply {
             text = "Analyse automatique IA locale (toutes les 10 min pendant l'impression)"
             setTextColor(Color.WHITE)
-            isChecked = prefs.getBoolean("camera_ai_monitor_enabled", false)
+            isChecked = prefs.getBoolean(monitorSettingKey("camera_ai_monitor_enabled"), false)
             setOnCheckedChangeListener { button, enabled ->
                 if (enabled && (prefs.getString("local_ai_model", "") ?: "").isBlank()) {
                     button.isChecked = false
                     message("Configure d'abord un modèle Ollama compatible vision.")
                     showLocalAiSettings()
                 } else {
-                    prefs.edit().putBoolean("camera_ai_monitor_enabled", enabled).putLong("camera_ai_last_check", 0L).apply()
+                    prefs.edit().putBoolean(monitorSettingKey("camera_ai_monitor_enabled"), enabled).putLong("camera_ai_last_check", 0L).apply()
                     message(if (enabled) "Analyse visuelle automatique activée. Les alertes restent informatives." else "Analyse visuelle automatique désactivée.")
                 }
             }
         })
         root.addView(cameraAiSwitch)
+        } else {
+            root.addView(unavailable("Alerte si l'image caméra change fortement"))
+            root.addView(unavailable("Analyse automatique IA locale"))
+        }
         root.addView(label("Ces deux surveillances nécessitent aussi l'activation des alertes automatiques sur la page Accueil. L'analyse IA est facultative, utilise le serveur Ollama local configuré, peut se tromper et ne commande jamais l'imprimante.", 11f, Color.LTGRAY))
-        root.addView(printerAction("Analyser la caméra avec l'IA locale", false) {
+        root.addView(availableFeature("Analyser la caméra avec l'IA locale", cameraCompatible && fdm, true) {
             analyzeCameraWithLocalAi()
         })
         root.addView(label("Analyse visuelle ponctuelle par un modèle Ollama compatible vision. Le cliché est transmis uniquement au serveur local configuré ; aucune action automatique sur l'imprimante.", 11f, Color.LTGRAY))
-        root.addView(printerAction("Créer un timelapse GIF (2 minutes)", false) {
+        root.addView(availableFeature("Créer un timelapse GIF (2 minutes)", cameraCompatible, true) {
             createCameraTimelapse()
         })
-        root.addView(printerAction("Galerie des captures caméra", false) { showCameraGallery() })
-        root.addView(printerAction("Mode nuit : éclairage caméra + enceinte", false) { toggleNightLighting() })
+        root.addView(action("Galerie des captures caméra", false) { showCameraGallery() })
+        root.addView(availableFeature("Mode nuit : éclairage caméra + enceinte", lightsCompatible, true) {
+            if (kobraXControlsEnabled) toggleNightLighting() else selectedProfile?.let { showMappedScenarios(it) }
+        })
         root.addView(label("Capture un cliché toutes les 10 secondes pendant 2 minutes, puis génère un GIF local à enregistrer où tu veux.", 11f, Color.LTGRAY))
         root = pages.getValue("Impression")
         root.addView(label("ENVOI D'UN FICHIER", 15f, Color.CYAN, true))
         root.addView(gap(12))
         root.addView(label("IMPRESSION", 15f, Color.CYAN, true))
 
-        root.addView(printerAction("Envoyer un G-code à la Kobra X", true) {
-            chooseFile()
-        })
+        root.addView(if (canUpload)
+            printerAction("Envoyer un G-code à l’imprimante", true) { chooseFile() }
+            else unavailable("Envoyer un G-code à l’imprimante"))
         root.addView(
             label(
-                "Envoi via l’API OctoPrint de l’intégration Anycubic dans Home Assistant. Le fichier doit être déjà tranché pour la Kobra X.",
+                if (canUpload)
+                    "Envoi via l’API OctoPrint de l’intégration Anycubic. Le G-code doit être tranché pour $selectedName."
+                else "Envoi suspendu : l’API d’envoi ne permet pas de confirmer la machine cible.",
                 12f,
                 Color.LTGRAY
             )
@@ -803,19 +929,48 @@ class MainActivity : Activity() {
         root = pages.getValue("Slicer")
         root.addView(label("TRANCHAGE & BIBLIOTHÈQUE", 15f, Color.CYAN, true))
         root.addView(gap(8))
-        root.addView(action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
-            showSlicerSettings()
+        profileNotice()
+        root.addView(action(maintenanceText("Connexion Any Slicer · configurer / tester", "Any Slicer connection · configure / test"), false) {
+            showSlicerConnectionDialog()
         })
-        root.addView(label("Le modèle est tranché sur le Pi 5 avec OrcaSlicer. Le G-code peut ensuite être enregistré sur le téléphone.", 12f, Color.LTGRAY))
+        val selectedSliceMachine = expectedSlicerMachine()
+        root.addView(if (selectedSliceMachine != null) action("✂ Trancher un STL / 3MF sur le Raspberry Pi", true) {
+            showSlicerSettings()
+        } else unavailable("✂ Trancher un STL / 3MF sur le Raspberry Pi"))
+        if (selectedSliceMachine != null) root.addView(action("Choisir la buse installée", false) { showSlicerNozzlePicker() })
+        root.addView(label(if (selectedSliceMachine != null) "Profil machine : $selectedSliceMachine. Seuls les profils exacts disponibles pour la buse installée sont proposés ; confirme son diamètre avant de trancher." else if (!fdm) "Les imprimantes résine nécessitent Photon Workshop. La bibliothèque et les outils locaux restent accessibles." else "Aucun profil OrcaSlicer exact validé pour ce modèle. La bibliothèque et les outils locaux restent accessibles.", 12f, paletteMuted()))
+        if (!fdm) root.addView(action("Profils résine constructeur (référence)", false) { showResinReferenceProfiles() })
+        if (fdm && selectedSliceMachine == null && selectedModel != null) {
+            root.addView(action("Profils et documentation constructeur", false) {
+                val modelId = selectedModel.id
+                val source = when (modelId) {
+                    "kobra_go" -> "https://wiki.anycubic.com/en/fdm-3d-printer/kobra-go"
+                    "i3_mega" -> "https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-i3-mega"
+                    "mega_x" -> "https://store.anycubic.com/blogs/news/all-you-need-to-know-about-mega-x"
+                    "mega_pro" -> "https://store.anycubic.com/products/mega-pro"
+                    "predator" -> "https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-predator"
+                    "kossel" -> "https://store.anycubic.com/blogs/videos/all-you-need-to-know-about-anycubic-kossel"
+                    "kossel_plus" -> "https://store.anycubic.com/products/anycubic-kossel-3d-printer"
+                    else -> "https://wiki.anycubic.com/en/fdm-3d-printer/older-model"
+                }
+                android.app.AlertDialog.Builder(this).setTitle("Profils constructeur · ${selectedModel.name}")
+                    .setMessage("Aucun profil OrcaSlicer exact validé pour ce modèle. Consulte les ressources constructeur pour le slicer d’origine (Cura le cas échéant). Aucun profil d’une autre machine ne sera utilisé.")
+                    .setNegativeButton("Fermer", null)
+                    .setPositiveButton("Ouvrir la documentation") { _, _ ->
+                        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source))) }
+                        catch (_: Exception) { message("Impossible d’ouvrir la page du fabricant.") }
+                    }.show()
+            })
+        }
         root.addView(action("Historique des tranchages", false) {
             showSliceHistory()
         })
-        root.addView(action("Gestion des bobines et du stock de filament", false) { showFilamentInventory() })
+        root.addView(action("Gestion des bobines et du stock de filament", false) { showFilamentInventory(showStoredInventory = !kobraXControlsEnabled) })
         root.addView(action("File d’attente des G-code", false) { showPrintQueue() })
         root.addView(action("Analyser un fichier G-code", false) {
             pickGcodeForAnalysis()
         })
-        root.addView(action("Visualiser un G-code couche par couche", false) {
+        root.addView(action(GcodePreviewLabels.button(GcodePreviewLabels.Origin.IMPORTED, appLanguage == "en"), false) {
             pickGcodeForPreview()
         })
         root.addView(action("Bibliothèque locale STL / 3MF / G-code", false) {
@@ -842,19 +997,20 @@ class MainActivity : Activity() {
         )
 
         row {
-            addView(printerAction("Vitesse silencieuse", false) {
-                selectSpeed("silent")
+            addView(capabilityAction("Vitesse silencieuse", "speed", { selectSpeed("silent") }) {
+                mappedCommand(it, "speed", "select_option", option = "silent")
             }, weight())
 
-            addView(printerAction("Standard", false) {
-                selectSpeed("standard")
+            addView(capabilityAction("Standard", "speed", { selectSpeed("standard") }) {
+                mappedCommand(it, "speed", "select_option", option = "standard")
             }, weight())
 
-            addView(printerAction("Sport", false) {
-                selectSpeed("sport")
+            addView(capabilityAction("Sport", "speed", { selectSpeed("sport") }) {
+                mappedCommand(it, "speed", "select_option", option = "sport")
             }, weight())
         }
 
+        if (kobraXControlsEnabled) {
         addNumberControl(
             "Température buse",
             "number.anycubic_kobra_x_nozzle_target_temperature",
@@ -883,16 +1039,62 @@ class MainActivity : Activity() {
             100
         )
 
+        } else {
+            root.addView(capabilityAction("Température buse", "nozzle_target", {}) { mappedNumber(it, "nozzle_target", "Température buse") })
+            root.addView(capabilityAction("Température plateau", "bed_target", {}) { mappedNumber(it, "bed_target", "Température plateau") })
+            root.addView(capabilityAction("Ventilateur pièce (%)", "part_fan", {}) { mappedNumber(it, "part_fan", "Ventilateur pièce") })
+            root.addView(capabilityAction("Ventilateur auxiliaire (%)", "aux_fan", {}) { mappedNumber(it, "aux_fan", "Ventilateur auxiliaire") })
+        }
+
         root.addView(action("Actualiser les données", false) {
-            refresh()
+            refresh(force = true)
         })
         root = pages.getValue("Accueil")
-        val startupPage = prefs.getString("startup_page", "Accueil") ?: "Accueil"
-        showPage(if (startupPage in visiblePageNames) startupPage else "Accueil")
+        val startupPage = requestedPage ?: prefs.getString("startup_page", "Accueil") ?: "Accueil"
+        showPage(if (startupPage in pageNames) startupPage else "Accueil", animateTransitions)
+        // Also runs at initial construction, and after profile edits. Same profiles
+        // reuse the previous batch when the user changes tiles or rebuilds the UI.
+        refreshAllLanStatuses()
+    }
+
+    private fun showResinReferenceProfiles() {
+        val model = selectedPrinterModel() ?: return
+        if (model.technology != "resin") return
+        fun openSource(link: String) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+            catch (_: Exception) { message("Impossible d’ouvrir la page du fabricant.") }
+        }
+        val profiles = try {
+            resources.openRawResource(R.raw.resin_reference_profiles).bufferedReader().use {
+                ResinReferenceProfiles.read(model.id, JSONObject(it.readText()))
+            }
+        } catch (_: Exception) { emptyList() }
+        if (profiles.isEmpty()) {
+            android.app.AlertDialog.Builder(this).setTitle("Profils résine · ${model.name}")
+                .setMessage("Aucune table de référence exacte n’a été publiée pour ce modèle sur la page du fabricant. Les réglages d’une autre imprimante ne sont pas utilisés. Consulte Photon Workshop ou la documentation du constructeur.")
+                .setPositiveButton("Source Anycubic") { _, _ -> openSource(ResinReferenceProfiles.SOURCE) }
+                .setNegativeButton("Fermer", null).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this).setTitle("${model.name} · ${profiles.size} références résine")
+            .setItems(profiles.map { it.label }.toTypedArray()) { _, index ->
+                if (selectedPrinterModel()?.id != model.id) return@setItems
+                val preset = profiles[index]
+                val details = ResinReferenceProfiles.details(preset)
+                android.app.AlertDialog.Builder(this).setTitle(preset.label)
+                    .setMessage(details + "\n\nValeurs constructeur indicatives, pour le modèle et la résine sélectionnés. Vérifie le film, la température ambiante, les unités et les valeurs dans Photon Workshop. Aucun fichier imprimable n’est généré ni envoyé.")
+                    .setNeutralButton("Source") { _, _ -> openSource(preset.source) }
+                    .setPositiveButton("Copier") { _, _ ->
+                        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(preset.label, "${model.name} · ${preset.label}\n$details"))
+                        message("Réglages de référence copiés.")
+                    }.setNegativeButton("Fermer", null).show()
+            }.setNegativeButton("Fermer", null).show()
     }
 
     private fun showCustomProfileComparison() {
-        val profiles = try { org.json.JSONArray(prefs.getString("custom_slicer_profiles", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+        val machine = expectedSlicerMachine() ?: return
+        val profiles = try { org.json.JSONArray(prefs.getString(SlicerMachineProfiles.preferenceKey("custom_slicer_profiles", machine), "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
         val items = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
         if (items.size < 2) { message("Enregistre au moins deux profils personnalisés pour les comparer."); return }
         val names = items.map { it.optString("name", "Profil") }
@@ -973,31 +1175,30 @@ class MainActivity : Activity() {
                 val plain = ProfileBackup.decrypt(encrypted, password)
                 val backup = JSONObject(String(plain, Charsets.UTF_8))
                 val backupFormat = backup.optString("format")
-                if (backupFormat !in setOf("kxremote-profile-backup-v1", "kxremote-profile-backup-v2")) throw IOException("Version de sauvegarde non reconnue.")
+                if (backupFormat !in setOf("kxremote-profile-backup-v1", "kxremote-profile-backup-v2", "kxremote-profile-backup-v3")) throw IOException("Version de sauvegarde non reconnue.")
                 val profiles = backup.optJSONArray("printer_profiles") ?: throw IOException("Profils absents de la sauvegarde.")
                 if (profiles.length() > 12) throw IOException("La sauvegarde contient plus de 12 profils.")
                 for (i in 0 until profiles.length()) {
                     val profile = profiles.optJSONObject(i) ?: throw IOException("Profil invalide.")
                     val name = profile.optString("name").trim()
-                    val ha = profile.optString("ha_host").trim().trimEnd('/')
-                    val haToken = profile.optString("ha_token")
                     val slicer = profile.optString("slicer_url").trim().trimEnd('/')
-                    if (name.isBlank() || !isAllowedHomeAssistantUrl(ha) || haToken.isBlank()) throw IOException("Profil ${i + 1} invalide : configuration Home Assistant.")
+                    if (name.isBlank()) throw IOException("Profil ${i + 1} invalide : nom manquant.")
                     if ((slicer.isNotBlank() && !isAllowedSlicerUrl(slicer))) throw IOException("Profil ${i + 1} invalide : configuration slicer.")
                 }
                 val inventory = backup.optJSONArray("filament_inventory") ?: JSONArray()
                 val appData = backup.optJSONObject("app_data") ?: JSONObject()
                 val transformData = backup.optJSONArray("transform_history") ?: JSONArray()
                 val categories = arrayOf(
-                    "Profils imprimantes et connexions",
+                    "Profils imprimantes (sans connexion)",
                     "Stock de filaments",
                     "Projets et accessoires",
                     "Fiches techniques, coûts et comparaisons",
                     "Historique d'impression et télémétrie",
-                    "Historique des transformations 3D"
+                    "Historique des transformations 3D",
+                    "Connexion globale HA et Any Slicer (facultatif)"
                 )
                 runOnUiThread {
-                    val selected = BooleanArray(categories.size) { true }
+                    val selected = BooleanArray(categories.size) { it != 6 }
                     android.app.AlertDialog.Builder(this).setTitle("Restaurer une sauvegarde")
                         .setMessage("Choisis les catégories à restaurer. Les catégories non cochées resteront inchangées sur le téléphone.")
                         .setMultiChoiceItems(categories, selected) { _, which, checked -> selected[which] = checked }
@@ -1008,13 +1209,26 @@ class MainActivity : Activity() {
                             }
                             val edit = prefs.edit()
                             if (selected[0]) {
-                                edit.putString("printer_profiles", profiles.toString())
+                                edit.putString("printer_profiles", CentralHaProfiles.sanitize(profiles, true).toString())
                                     .putString("active_printer_profile", backup.optString("active_printer_profile"))
-                                    .putString("host", backup.optString("host"))
-                                    .putString("token", backup.optString("token"))
-                                    .putString("slicer_url", backup.optString("slicer_url"))
-                                                        host = backup.optString("host", host)
+                                    .putBoolean("monitor_enabled", false)
                             }
+                            if (selected[6]) {
+                                val restored = runCatching { verifiedHaCredentials(backup.optString("host"), backup.optString("token")) }.getOrNull()
+                                if (restored == null) { message("Connexion globale absente ou invalide dans cette sauvegarde."); return@setPositiveButton }
+                                val restoredSlicer = backup.optString("slicer_url").trim().trimEnd('/')
+                                if (restoredSlicer.isNotBlank() && !isAllowedSlicerUrl(restoredSlicer)) {
+                                    message("Adresse Any Slicer invalide dans cette sauvegarde."); return@setPositiveButton
+                                }
+                                edit.putString("host", restored.base).putString("token", restored.token)
+                                    .putString("slicer_url", restoredSlicer)
+                                    .putString(CentralHaProfiles.REGISTRY_EPOCH, java.util.UUID.randomUUID().toString())
+                                    .putBoolean("monitor_enabled", false)
+                                if (!selected[0]) edit.putString("printer_profiles", CentralHaProfiles.sanitize(readPrinterProfiles(), true).toString())
+                                if (backup.has("slicer_url_explicit")) edit.putBoolean("slicer_url_explicit", backup.optBoolean("slicer_url_explicit"))
+                                else edit.remove("slicer_url_explicit")
+                            }
+                            if (selected[0] || selected[6]) edit.putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
                             if (selected[1]) edit.putString("filament_inventory", inventory.toString())
                             if (selected[2]) {
                                 listOf("anyremote_projects_v1", "anyremote_accessories_v1").forEach { key ->
@@ -1036,6 +1250,19 @@ class MainActivity : Activity() {
                                 }
                             }
                             edit.apply()
+                            if (selected[0] || selected[6]) {
+                                restoreActiveHaConnection()
+                                latestRefresh.invalidate()
+                                updatePrinterConnection(false)
+                                monitorActive = false
+                                stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
+                                aceTileScanEpoch++
+                                aceTileScanInProgress = false
+                                aceTileScanQueued = false
+                                lastAceTargets = emptyList()
+                                aceTileResults.clear()
+                                lanRefresh.reset()
+                            }
                             if (selected[5] && backup.has("transform_history")) {
                                 getSharedPreferences("anyremote_model_transform_history", MODE_PRIVATE).edit()
                                     .putString("items", transformData.toString()).apply()
@@ -1048,36 +1275,163 @@ class MainActivity : Activity() {
             finally { password.fill(0.toChar()) }
         }
     }
+    private fun centralEpoch() = prefs.getString(CentralHaProfiles.REGISTRY_EPOCH, "").orEmpty()
+    private fun centralCredentials() = verifiedHaCredentials(prefs.getString("host", ""), prefs.getString("token", ""))
+    private fun bindingConfirmed(profile: JSONObject?) = CentralHaProfiles.bound(profile, centralEpoch())
+    private fun haResolution() = HomeAssistantConnection.resolve(prefs.getString("host", ""), prefs.getString("token", ""), null, null)
+
+    private fun restoreActiveHaConnection() {
+        val saved = prefs.getString("host", "").orEmpty()
+        host = HomeAssistantConnection.normalizeBase(saved) ?: saved.trim().trimEnd('/')
+        val profiles = readPrinterProfiles()
+        val sanitized = CentralHaProfiles.sanitize(profiles)
+        val edit = prefs.edit()
+        if (centralEpoch().isBlank()) edit.putString(CentralHaProfiles.REGISTRY_EPOCH, java.util.UUID.randomUUID().toString())
+        if (sanitized.toString() != profiles.toString()) edit.putString("printer_profiles", sanitized.toString())
+        edit.apply()
+    }
+
+    private fun haError(error: Throwable): String =
+        if (error is HomeAssistantConnection.Failure) HomeAssistantConnection.caption(error.problem, error.status, appLanguage == "en")
+        else HomeAssistantConnection.caption(HomeAssistantConnection.Problem.TRANSPORT, english = appLanguage == "en")
+
+    private fun verifiedHaCredentials(rawHost: String?, rawToken: String?): HomeAssistantConnection.Credentials =
+        HomeAssistantConnection.credentials(rawHost, rawToken)
+
     private fun showHomeAssistantConfigDialog() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 8, 20, 4) }
-        val address = EditText(this).apply { hint = "Adresse Home Assistant"; setSingleLine(true); setText(host) }
-        val token = EditText(this).apply { hint = "Jeton longue durée Home Assistant"; inputType = textPasswordType(); setText(prefs.getString("token", "")) }
-        panel.addView(label("Adresse privée ou Tailscale (port 80)", 12f, Color.DKGRAY, true)); panel.addView(address)
-        panel.addView(label("Jeton HA — conservé chiffré sur le téléphone", 12f, Color.DKGRAY, true)); panel.addView(token)
-        val dialog = android.app.AlertDialog.Builder(this).setTitle("Configurer Home Assistant")
-            .setView(panel).setNegativeButton("Annuler", null).setPositiveButton("Enregistrer", null).create()
-        dialog.setOnShowListener { dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val newHost = address.text.toString().trim().trimEnd('/')
-            val newToken = token.text.toString().trim()
-            if (!isAllowedHomeAssistantUrl(newHost) || newToken.isBlank()) {
-                message("Adresse refusée ou jeton HA manquant. Utilise une adresse privée/Tailscale valide.")
-                return@setOnClickListener
+        val snapshot = haResolution()
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 8) }
+        val address = EditText(context).apply {
+            hint = "http://adresse-IP-locale:8123"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true); setText(host)
+        }
+        val token = EditText(context).apply {
+            hint = maintenanceText("Jeton longue durée Home Assistant", "Long-lived Home Assistant token")
+            inputType = textPasswordType(); setSingleLine(true); setText(prefs.getString("token", ""))
+        }
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "Adresse exacte de Home Assistant, avec le port réellement utilisé (8123 standard, ou celui de ton proxy). Une adresse finissant par /api/ est acceptée. Aucun port ne sera changé automatiquement.",
+            "Exact Home Assistant address and actual port (8123 standard, or your proxy's port). An address ending in /api/ is accepted. No port is changed automatically."), secondary = true)
+        panel.addView(address)
+        SlicerSettingsViews.title(panel, maintenanceText("Jeton privé, enregistré chiffré sur le téléphone. Aucun jeton dans le diagnostic.",
+            "Private token, encrypted on the phone. No token in diagnostics."), secondary = true)
+        panel.addView(token)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "Cette connexion principale est partagée par toutes les imprimantes. Le choix d’une tuile ne la modifie jamais.",
+            "This main connection is shared by every printer. Selecting a tile never changes it."), secondary = true)
+        val result = label("", 13f, paletteText()); panel.addView(result)
+        val testRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dialog = builder.setTitle(maintenanceText("Connexion Home Assistant", "Home Assistant connection"))
+            .setView(ScrollView(context).apply { addView(panel) })
+            .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+            .setNeutralButton(maintenanceText("Tester", "Test"), null)
+            .setPositiveButton(maintenanceText("Enregistrer", "Save"), null).create()
+        dialog.setOnShowListener {
+            val test = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+            val save = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            test.setOnClickListener {
+                if (haResolution() != snapshot) {
+                    result.text = maintenanceText("Connexion principale modifiée : ouvre à nouveau ce réglage.", "Main connection changed: reopen these settings.")
+                    return@setOnClickListener
+                }
+                val candidate = try { verifiedHaCredentials(address.text.toString(), token.text.toString()) }
+                    catch (e: Exception) { result.text = haError(e); return@setOnClickListener }
+                if (isOfflineMode()) { result.text = HomeAssistantConnection.caption(HomeAssistantConnection.Problem.OFFLINE, english = appLanguage == "en"); return@setOnClickListener }
+                if (!testRunning.compareAndSet(false, true)) return@setOnClickListener
+                test.isEnabled = false; save.isEnabled = false
+                result.text = maintenanceText("Vérification de l’API HA…", "Checking the HA API…")
+                thread {
+                    val probe = runCatching { HomeAssistantConnection.probe(http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build(),
+                        HomeAssistantConnection.request(candidate)) }
+                    runOnUiThread {
+                        testRunning.set(false)
+                        if (!dialog.isShowing || isFinishing || isDestroyed) return@runOnUiThread
+                        test.isEnabled = true; save.isEnabled = true
+                        val unchanged = runCatching { verifiedHaCredentials(address.text.toString(), token.text.toString()) == candidate }.getOrDefault(false)
+                        if (!unchanged || haResolution() != snapshot || isOfflineMode()) {
+                            result.text = maintenanceText("Configuration modifiée. Relance le test.", "Configuration changed. Test again.")
+                        } else result.text = probe.fold(
+                            onSuccess = { maintenanceText("API Home Assistant et jeton confirmés. Tu peux enregistrer.", "Home Assistant API and token verified. You can save.") },
+                            onFailure = { haError(it) })
+                    }
+                }
             }
-            host = newHost
-            hostInput.setText(newHost)
-            tokenInput.setText(newToken)
-            prefs.edit().putString("host", newHost).putString("token", newToken).apply()
-            syncActivePrinterProfileConnection(newHost, newToken)
-            dialog.dismiss()
-            refresh()
-            message("Configuration Home Assistant enregistrée et profil actif synchronisé.")
-        } }
+            save.setOnClickListener {
+                if (haResolution() != snapshot) {
+                    result.text = maintenanceText("Connexion principale modifiée : ouvre à nouveau ce réglage.", "Main connection changed: reopen these settings.")
+                    return@setOnClickListener
+                }
+                val candidate = try { verifiedHaCredentials(address.text.toString(), token.text.toString()) }
+                    catch (e: Exception) { result.text = haError(e); return@setOnClickListener }
+                dialog.dismiss()
+                commitHomeAssistantConfig(candidate)
+            }
+        }
         dialog.show()
     }
+
+    private fun testHomeAssistantDraft(rawHost: String, rawToken: String) {
+        val candidate = try { verifiedHaCredentials(rawHost, rawToken) }
+            catch (e: Exception) { message(haError(e)); return }
+        if (isOfflineMode()) { message(HomeAssistantConnection.caption(HomeAssistantConnection.Problem.OFFLINE, english = appLanguage == "en")); return }
+        val snapshot = haResolution()
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Vérification de Home Assistant…", "Checking Home Assistant…")); setCancelable(false); show()
+        }
+        thread {
+            val test = runCatching { HomeAssistantConnection.probe(http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build(),
+                HomeAssistantConnection.request(candidate)) }
+            runOnUiThread {
+                waiting.dismiss()
+                if (isFinishing || isDestroyed || haResolution() != snapshot || isOfflineMode()) return@runOnUiThread
+                val builder = android.app.AlertDialog.Builder(this)
+                    .setTitle(maintenanceText("Test Home Assistant", "Home Assistant test"))
+                    .setMessage(test.fold(onSuccess = {
+                        maintenanceText("API et jeton confirmés. Enregistre pour utiliser cette connexion.", "API and token verified. Save to use this connection.")
+                    }, onFailure = { haError(it) }))
+                    .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+                if (test.isSuccess) builder.setPositiveButton(maintenanceText("Enregistrer", "Save")) { _, _ ->
+                    if (haResolution() == snapshot && !isOfflineMode()) commitHomeAssistantConfig(candidate)
+                }
+                builder.show()
+            }
+        }
+    }
+
+    private fun commitHomeAssistantConfig(candidate: HomeAssistantConnection.Credentials) {
+        val previous = runCatching { centralCredentials() }.getOrNull()
+        val changed = previous == null || !HomeAssistantConnection.sameOrigin(previous.base, candidate.base) || previous.token != candidate.token
+        latestRefresh.invalidate()
+        updatePrinterConnection(false)
+        sensitiveUnlockUntil = 0L
+        host = candidate.base
+        val editor = prefs.edit().putString("host", candidate.base).putString("token", candidate.token)
+            .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
+        if (changed) {
+            editor.putString(CentralHaProfiles.REGISTRY_EPOCH, java.util.UUID.randomUUID().toString())
+                .putString("printer_profiles", CentralHaProfiles.sanitize(readPrinterProfiles(), resetBindings = true).toString())
+                .putBoolean("monitor_enabled", false)
+            monitorActive = false
+            stopService(Intent(this, PrinterMonitorService::class.java))
+            aceTileScanEpoch++
+            aceTileScanInProgress = false
+            aceTileScanQueued = false
+            lastAceTargets = emptyList()
+            aceTileResults.clear()
+            lanRefresh.reset()
+        }
+        editor.apply()
+        buildUi()
+        refresh(force = true)
+        message(maintenanceText("Connexion principale enregistrée. Vérification des imprimantes…", "Main connection saved. Checking printers…"))
+    }
+
     private fun showConfigurationAssistant() {
         val haOk = isAllowedHomeAssistantUrl(host) && (prefs.getString("token", "") ?: "").isNotBlank()
-        val slicerUrl = (prefs.getString("slicer_url", "") ?: "").trim()
-                val slicerOk = slicerUrl.isNotBlank() && isAllowedSlicerUrl(slicerUrl) && haOk
+        val slicerOk = SlicerConnection.configured(slicerBase(), haOk)
         val profiles = try { org.json.JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]").length() } catch (_: Exception) { 0 }
         val inventory = try { org.json.JSONArray(prefs.getString("filament_inventory", "[]") ?: "[]").length() } catch (_: Exception) { 0 }
         val summary = "1. Home Assistant : " + (if (haOk) "configuré" else "à configurer") +
@@ -1090,7 +1444,7 @@ class MainActivity : Activity() {
             .setItems(arrayOf("Configurer Home Assistant", "Configurer le slicer", "Gérer les imprimantes", "Gérer le stock filament", "Activer / désactiver la surveillance")) { _, choice ->
                 when (choice) {
                     0 -> showHomeAssistantConfigDialog()
-                    1 -> showSlicerSettings()
+                    1 -> showSlicerConnectionDialog()
                     2 -> showPrinterProfiles()
                     3 -> showFilamentInventory()
                     4 -> toggleMonitoring()
@@ -1107,46 +1461,60 @@ class MainActivity : Activity() {
             return
         }
         val appVersion = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "inconnue" } catch (_: Exception) { "inconnue" }
-        val base = (prefs.getString("slicer_url", "") ?: "").trim().trimEnd('/')
-        val token = prefs.getString("token", "") ?: ""
-        val haConfigured = isAllowedHomeAssistantUrl(host) && (prefs.getString("token", "") ?: "").isNotBlank()
-        val slicerConfigured = base.isNotBlank() && isAllowedSlicerUrl(base) && haConfigured
+        val connection = currentRefreshConnection()
+        val base = slicerBase()
+        val machine = expectedSlicerMachine()
+        val haConfigured = isAllowedHomeAssistantUrl(connection.host) && connection.token.isNotBlank()
+        val slicerConfigured = SlicerConnection.configured(base, haConfigured)
         val localSummary = "Application Android : $appVersion\nHome Assistant : " + (if (haConfigured) "configuré" else "non configuré") +
-            "\nSurveillance : " + (if (monitorActive) "active" else "inactive") +
-            "\nSlicer : " + (if (slicerConfigured) "configuré" else "non configuré")
+            "\nSurveillance : " + (if (monitorActive) "active" else "inactive")
+        val title = "Centre de mises à jour et composants"
         if (!slicerConfigured) {
-            android.app.AlertDialog.Builder(this).setTitle("Centre de mises à jour et composants")
-                .setMessage(localSummary + "\n\nVersion de l’add-on : non disponible sans connexion valide.")
+            val reason = when {
+                !haConfigured -> "Connexion Home Assistant à configurer."
+                base.isBlank() -> "Adresse privée/Tailscale du slicer indisponible sur le port 8098."
+                else -> "Adresse du slicer non autorisée."
+            }
+            android.app.AlertDialog.Builder(this).setTitle(title)
+                .setMessage(localSummary + "\nSlicer : non configuré\n" + reason)
                 .setPositiveButton("Fermer", null).show()
             return
         }
         message("Lecture de l’état du slicer…")
         thread {
+            val statusHttp = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
             val details = try {
-                val req = Request.Builder().url("$base/health").get().build()
-                slicerHttp.newCall(req).execute().use { response ->
-                    val raw = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) throw IOException("HTTP " + response.code)
-                    val json = JSONObject(raw)
-                    val status = json.optJSONObject("profile_status") ?: JSONObject()
-                    "\nSlicer : " + (if (json.optBoolean("ok")) "opérationnel" else "dégradé") +
-                        "\nMoteur : " + json.optString("engine", "inconnu") +
-                        "\nMachine : " + json.optString("machine_profile", "inconnue") +
-                        "\nProfils qualité : " + status.optInt("process_count") +
-                        "\nProfils filament : " + status.optInt("filament_count") +
-                        "\nVersion add-on : " + json.optString("addon_version", "inconnue") +
-                        "\nAuto-update : " + when (json.optString("update_status", "unknown")) {
-                            "rebuilt" -> "à jour / reconstruction confirmée"
-                            "rebuild_pending" -> "mise à jour installée, reconstruction en attente"
-                            else -> "état non confirmé"
-                        } +
-                        (if (json.optLong("updated_at", 0L) > 0L) "\nDernière mise à jour : " +
-                            java.text.DateFormat.getDateTimeInstance().format(java.util.Date(json.optLong("updated_at") * 1000L)) else "")
+                val json = SlicerHandshake.json(statusHttp, SlicerHandshake.request(base, null, "/health"))
+                if (json.optString("engine") != "OrcaSlicer") throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE)
+                val health = "\nAny Slicer : " + (if (json.optBoolean("ok")) "service accessible" else "service dégradé") +
+                    "\nMoteur : " + json.optString("engine", "inconnu") +
+                    "\nVersion add-on : " + json.optString("addon_version", "inconnue") +
+                    "\nMises à jour du module : " + when (json.optString("update_status", "unknown")) {
+                        "supervisor_managed" -> "gérées par Home Assistant"
+                        "rebuilt" -> "reconstruction confirmée"
+                        "rebuild_pending" -> "reconstruction en attente"
+                        else -> "état non confirmé"
+                    }
+                val profileStatus = if (machine == null) {
+                    "\nImprimante active : aucun profil FDM exact pris en charge."
+                } else try {
+                    if (currentRefreshConnection() != connection || slicerBase() != base || isOfflineMode())
+                        throw IOException("Connexion modifiée.")
+                    val profiles = loadSlicerProfiles(SlicerSession(machine, base, connection))
+                    "\nAuthentification : confirmée" +
+                        "\nMachine active : " + profiles.machine +
+                        "\nProfils qualité : " + profiles.processes.size +
+                        "\nProfils filament : " + profiles.filaments.size +
+                        "\nTranchage : opérationnel pour cette machine"
+                } catch (e: Exception) {
+                    "\nMachine active : $machine\nTranchage : non confirmé (" + slicerError(e) + ")"
                 }
-            } catch (e: Exception) { "\nSlicer : indisponible (" + (e.message ?: "erreur réseau") + ")" }
+                health + profileStatus
+            } catch (e: Exception) { "\nSlicer : configuré, indisponible (" + slicerError(e) + ")" }
             runOnUiThread {
-                android.app.AlertDialog.Builder(this).setTitle("Centre de mises à jour et composants")
-                    .setMessage(localSummary + details + "\n\nLes mises à jour de l’application restent distribuées via ton workflow Codemagic. Aucun build ni téléchargement automatique n’est lancé ici.")
+                if (isFinishing || isDestroyed || currentRefreshConnection() != connection || slicerBase() != base || expectedSlicerMachine() != machine) return@runOnUiThread
+                android.app.AlertDialog.Builder(this).setTitle(title)
+                    .setMessage(localSummary + details + "\n\nLes mises à jour de l’application sont distribuées via GitHub.")
                     .setPositiveButton("Fermer", null).show()
             }
         }
@@ -1175,7 +1543,7 @@ class MainActivity : Activity() {
     }
     private fun showCameraGallery() {
         val directory = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir
-        val captures = directory.listFiles()?.filter { it.isFile && it.name.startsWith("KobraX_") && it.extension.equals("jpg", true) }
+        val captures = directory.listFiles()?.filter { it.isFile && (it.name.startsWith("KobraX_") || it.name.startsWith("AnyControl_")) && it.extension.equals("jpg", true) }
             ?.sortedByDescending { it.lastModified() } ?: emptyList()
         if (captures.isEmpty()) { message("Aucune capture caméra enregistrée."); return }
         val labels = captures.map { file ->
@@ -1206,6 +1574,9 @@ class MainActivity : Activity() {
         val profiles = try { org.json.JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]") }
             catch (_: Exception) { org.json.JSONArray() }
         if (profiles.length() == 0) { message("Aucun profil multi-imprimante enregistré."); return }
+        val credentials = runCatching { centralCredentials() }.getOrNull() ?: run { message("Connexion Home Assistant à configurer."); return }
+        val epoch = centralEpoch()
+        fun current() = !isOfflineMode() && centralEpoch() == epoch && runCatching { centralCredentials() }.getOrNull() == credentials
         message("Interrogation des imprimantes enregistrées…")
         thread {
             val results = java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -1213,13 +1584,14 @@ class MainActivity : Activity() {
             for (index in 0 until profiles.length()) {
                 val profile = profiles.optJSONObject(index) ?: continue
                 val name = profile.optString("name", "Imprimante " + (index + 1)).take(40)
-                val base = profile.optString("ha_host").trim().trimEnd('/')
-                val token = profile.optString("ha_token")
+                val base = credentials.base
+                val token = credentials.token
                 workers += thread(start = true) {
                     var line = "$name : indisponible"
                     try {
-                        if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) throw IOException("configuration invalide")
+                        if (!current() || !bindingConfirmed(profile)) throw IOException("Association à vérifier")
                         fun readState(entity: String): String {
+                            if (!current()) throw IOException("Connexion modifiée")
                             val req = Request.Builder().url("$base/api/states/$entity")
                                 .header("Authorization", "Bearer $token").get().build()
                             http.newCall(req).execute().use { response ->
@@ -1228,8 +1600,10 @@ class MainActivity : Activity() {
                                 return JSONObject(raw).optString("state", "—")
                             }
                         }
-                        val state = readState("sensor.anycubic_kobra_x_status")
-                        val percent = readState("sensor.anycubic_kobra_x_progress")
+                        val stateId = if (isLegacyKobraX(profile)) "sensor.anycubic_kobra_x_status" else mappedEntity(profile, "status")
+                        val progressId = if (isLegacyKobraX(profile)) "sensor.anycubic_kobra_x_progress" else mappedEntity(profile, "progress")
+                        val state = stateId?.let { readState(it) } ?: "non configuré"
+                        val percent = progressId?.let { readState(it) } ?: "—"
                         line = "$name : $state · $percent %"
                     } catch (e: Exception) { line = "$name : hors ligne (" + (e.message ?: "erreur") + ")" }
                     results.add(line)
@@ -1242,6 +1616,7 @@ class MainActivity : Activity() {
             }
             val report = results.sorted().joinToString("\n").ifBlank { "Aucune réponse des imprimantes." }
             runOnUiThread {
+                if (!current()) return@runOnUiThread
                 android.app.AlertDialog.Builder(this).setTitle("Vue globale multi-imprimantes")
                     .setMessage(report + "\n\nVue en lecture seule. Les imprimantes non interrogées dans les 35 secondes peuvent encore répondre en arrière-plan.")
                     .setPositiveButton("Fermer", null).show()
@@ -1250,62 +1625,19 @@ class MainActivity : Activity() {
         }
     }
     private fun autoAssignQueuedGcode(file: File) {
-        if (isOfflineMode()) { message("Mode hors ligne : affectation automatique indisponible."); return }
-        val profiles = try { org.json.JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
-        if (profiles.length() == 0) { message("Enregistre plusieurs imprimantes avant l’affectation automatique."); return }
-        message("Recherche parallèle d’une imprimante disponible…")
-        thread {
-            val available = java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
-            val latch = java.util.concurrent.CountDownLatch(profiles.length())
-            val quickClient = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
-            for (i in 0 until profiles.length()) {
-                val profile = profiles.optJSONObject(i)
-                if (profile == null) { latch.countDown(); continue }
-                thread(start = true) {
-                    try {
-                        val base = profile.optString("ha_host").trim().trimEnd('/')
-                        val token = profile.optString("ha_token")
-                        if (isAllowedHomeAssistantUrl(base) && token.isNotBlank()) {
-                        fun readState(entity: String): String {
-                            val req = Request.Builder().url("$base/api/states/$entity").header("Authorization", "Bearer $token").get().build()
-                            quickClient.newCall(req).execute().use { response ->
-                                val raw = response.body?.string().orEmpty()
-                                if (!response.isSuccessful) throw IOException("HTTP " + response.code)
-                                return JSONObject(raw).optString("state", "unknown").lowercase()
-                            }
-                        }
-                        val printing = readState("binary_sensor.anycubic_kobra_x_printing")
-                        val status = readState("sensor.anycubic_kobra_x_status")
-                        val idleState = status in setOf("idle", "ready", "standby", "finished", "complete", "completed")
-                        if (printing == "off" && idleState) available.compareAndSet(null, JSONObject(profile.toString()))
-                        }
-                    } catch (_: Exception) { /* Unreachable printers are skipped. */ }
-                    finally { latch.countDown() }
-                }
-            }
-            latch.await(25, TimeUnit.SECONDS)
-            val selected = available.get()
-            runOnUiThread {
-                if (selected == null) {
-                    message("Aucune imprimante libre et joignable détectée dans le délai. Aucun fichier envoyé.")
-                } else {
-                    val name = selected.optString("name", "Imprimante")
-                    android.app.AlertDialog.Builder(this).setTitle("Imprimante disponible détectée")
-                        .setMessage("Affectation proposée : " + name + "\nFichier : " + file.name + "\n\nConfirme avant tout envoi. La première couche doit être surveillée.")
-                        .setNegativeButton("Annuler", null)
-                        .setPositiveButton("Envoyer") { _, _ -> sendGcodeFileToProfile(file, selected) }.show()
-                }
-            }
-        }
+        message(maintenanceText("Affectation automatique suspendue : l’API d’envoi ne confirme pas la machine cible de l’instance partagée. Aucun fichier envoyé.",
+            "Automatic assignment disabled: the upload API does not verify the target printer in the shared instance. No file sent."))
     }
+
     private fun sendGcodeFileToProfile(file: File, profile: JSONObject) {
         if (isOfflineMode()) { message("Mode hors ligne : aucun G-code envoyé."); return }
         requestSensitiveCommandAccess { sendGcodeFileToProfileUnlocked(file, profile) }
     }
 
     private fun sendGcodeFileToProfileUnlocked(file: File, profile: JSONObject) {
-        val base = profile.optString("ha_host").trim().trimEnd('/')
-        val token = profile.optString("ha_token")
+        if (!isLegacyKobraX(profile) || hasSharedPrinterEndpoint(host)) { message("Cible d’envoi G-code non vérifiée pour plusieurs imprimantes."); return }
+        val base = host
+        val token = prefs.getString("token", "").orEmpty().trim()
         if (!isAllowedHomeAssistantUrl(base) || token.isBlank()) { message("Configuration de cette imprimante invalide."); return }
         message("Envoi vers " + profile.optString("name") + " via Home Assistant…")
         thread {
@@ -2007,8 +2339,7 @@ class MainActivity : Activity() {
     }
 
     private fun showFilamentInventory(showStoredInventory: Boolean = false) {
-        val selectedPrinter = prefs.getString("active_printer_profile", "Kobra X") ?: "Kobra X"
-        if (selectedPrinter.contains("Kobra X", ignoreCase = true) && !showStoredInventory) {
+        if (isKobraXPrinterSelected() && !showStoredInventory) {
             showAceFilamentInventory()
             return
         }
@@ -2241,7 +2572,48 @@ class MainActivity : Activity() {
         }
         return "$finishClock$dateLabel · dans $duration"
     }
+    private fun showMappedHealth(profile: JSONObject) {
+        if (isOfflineMode()) { message("Mode hors ligne : diagnostic indisponible."); return }
+        val fields = linkedMapOf("État" to "status", "Progression" to "progress", "Buse" to "nozzle",
+            "Plateau" to "bed", "Temps restant" to "remaining", "Fichier" to "file", "Ventilateur" to "part_fan")
+        message("Lecture des capteurs de ${profile.optString("name")}…")
+        thread {
+            try {
+                if (!sameProfile(activePrinterProfile(), profile) || !isAllowedHomeAssistantUrl(host)) throw IOException("Profil modifié ou adresse invalide.")
+                val registry = readCentralRegistry(http)
+                val device = profile.optString("ha_device_id")
+                val owned = registry.entities.filter { it.deviceId == device && !it.disabled && it.platform == "anycubic" }.map { it.id }.toSet()
+                if (device.isBlank() || registry.devices.none { it.id == device && !it.disabled })
+                    throw IOException("Associe d’abord l’appareil avec la détection automatique.")
+                val report = fields.entries.joinToString("\n") { (title, role) ->
+                    val id = mappedEntity(profile, role)
+                    val value = if (id == null || id !in owned) "Non associé" else try {
+                        http.newCall(profileRequest(profile, "/api/states/$id")).execute().use {
+                            if (!it.isSuccessful) "Indisponible" else {
+                                val obj = JSONObject(it.body?.string().orEmpty())
+                                val state = obj.optString("state")
+                                if (state in setOf("unavailable", "unknown", "")) "Indisponible" else state
+                            }
+                        }
+                    } catch (_: Exception) { "Indisponible" }
+                    "$title : $value"
+                }
+                runOnUiThread {
+                    if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    android.app.AlertDialog.Builder(this).setTitle("Santé · ${profile.optString("name")}")
+                        .setMessage(report).setPositiveButton("Fermer", null).show()
+                    PrinterHistory.recordEvent(prefs, "health_check", "Diagnostic des capteurs associés.")
+                }
+            } catch (e: Exception) { runOnUiThread { message("Diagnostic impossible : ${e.message}") } }
+        }
+    }
+
     private fun showPrinterHealth() {
+        if (!isKobraXPrinterSelected()) {
+            val profile = activePrinterProfile() ?: return
+            showMappedHealth(profile)
+            return
+        }
         if (isOfflineMode()) {
             message("Mode hors ligne : diagnostic imprimante indisponible.")
             return
@@ -2317,8 +2689,10 @@ class MainActivity : Activity() {
 
     private fun showMaintenanceTracker() {
         val current = MaintenanceTracker.currentHours(prefs)
-        val sourceEntity = MaintenanceTracker.hoursEntity(prefs)
-        val jobTimeEntity = MaintenanceTracker.jobTimeEntity(prefs)
+        val legacy = isKobraXPrinterSelected()
+        val sourceEntity = if (legacy) MaintenanceTracker.hoursEntity(prefs) else ""
+        val jobTimeEntity = if (legacy) MaintenanceTracker.jobTimeEntity(prefs)
+            else activePrinterProfile()?.let { mappedEntity(it, "elapsed") }.orEmpty()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 8)
@@ -2344,30 +2718,31 @@ class MainActivity : Activity() {
             hint = "Heures cumulées"
         }
         panel.addView(hoursInput)
-        panel.addView(label("Capteur Home Assistant cumulatif (facultatif)", 12f, paletteText(), true))
+        if (legacy) panel.addView(label("Capteur Home Assistant cumulatif (facultatif)", 12f, paletteText(), true))
         val entityInput = EditText(this).apply {
             setSingleLine(true)
             setText(sourceEntity)
             hint = "sensor.imprimante_heures_impression"
         }
-        panel.addView(entityInput)
-        panel.addView(label("Le capteur doit mesurer un total cumulatif et exposer une unité reconnue : h, min ou s. Un capteur de durée restante ou de durée du travail en cours ne convient pas.", 11f, paletteMuted()))
+        if (legacy) panel.addView(entityInput)
+        if (legacy) panel.addView(label("Le capteur doit mesurer un total cumulatif et exposer une unité reconnue : h, min ou s. Un capteur de durée restante ou de durée du travail en cours ne convient pas.", 11f, paletteMuted()))
         panel.addView(gap(8))
-        panel.addView(label("Capteur Anycubic · durée écoulée du travail en cours (v1.5.1)", 12f, paletteText(), true))
+        if (legacy) panel.addView(label("Capteur Anycubic · durée écoulée du travail en cours (v1.5.1)", 12f, paletteText(), true))
         val jobTimeInput = EditText(this).apply {
             setSingleLine(true)
             setText(jobTimeEntity)
             hint = "sensor.anycubic_kobra_x_elapsed_time"
         }
-        panel.addView(jobTimeInput)
-        panel.addView(label("Ton intégration Anycubic v1.5.1 expose `sensor.anycubic_kobra_x_elapsed_time` en heures (h). L'application cumule les écarts entre relevés et détecte la remise à zéro entre deux impressions. Laisser vide pour revenir au comptage estimé par état.", 11f, paletteMuted()))
+        if (legacy) panel.addView(jobTimeInput)
+        if (legacy) panel.addView(label("Ton intégration Anycubic v1.5.1 expose `sensor.anycubic_kobra_x_elapsed_time` en heures (h). L'application cumule les écarts entre relevés et détecte la remise à zéro entre deux impressions. Laisser vide pour revenir au comptage estimé par état.", 11f, paletteMuted()))
+        if (!legacy) panel.addView(label("Entretien : intervalles indicatifs. Suis en priorité le manuel du modèle sélectionné. Les capteurs sont détectés automatiquement.", 12f, paletteMuted()))
         panel.addView(label("Important : ce n'est pas un compteur usine de durée de vie. Le cumul démarre au premier relevé suivi ; l'historique antérieur doit être ajouté par correction manuelle si tu le connais.", 11f, paletteMuted()))
         val maintenanceNotifications = Switch(this).apply {
             text = "Notifications de maintenance"
-            isChecked = prefs.getBoolean("alert_maintenance", true)
+            isChecked = prefs.getBoolean(alertPreferenceStorageKey("alert_maintenance"), prefs.getBoolean("alert_maintenance", true))
             setTextColor(paletteText())
             setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("alert_maintenance", checked).apply()
+                prefs.edit().putBoolean(alertPreferenceStorageKey("alert_maintenance"), checked).apply()
             }
         }
         panel.addView(maintenanceNotifications)
@@ -2384,7 +2759,7 @@ class MainActivity : Activity() {
                 showMaintenanceTracker()
             }
         })
-        panel.addView(action("Enregistrer le capteur Home Assistant", false) {
+        if (legacy) panel.addView(action("Enregistrer le capteur Home Assistant", false) {
             val entity = entityInput.text.toString().trim()
             if (entity.isNotBlank() && !entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                 message("Entité invalide. Exemple : sensor.heures_impression")
@@ -2395,7 +2770,7 @@ class MainActivity : Activity() {
                 showMaintenanceTracker()
             }
         })
-        panel.addView(action("Enregistrer le capteur de durée d'impression", false) {
+        if (legacy) panel.addView(action("Enregistrer le capteur de durée d'impression", false) {
             val entity = jobTimeInput.text.toString().trim()
             if (entity.isNotBlank() && !entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                 message("Entité invalide. Exemple : sensor.anycubic_kobra_x_elapsed_time")
@@ -2406,7 +2781,7 @@ class MainActivity : Activity() {
                 showMaintenanceTracker()
             }
         })
-        if (sourceEntity.isNotBlank()) {
+        if (legacy && sourceEntity.isNotBlank()) {
             panel.addView(action("Désactiver le compteur cumulatif HA", false) {
                 MaintenanceTracker.setHoursEntity(prefs, "")
                 message("Le capteur cumulatif est désactivé ; le temps écoulé Anycubic sera utilisé.")
@@ -2584,6 +2959,63 @@ class MainActivity : Activity() {
             .setPositiveButton("Fermer", null)
             .setNeutralButton("Calendrier") { _, _ -> showMaintenanceTasks() }
             .show()
+    }
+
+    private fun showMappedScenarios(profile: JSONObject) {
+        val roles = listOf("camera_light", "chamber_light").filter { mappedEntity(profile, it) != null }
+        if (roles.isEmpty() || !requirePrinterConnection()) return
+        val choices = arrayOf("Allumer les éclairages disponibles", "Surveillance nocturne", "Éteindre les éclairages disponibles")
+        android.app.AlertDialog.Builder(this).setTitle("Éclairage · ${profile.optString("name")}")
+            .setItems(choices) { _, selected ->
+                val commands = roles.associateWith { key ->
+                    if (selected == 0 || (selected == 1 && key == "camera_light")) "turn_on" else "turn_off"
+                }
+                val dispatch: () -> Unit = {
+                    thread {
+                    try {
+                        if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !isAllowedHomeAssistantUrl(host)) throw IOException("Profil modifié.")
+                        val registry = readCentralRegistry(http)
+                        val device = profile.optString("ha_device_id")
+                        val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
+                        val targets = commands.map { (key, service) -> Triple(key, mappedEntity(profile, key) ?: throw IOException("Entité absente."), service) }
+                        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+                        if (model == null || !CentralHaProfiles.verified(profile, model.name, registry) || targets.any { it.second !in owned })
+                            throw IOException("Éclairage non associé ; relance la détection.")
+                        for ((role, id, service) in targets) {
+                            if (CameraAccessoryDiscovery.lightService(id, service) == null)
+                                throw IOException("Éclairage non pris en charge.")
+                            val observed = http.newCall(profileRequest(profile, "/api/states/$id")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Éclairage indisponible.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                            if (!CameraAccessoryDiscovery.available(role, observed)) throw IOException("Éclairage momentanément indisponible.")
+                        }
+                        for ((role, id, service) in targets) {
+                            if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
+                                throw IOException("Profil modifié : scénario interrompu.")
+                            val path = CameraAccessoryDiscovery.lightService(id, service) ?: throw IOException("Éclairage non pris en charge.")
+                            val observed = http.newCall(profileRequest(profile, "/api/states/$id")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Éclairage indisponible.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                            if (!CameraAccessoryDiscovery.available(role, observed) || !sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
+                                throw IOException("Éclairage indisponible ou profil modifié.")
+                            http.newCall(profileRequest(profile, path, JSONObject().put("entity_id", id))).execute().use {
+                                if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code} ; vérifie les éclairages.")
+                            }
+                        }
+                        runOnUiThread {
+                            if (sameProfile(activePrinterProfile(), profile)) {
+                                PrinterHistory.recordEvent(prefs, "ha_scenario", choices[selected])
+                                message("Scénario envoyé à ${profile.optString("name")}.")
+                            }
+                        }
+                    } catch (e: Exception) { runOnUiThread { message("Scénario interrompu : ${e.message}") } }
+                    }
+                }
+                if (roles.any { mappedEntity(profile, it)?.startsWith("switch.") == true }) requestSensitiveCommandAccess(dispatch)
+                else dispatch()
+            }.setNegativeButton("Annuler", null).show()
     }
 
     private fun showHomeAssistantScenarios() {
@@ -2804,18 +3236,18 @@ class MainActivity : Activity() {
     }
 
     private fun showPublishedUpdateHistory() {
+        if (isOfflineMode()) { message("Mode hors ligne : historique GitHub indisponible."); return }
         message("Récupération des versions publiées…")
         thread {
             try {
-                val connection = java.net.URL("https://api.github.com/repos/mylan52/KobraXRemote/releases?per_page=10").openConnection() as java.net.HttpURLConnection
-                connection.connectTimeout = 10000
-                connection.readTimeout = 12000
-                connection.setRequestProperty("Accept", "application/vnd.github+json")
-                connection.setRequestProperty("User-Agent", "AnyRemote-Android")
-                val status = connection.responseCode
-                val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                connection.disconnect()
-                if (status !in 200..299) throw IOException("GitHub HTTP $status")
+                val client = updateHttp.newBuilder().connectTimeout(10, TimeUnit.SECONDS)
+                    .readTimeout(12, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
+                val body = UpdateCheckRequest.execute(client, UpdateCheckRequest.Resource.HISTORY) {
+                    !isOfflineMode() && !isFinishing && !isDestroyed
+                }.use { response ->
+                    if (!response.isSuccessful) throw IOException("GitHub HTTP ${response.code}")
+                    response.body?.string().orEmpty()
+                }
                 val releases = JSONArray(body)
                 val entries = (0 until minOf(releases.length(), 10)).mapNotNull { i ->
                     val release = releases.optJSONObject(i) ?: return@mapNotNull null
@@ -2872,7 +3304,7 @@ class MainActivity : Activity() {
                     5 -> android.app.AlertDialog.Builder(this).setTitle("Statistiques mensuelles")
                         .setMessage(PrinterHistory.formatMonthlyStatistics(prefs)).setPositiveButton("Fermer", null).show()
                     4 -> android.app.AlertDialog.Builder(this).setTitle("Effacer les données locales ?")
-                        .setMessage("Les événements et échantillons de télémétrie seront supprimés. Les profils et fichiers de la bibliothèque ne seront pas touchés.")
+                        .setMessage("Les événements et échantillons de cette imprimante seront supprimés. Les autres profils et fichiers ne seront pas touchés.")
                         .setNegativeButton("Annuler", null).setPositiveButton("Effacer") { _, _ ->
                             PrinterHistory.clear(prefs)
                             message("Historique local effacé.")
@@ -2938,7 +3370,7 @@ class MainActivity : Activity() {
                     report.append("API : échec · ").append(e.message ?: "erreur réseau").append("\n")
                 }
             }
-            val slicerBase = (prefs.getString("slicer_url", "") ?: "").trim().trimEnd('/')
+            val slicerBase = slicerBase()
             report.append("\nSLICER ORCASLICER\n")
             if (slicerBase.isBlank()) {
                 report.append("Non configuré.\n")
@@ -3096,8 +3528,8 @@ class MainActivity : Activity() {
     }
 
     private fun toggleMonitoring() {
-        if (!isKobraXPrinterSelected()) {
-            message("La surveillance en arrière-plan est actuellement configurée pour la Kobra X uniquement.")
+        if (!canMonitorSelectedPrinter()) {
+            message("Détecte d’abord un capteur d’état associé à cette imprimante.")
             return
         }
         if (isOfflineMode()) {
@@ -3121,8 +3553,8 @@ class MainActivity : Activity() {
     }
 
     private fun enableMonitoring() {
-        if (!isKobraXPrinterSelected()) {
-            message("La surveillance en arrière-plan est actuellement configurée pour la Kobra X uniquement.")
+        if (!canMonitorSelectedPrinter()) {
+            message("Détecte d’abord un capteur d’état associé à cette imprimante.")
             return
         }
         if (isOfflineMode()) {
@@ -3152,86 +3584,71 @@ class MainActivity : Activity() {
         }
     }
 
+    @Volatile private var sliceChoiceForeground = false
     override fun onResume() {
         super.onResume()
+        sliceChoiceForeground = true
         val wasMonitoring = monitorActive
-        monitorActive = prefs.getBoolean("monitor_enabled", monitorActive) && !isOfflineMode() && isKobraXPrinterSelected()
-        if (!isKobraXPrinterSelected() && prefs.getBoolean("monitor_enabled", false)) {
+        monitorActive = prefs.getBoolean("monitor_enabled", monitorActive) && !isOfflineMode() && canMonitorSelectedPrinter()
+        if (!canMonitorSelectedPrinter() && prefs.getBoolean("monitor_enabled", false)) {
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
-        if (wasMonitoring != monitorActive) buildUi()
+        if (restoreCancelledTileSelection) {
+            restoreCancelledTileSelection = false
+            buildUi(animateTransitions = false, requestedPage = "Accueil")
+            refresh()
+        } else if (wasMonitoring != monitorActive) buildUi()
         if (monitorActive) {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
             } else startMonitorService()
         }
         if (isKobraXPrinterSelected()) scanAceSlotsAndPrompt()
+        enrichActiveProfileIfNeeded()
+        refreshAceTileAccessories()
+        aceScanHandler.removeCallbacks(aceScanTicker)
+        aceScanHandler.postDelayed(aceScanTicker, 30_000L)
+        refreshAllLanStatuses(force = lanRefresh.needsRetry())
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        if (tileSelection.isPending) true else super.dispatchTouchEvent(event)
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        if (tileSelection.isPending) true else super.dispatchKeyEvent(event)
+
     override fun onPause() {
+        sliceChoiceForeground = false
+        aceScanHandler.removeCallbacks(aceScanTicker)
+        aceManagementDialog?.dismiss()
+        aceManagementDialog = null
+        stopLiveCamera()
+        if (tileSelection.cancel()) restoreCancelledTileSelection = true
         stopNfcReader()
         super.onPause()
     }
 
     override fun onDestroy() {
+        stopLiveCamera()
+        lanRefresh.reset()
+        activeDashboardSections = null
+        aceTileScanEpoch++
+        aceScanHandler.removeCallbacks(aceScanTicker)
+        aceManagementDialog?.dismiss()
+        aceTileViews.clear()
+        aceTileResults.clear()
+        tileSelection.cancel()
+        latestRefresh.invalidate()
         pendingProfileBackupPassword?.fill(0.toChar())
         pendingProfileBackupPassword = null
         super.onDestroy()
     }
 
     private fun saveConfig() {
-        host = hostInput.text.toString().trim().trimEnd('/')
-
-        val token = tokenInput.text.toString().trim()
-
-        if (!isAllowedHomeAssistantUrl(host)) {
-            message("Adresse Home Assistant refusée : HTTPS pour un domaine public, HTTP uniquement sur le réseau privé/Tailscale, sans chemin ni identifiants.")
-            return
-        }
-
-        if (token.isBlank()) {
-            message("Saisis ton jeton Home Assistant.")
-            return
-        }
-
-        prefs.edit()
-            .putString("host", host)
-            .putString("token", token)
-            .apply()
-
-        tokenInput.setText(token)
-        syncActivePrinterProfileConnection(host, token)
-
-        buildUi()
-        message("Configuration enregistrée. Les identifiants sont maintenant masqués ; utilise « Modifier » pour les changer.")
-
-    }
-
-    /**
-     * Keep the active printer profile aligned with the global Home Assistant
-     * connection. This prevents a later profile activation from restoring an
-     * outdated HA token and breaking Slicer SSO.
-     */
-    private fun syncActivePrinterProfileConnection(newHost: String, newToken: String) {
-        val activeName = prefs.getString("active_printer_profile", "")?.trim().orEmpty()
-        if (activeName.isBlank()) return
-
-        val profiles = readPrinterProfiles()
-        var updated = false
-        val synchronizedProfiles = JSONArray()
-        for (i in 0 until profiles.length()) {
-            val profile = profiles.optJSONObject(i) ?: continue
-            if (profile.optString("name").equals(activeName, ignoreCase = true)) {
-                profile.put("ha_host", newHost)
-                profile.put("ha_token", newToken)
-                updated = true
-            }
-            synchronizedProfiles.put(profile)
-        }
-        if (updated) {
-            prefs.edit().putString("printer_profiles", synchronizedProfiles.toString()).apply()
-        }
+        val candidate = try { verifiedHaCredentials(hostInput.text.toString(), tokenInput.text.toString()) }
+            catch (e: Exception) { message(haError(e)); return }
+        commitHomeAssistantConfig(candidate)
     }
 
     private fun isOfflineMode(): Boolean = prefs.getBoolean("offline_mode", false)
@@ -3525,8 +3942,14 @@ class MainActivity : Activity() {
     private fun toggleOfflineMode() {
         val enable = !isOfflineMode()
         prefs.edit().putBoolean("offline_mode", enable)
+            .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
             .putBoolean("monitor_enabled", if (enable) false else monitorActive).apply()
         if (enable) {
+            aceTileScanEpoch++
+            aceTileScanInProgress = false
+            aceTileScanQueued = false
+            lastAceTargets = emptyList()
+            aceTileResults.clear()
             monitorActive = false
             stopService(Intent(this, PrinterMonitorService::class.java))
             sensitiveUnlockUntil = 0L
@@ -3535,6 +3958,7 @@ class MainActivity : Activity() {
             message("Mode hors ligne désactivé. Les connexions réseau peuvent reprendre.")
         }
         buildUi()
+        refresh()
     }
 
     private fun request(
@@ -3544,20 +3968,12 @@ class MainActivity : Activity() {
         contentType: String? = null
     ): Request {
         ensureNetworkAllowed()
-        val token = prefs.getString("token", "") ?: ""
-        if (token.isBlank()) {
-            throw IOException("Jeton Home Assistant manquant. Enregistre la configuration.")
-        }
-        if (host.isBlank()) {
-            throw IOException("Adresse Home Assistant manquante.")
-        }
-        if (!isAllowedHomeAssistantUrl(host)) {
-            throw IOException("Adresse Home Assistant invalide ou non autorisée.")
-        }
-
+        if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT)
+            throw HomeAssistantConnection.Failure(HomeAssistantConnection.Problem.CONFLICT)
+        val credentials = verifiedHaCredentials(host, prefs.getString("token", ""))
         val builder = Request.Builder()
-            .url(host + path)
-            .header("Authorization", "Bearer $token")
+            .url(credentials.base + path)
+            .header("Authorization", "Bearer ${credentials.token}")
             .header("Accept", "application/json")
 
         if (contentType != null) {
@@ -3569,47 +3985,55 @@ class MainActivity : Activity() {
         return builder.build()
     }
 
-    private fun syncFilamentStockFromRefresh(result: Map<String, String>) {
-        val selectedPrinter = prefs.getString("active_printer_profile", "Kobra X") ?: "Kobra X"
-        if (selectedPrinter.contains("Kobra X", ignoreCase = true)) return
-        if (monitorActive || isOfflineMode()) return
+    private fun prepareFilamentStockFromRefresh(
+        result: Map<String, String>, id: Long, connection: RefreshConnection
+    ): (() -> Unit)? {
+        val printerName = connection.profileName.ifBlank { "Kobra X" }
+        if (printerName.contains("Kobra X", ignoreCase = true) || monitorActive || connection.offline) return null
         val status = result["État"]?.lowercase().orEmpty()
         val isPrinting = status.contains("printing") || status.contains("impression") || status.contains("busy")
-        val printerName = prefs.getString("active_printer_profile", "Kobra X") ?: "Kobra X"
         if (!isPrinting) {
-            FilamentStockSync.applySample(prefs, 0.0, false, printerName, "", false)
-            prefs.edit().putBoolean("filament_sync_refresh_was_printing", false)
-                .remove("filament_sync_refresh_last_job").apply()
-            return
+            return {
+                if (!monitorActive) {
+                    FilamentStockSync.applySample(prefs, 0.0, false, printerName, "", false)
+                    prefs.edit().putBoolean("filament_sync_refresh_was_printing", false)
+                        .remove("filament_sync_refresh_last_job").apply()
+                }
+            }
         }
         val entity = (prefs.getString("filament_usage_sensor_entity", "sensor.anycubic_kobra_x_filament_used")
             ?: "sensor.anycubic_kobra_x_filament_used").trim()
-        if (!entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) return
-        try {
-            val response = http.newCall(request("/api/states/$entity")).execute()
+        if (!entity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) return null
+        return try {
+            val response = http.newCall(refreshRequest(id, connection, "/api/states/$entity")).execute()
             val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) return
+            if (!response.isSuccessful) return null
             val payload = JSONObject(raw)
             val stateValue = payload.optString("state", "")
             val unit = payload.optJSONObject("attributes")?.optString("unit_of_measurement", "g") ?: "g"
-            val grams = FilamentStockSync.parseGrams(stateValue, unit) ?: return
+            val grams = FilamentStockSync.parseGrams(stateValue, unit) ?: return null
             val jobKey = result["Fichier"]?.take(180)?.takeIf { it.isNotBlank() } ?: "job-inconnu"
-            val previousJob = prefs.getString("filament_sync_refresh_last_job", "") ?: ""
-            val wasPrinting = prefs.getBoolean("filament_sync_refresh_was_printing", false)
-            val newPrintDetected = !wasPrinting || (previousJob.isNotBlank() && previousJob != jobKey)
-            val sync = FilamentStockSync.applySample(prefs, grams, true, printerName, jobKey, newPrintDetected)
-            prefs.edit().putBoolean("filament_sync_refresh_was_printing", true)
-                .putString("filament_sync_refresh_last_job", jobKey).apply()
-            if (sync.deductedGrams > 0.0001) {
-                PrinterHistory.recordEvent(
-                    prefs, "filament_consumption",
-                    String.format(java.util.Locale.FRANCE,
-                        "%.2f g consommés ; %.1f g restants sur la bobine active. %s",
-                        sync.deductedGrams, sync.remainingGrams ?: 0.0, sync.message)
-                )
+            val applySample: () -> Unit = {
+                if (!monitorActive) {
+                    val previousJob = prefs.getString("filament_sync_refresh_last_job", "") ?: ""
+                    val wasPrinting = prefs.getBoolean("filament_sync_refresh_was_printing", false)
+                    val newPrintDetected = !wasPrinting || (previousJob.isNotBlank() && previousJob != jobKey)
+                    val sync = FilamentStockSync.applySample(prefs, grams, true, printerName, jobKey, newPrintDetected)
+                    prefs.edit().putBoolean("filament_sync_refresh_was_printing", true)
+                        .putString("filament_sync_refresh_last_job", jobKey).apply()
+                    if (sync.deductedGrams > 0.0001) {
+                        PrinterHistory.recordEvent(
+                            prefs, "filament_consumption",
+                            String.format(java.util.Locale.FRANCE,
+                                "%.2f g consommés ; %.1f g restants sur la bobine active. %s",
+                                sync.deductedGrams, sync.remainingGrams ?: 0.0, sync.message)
+                        )
+                    }
+                }
             }
+            applySample
         } catch (_: Exception) {
-            // Le stock reste intact si le capteur de consommation n'est pas disponible.
+            null
         }
     }
 
@@ -3631,72 +4055,37 @@ class MainActivity : Activity() {
         else runOnUiThread { update() }
     }
 
-    private fun refresh() {
-        if (!isKobraXPrinterSelected() && !isOfflineMode()) {
-            updatePrinterConnection(false)
-            if (!::statusText.isInitialized || refreshInFlight) return
-            refreshInFlight = true
-            statusText.text = "Lecture du profil Home Assistant…"
-            updateHomeAssistantSettingsStatus("Vérification…", paletteMuted())
-            if (::instanceConnectionText.isInitialized) instanceConnectionText.text = "Home Assistant : vérification…"
-            if (::printerConnectionText.isInitialized) printerConnectionText.text = "Imprimante : vérification…"
-            thread {
-                try {
-                    val apiResponse = http.newCall(request("/api/")).execute()
-                    val apiBody = apiResponse.body?.string().orEmpty()
-                    if (!apiResponse.isSuccessful) throw IOException("API Home Assistant " + apiResponse.code + " : " + apiBody)
-                    val profile = activePrinterProfile()
-                    val entities = profile?.optJSONObject("entities") ?: JSONObject()
-                    val values = linkedMapOf<String, String>()
-                    val fields = linkedMapOf(
-                        "État" to "status",
-                        "Progression" to "progress",
-                        "Buse" to "nozzle",
-                        "Plateau" to "bed",
-                        "Temps restant" to "remaining",
-                        "Fichier" to "file"
-                    )
-                    for ((label, key) in fields) {
-                        val entity = entities.optString(key).trim()
-                        if (!entity.matches(Regex("^[a-z_]+\\.[a-zA-Z0-9_]+$"))) continue
-                        try {
-                            val response = http.newCall(request("/api/states/$entity")).execute()
-                            val raw = response.body?.string().orEmpty()
-                            if (response.isSuccessful) values[label] = JSONObject(raw).optString("state", "—")
-                        } catch (_: Exception) {}
-                    }
-                    runOnUiThread {
-                        instanceConnectionText.text = "Home Assistant : connecté"
-                        instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
-                        updateHomeAssistantSettingsStatus("Connecté", Color.rgb(46, 190, 110))
-                        val printerState = values["État"].orEmpty().lowercase(java.util.Locale.ROOT)
-                        val available = printerState.isNotBlank() && printerState !in setOf("unknown", "unavailable", "none", "offline")
-                        printerConnectionText.text = if (available) "Imprimante : connectée · ${values["État"]}" else "Imprimante : entités non configurées / indisponibles"
-                        printerConnectionText.setTextColor(if (available) Color.rgb(46, 190, 110) else Color.rgb(235, 166, 55))
-                        updatePrinterConnection(available)
-                        showPrinterUnavailableVisual(!available)
-                        progress.progress = values["Progression"]?.toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: 0
-                        statusText.text = if (values.isEmpty()) "Aucune entité de télémétrie configurée. Appuie sur « Configurer les entités Home Assistant »." else values.entries.joinToString("\n") { "${it.key} : ${it.value}" }
-                        refreshInFlight = false
-                        prefs.edit().putBoolean("monitor_last_connected", true).apply()
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        instanceConnectionText.text = "Home Assistant : déconnecté / inaccessible"
-                        instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
-                        updateHomeAssistantSettingsStatus("Déconnecté / inaccessible", Color.rgb(235, 80, 80))
-                        printerConnectionText.text = "Imprimante : non vérifiable"
-                        printerConnectionText.setTextColor(paletteMuted())
-                        statusText.text = "ERREUR DE CONNEXION À HOME ASSISTANT\n\nVérifie que Tailscale est bien activé sur ton téléphone et que la connexion est établie. Si Tailscale est déjà actif, vérifie aussi l'adresse Home Assistant et le réseau.\n\nDétail : ${e.message ?: "connexion impossible"}"
-                        statusText.setTextColor(Color.rgb(235, 105, 105))
-                        refreshInFlight = false
-                        prefs.edit().putBoolean("monitor_last_connected", false).apply()
-                    }
-                }
-            }
-            return
-        }
-        if (isOfflineMode()) {
+    private fun currentRefreshConnection(): RefreshConnection {
+        val profile = activePrinterProfile()
+        return RefreshConnection(
+            host,
+            prefs.getString("token", "").orEmpty().trim(),
+            prefs.getString("active_printer_profile", "").orEmpty(),
+            if (isKobraXPrinterSelected()) "kobra_x" else selectedPrinterModel()?.id?.takeUnless { it == "kobra_x" } ?: "isolated",
+            profile?.takeIf { bindingConfirmed(it) }?.optJSONObject("entities")?.toString() ?: "{}",
+            isOfflineMode()
+        )
+    }
+
+    private fun refreshStillCurrent(id: Long, connection: RefreshConnection): Boolean =
+        latestRefresh.isCurrent(id) && currentRefreshConnection() == connection && !connection.offline
+
+    private fun refreshRequest(id: Long, connection: RefreshConnection, path: String): Request {
+        if (!refreshStillCurrent(id, connection)) throw IOException("Actualisation remplacée.")
+        if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT) throw HomeAssistantConnection.Failure(HomeAssistantConnection.Problem.CONFLICT)
+        return HomeAssistantConnection.request(verifiedHaCredentials(connection.host, connection.token), path)
+    }
+
+    private fun finishRefresh(id: Long, connection: RefreshConnection): Boolean =
+        latestRefresh.finish(id) && !isFinishing && !isDestroyed &&
+            currentRefreshConnection() == connection && !connection.offline
+
+    private fun refresh(force: Boolean = false) {
+        if (tileSelection.isPending) return
+        if (force) latestRefresh.invalidate()
+        val connection = currentRefreshConnection()
+        if (connection.offline) {
+            latestRefresh.invalidate()
             updatePrinterConnection(false)
             if (::statusText.isInitialized) statusText.text = "Mode hors ligne · données réseau non actualisées"
             updateHomeAssistantSettingsStatus("Non vérifié (mode hors ligne)", paletteMuted())
@@ -3704,9 +4093,132 @@ class MainActivity : Activity() {
             if (::printerConnectionText.isInitialized) printerConnectionText.text = "Imprimante : non vérifiée"
             return
         }
-        if (!::statusText.isInitialized || refreshInFlight) return
-        refreshInFlight = true
-
+        if (!::statusText.isInitialized) return
+        refreshAceTileAccessories()
+        refreshAllLanStatuses()
+        val validation = runCatching {
+            if (haResolution().origin == HomeAssistantConnection.Origin.CONFLICT)
+                throw HomeAssistantConnection.Failure(HomeAssistantConnection.Problem.CONFLICT)
+            verifiedHaCredentials(connection.host, connection.token)
+        }
+        if (validation.isFailure) {
+            latestRefresh.invalidate(); updatePrinterConnection(false); showPrinterUnavailableVisual(false)
+            instanceConnectionText.text = maintenanceText("Home Assistant : configuration à vérifier", "Home Assistant: check configuration")
+            instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
+            updateHomeAssistantSettingsStatus(maintenanceText("Configuration à vérifier", "Check configuration"), Color.rgb(235, 80, 80))
+            printerConnectionText.text = maintenanceText("Imprimante : non vérifiée", "Printer: unverified")
+            statusText.text = haError(validation.exceptionOrNull()!!)
+            statusText.setTextColor(Color.rgb(235, 105, 105))
+            return
+        }
+        val refreshId = latestRefresh.begin(connection) ?: return
+        val haProbeClient = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        val stateClient = http.newBuilder().callTimeout(8, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        fun markHaResponded() {
+            runOnUiThread {
+                if (!refreshStillCurrent(refreshId, connection) || isFinishing || isDestroyed) return@runOnUiThread
+                instanceConnectionText.text = maintenanceText("Home Assistant : connecté", "Home Assistant: connected")
+                instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
+                updateHomeAssistantSettingsStatus(maintenanceText("Connecté", "Connected"), Color.rgb(46, 190, 110))
+                printerConnectionText.text = maintenanceText("Imprimante : lecture des entités…", "Printer: reading entities…")
+                prefs.edit().putBoolean("monitor_last_connected", true).apply()
+                auditCentralBindings()
+            }
+        }
+        // Never allow printer-specific actions until the current profile has responded.
+        updatePrinterConnection(false)
+        showPrinterUnavailableVisual(false)
+        statusText.setTextColor(Color.WHITE)
+        progress.progress = 0
+        if (connection.modelId != "kobra_x") {
+            statusText.text = "Lecture du profil Home Assistant…"
+            updateHomeAssistantSettingsStatus("Vérification…", paletteMuted())
+            if (::instanceConnectionText.isInitialized) instanceConnectionText.text = "Home Assistant : vérification…"
+            if (::printerConnectionText.isInitialized) printerConnectionText.text = "Imprimante : vérification…"
+            thread {
+                var haReachable = false
+                try {
+                    HomeAssistantConnection.probe(haProbeClient, refreshRequest(refreshId, connection, "/api/"))
+                    haReachable = true
+                    markHaResponded()
+                    val entities = JSONObject(connection.entitiesJson)
+                    val values = linkedMapOf<String, String>()
+                    val temperatureValues = linkedMapOf<String, Float>()
+                    val temperatureUnits = linkedMapOf<String, String>()
+                    val fields = linkedMapOf(
+                        "État" to "status",
+                        "Progression" to "progress",
+                        "Buse" to "nozzle",
+                        "Plateau" to "bed",
+                        "Temps restant" to "remaining",
+                        "Fichier" to "file",
+                        "Filament consommé" to "filament_used",
+                        "Ventilateur pièce" to "part_fan",
+                        "Ventilateur auxiliaire" to "aux_fan"
+                    )
+                    for ((label, key) in fields) {
+                        val role = PrinterEntityDiscovery.roles[key] ?: continue
+                        val entity = entities.optString(key).takeIf { it.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$")) && it.substringBefore('.') == role.domain } ?: continue
+                        try {
+                            stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
+                                if (response.isSuccessful) {
+                                    val obj = JSONObject(response.body?.string().orEmpty())
+                                    values[label] = obj.optString("state", "—")
+                                    if (key == "nozzle" || key == "bed") {
+                                        val unit = obj.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
+                                        temperatureUnits[label] = unit
+                                        if (unit in setOf("°C", "℃"))
+                                            obj.optString("state").toFloatOrNull()?.takeIf { it.isFinite() }?.let { temperatureValues[key] = it }
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {}
+                    }
+                    runOnUiThread {
+                        if (!finishRefresh(refreshId, connection)) return@runOnUiThread
+                        instanceConnectionText.text = "Home Assistant : connecté"
+                        instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
+                        updateHomeAssistantSettingsStatus("Connecté", Color.rgb(46, 190, 110))
+                        val printerState = values["État"].orEmpty().lowercase(java.util.Locale.ROOT)
+                        val available = printerState.isNotBlank() && printerState !in setOf("—", "unknown", "unavailable", "none", "offline", "disconnected")
+                        printerConnectionText.text = if (available) tr("Imprimante : connectée") else "Imprimante : entités non configurées / indisponibles"
+                        printerConnectionText.setTextColor(if (available) Color.rgb(46, 190, 110) else Color.rgb(235, 166, 55))
+                        updatePrinterConnection(available)
+                        showPrinterUnavailableVisual(!available)
+                        statusText.setTextColor(Color.WHITE)
+                        progress.progress = values["Progression"]?.toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: 0
+                        val presentation = PrinterDashboardPresentation.render(values, english = appLanguage == "en", temperatureUnits = temperatureUnits)
+                        statusText.text = if (values.isEmpty()) "Home Assistant est connecté. Associe cette imprimante au registre depuis les réglages de sa tuile." else presentation.text
+                        progress.visibility = if (available && presentation.showProgress) View.VISIBLE else View.GONE
+                        if (available) {
+                            if (!monitorActive) PrinterHistory.recordSample(prefs,
+                                values["Progression"]?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..100f }?.toInt(),
+                                temperatureValues["nozzle"], temperatureValues["bed"])
+                            completedPrintCountText.text = "Impressions terminées observées : ${PrinterHistory.completedPrintCount(prefs)}"
+                        }
+                        prefs.edit().putBoolean("monitor_last_connected", true).apply()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        if (!finishRefresh(refreshId, connection)) return@runOnUiThread
+                        instanceConnectionText.text = if (haReachable) maintenanceText("Home Assistant : connecté", "Home Assistant: connected")
+                            else maintenanceText("Home Assistant : connexion non confirmée", "Home Assistant: connection unverified")
+                        val statusColor = if (haReachable) Color.rgb(46, 190, 110) else Color.rgb(235, 80, 80)
+                        instanceConnectionText.setTextColor(statusColor)
+                        updateHomeAssistantSettingsStatus(if (haReachable) maintenanceText("Connecté", "Connected") else maintenanceText("Non confirmé", "Unverified"), statusColor)
+                        updatePrinterConnection(false)
+                        printerConnectionText.text = maintenanceText("Imprimante : non vérifiable", "Printer: unverified")
+                        printerConnectionText.setTextColor(paletteMuted())
+                        showPrinterUnavailableVisual(haReachable)
+                        progress.progress = 0
+                        statusText.text = if (haReachable) maintenanceText("API HA confirmée, mais télémétrie indisponible.", "HA API verified, but telemetry unavailable.") else haError(e)
+                        statusText.setTextColor(Color.rgb(235, 105, 105))
+                        prefs.edit().putBoolean("monitor_last_connected", haReachable).apply()
+                    }
+                }
+            }
+            return
+        }
         statusText.text = "Récupération des données…"
         updateHomeAssistantSettingsStatus("Vérification…", paletteMuted())
         if (::instanceConnectionText.isInitialized) instanceConnectionText.text = "Home Assistant : vérification…"
@@ -3715,25 +4227,24 @@ class MainActivity : Activity() {
         thread {
             var haReachable = false
             try {
-                val apiResponse = http.newCall(request("/api/")).execute()
-                val apiBody = apiResponse.body?.string().orEmpty()
-                if (!apiResponse.isSuccessful) throw IOException("API Home Assistant " + apiResponse.code + " : " + apiBody)
+                HomeAssistantConnection.probe(haProbeClient, refreshRequest(refreshId, connection, "/api/"))
                 haReachable = true
+                markHaResponded()
                 val result = linkedMapOf<String, String>()
+                val temperatureUnits = linkedMapOf<String, String>()
 
                 for ((name, entity) in ids) {
-                    val response = http.newCall(
-                        request("/api/states/$entity")
-                    ).execute()
-
-                    val raw = response.body?.string().orEmpty()
-
-                    if (!response.isSuccessful) {
-                        throw IOException("HA ${response.code} : $raw")
-                    }
-
-                    result[name] = JSONObject(raw).optString("state", "—")
+                    try {
+                        stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$entity")).execute().use { response ->
+                            if (!response.isSuccessful) return@use
+                            val stateObject = JSONObject(response.body?.string().orEmpty())
+                            result[name] = stateObject.optString("state", "—")
+                            if (name == "Buse" || name == "Plateau")
+                                temperatureUnits[name] = stateObject.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
+                        }
+                    } catch (_: Exception) { /* A missing entity does not mean HA is offline. */ }
                 }
+                if (!refreshStillCurrent(refreshId, connection)) throw IOException("Profil modifié.")
                 val maintenanceState = (result["État"] ?: "").trim().lowercase(java.util.Locale.ROOT)
                 val maintenancePrinting = maintenanceState.contains("printing") ||
                     maintenanceState.contains("impression") || maintenanceState.contains("busy") ||
@@ -3741,50 +4252,49 @@ class MainActivity : Activity() {
                 val maintenanceFinished = maintenanceState.contains("idle") ||
                     maintenanceState.contains("finished") || maintenanceState.contains("complete") ||
                     maintenanceState.contains("terminé") || maintenanceState.contains("ready")
+                if (!refreshStillCurrent(refreshId, connection)) throw IOException("Actualisation remplacée.")
+                var maintenanceSample: (() -> Unit)? = null
                 val maintenanceEntity = MaintenanceTracker.hoursEntity(prefs)
                 val jobTimeEntity = MaintenanceTracker.jobTimeEntity(prefs)
                 if (maintenanceEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
-                        val sensorResponse = http.newCall(request("/api/states/$maintenanceEntity")).execute()
+                        val sensorResponse = stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$maintenanceEntity")).execute()
                         val sensorRaw = sensorResponse.body?.string().orEmpty()
                         if (sensorResponse.isSuccessful) {
                             val sensor = JSONObject(sensorRaw)
                             val unit = sensor.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
-                            MaintenanceTracker.syncHoursFromEntity(prefs, sensor.optString("state", ""), unit)
+                            val stateValue = sensor.optString("state", "")
+                            maintenanceSample = { MaintenanceTracker.syncHoursFromEntity(prefs, stateValue, unit) }
                         }
                     } catch (_: Exception) {
                         // Le compteur cumulatif configuré reste prioritaire ; aucune source parallèle n'est ajoutée.
                     }
                 } else if (jobTimeEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
-                        val sensorResponse = http.newCall(request("/api/states/$jobTimeEntity")).execute()
+                        val sensorResponse = stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$jobTimeEntity")).execute()
                         val sensorRaw = sensorResponse.body?.string().orEmpty()
                         if (sensorResponse.isSuccessful) {
                             val sensor = JSONObject(sensorRaw)
                             val unit = sensor.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
-                            MaintenanceTracker.recordJobElapsedTimeSample(
-                                prefs, sensor.optString("state", ""), unit, maintenancePrinting,
-                                completed = maintenanceFinished,
-                                jobKey = result["Fichier"] ?: ""
-                            )
+                            val stateValue = sensor.optString("state", "")
+                            maintenanceSample = {
+                                MaintenanceTracker.recordJobElapsedTimeSample(
+                                    prefs, stateValue, unit, maintenancePrinting,
+                                    completed = maintenanceFinished,
+                                    jobKey = result["Fichier"] ?: ""
+                                )
+                            }
                         }
                     } catch (_: Exception) {
                         // Ne pas mélanger le capteur par impression avec le comptage estimé.
                     }
                 }
-                MaintenanceTracker.recordPrintObservation(
-                    prefs,
-                    maintenancePrinting,
-                    System.currentTimeMillis(),
-                    accumulate = maintenanceEntity.isBlank() && jobTimeEntity.isBlank(),
-                    completed = maintenanceFinished
-                )
                 result["Fin estimée"] = estimatedFinishLabel(result["Temps restant"] ?: "")
-                syncFilamentStockFromRefresh(result)
+                val stockSample = prepareFilamentStockFromRefresh(result, refreshId, connection)
                 val filamentEntity = prefs.getString("filament_sensor_entity", "")?.trim().orEmpty()
                 if (filamentEntity.matches(Regex("^[a-z_]+\\.[a-z0-9_]+$"))) {
                     try {
-                        val sensorResponse = http.newCall(request("/api/states/$filamentEntity")).execute()
+                        val sensorResponse = stateClient.newCall(refreshRequest(refreshId, connection, "/api/states/$filamentEntity")).execute()
                         val sensorRaw = sensorResponse.body?.string().orEmpty()
                         result["Filament"] = if (sensorResponse.isSuccessful) JSONObject(sensorRaw).optString("state", "—") else "Indisponible"
                     } catch (_: Exception) {
@@ -3793,9 +4303,22 @@ class MainActivity : Activity() {
                 }
 
                 runOnUiThread {
+                    if (!finishRefresh(refreshId, connection)) return@runOnUiThread
+                    runCatching {
+                        maintenanceSample?.invoke()
+                        MaintenanceTracker.recordPrintObservation(
+                            prefs,
+                            maintenancePrinting,
+                            System.currentTimeMillis(),
+                            accumulate = maintenanceEntity.isBlank() && jobTimeEntity.isBlank(),
+                            completed = maintenanceFinished
+                        )
+                    }
+                    runCatching { stockSample?.invoke() }
                     val percentage =
                         result["Progression"]?.toFloatOrNull()?.toInt() ?: 0
 
+                    statusText.setTextColor(Color.WHITE)
                     progress.progress = percentage.coerceIn(0, 100)
                     // Background monitoring owns periodic telemetry while active; avoid duplicate samples.
                     if (!monitorActive) {
@@ -3809,23 +4332,25 @@ class MainActivity : Activity() {
                     instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
                     updateHomeAssistantSettingsStatus("Connecté", Color.rgb(46, 190, 110))
                     printerConnectionText.text = if (printerAvailable) {
-                        "Imprimante : connectée · " + (result["État"] ?: "")
+                        tr("Imprimante : connectée")
                     } else {
                         "Imprimante : non connectée / indisponible"
                     }
                     printerConnectionText.setTextColor(if (printerAvailable) Color.rgb(46, 190, 110) else Color.rgb(235, 166, 55))
                     updatePrinterConnection(printerAvailable)
                     showPrinterUnavailableVisual(!printerAvailable)
-                    statusText.text = result.entries.joinToString("\n") {
-                        "${it.key} : ${it.value}"
-                    }
+                    val presentation = PrinterDashboardPresentation.render(result, english = appLanguage == "en", temperatureUnits = temperatureUnits)
+                    statusText.text = presentation.text
+                    progress.visibility = if (printerAvailable && presentation.showProgress) View.VISIBLE else View.GONE
                     if (::completedPrintCountText.isInitialized) {
                         completedPrintCountText.text = "Impressions terminées observées : ${PrinterHistory.completedPrintCount(prefs)}"
                     }
                     prefs.edit().putBoolean("monitor_last_connected", true).apply()
                     KobraStatusWidget.updateWidgets(
                         this@MainActivity,
-                        "État : " + (result["État"] ?: "—") + " · " + percentage + " %",
+                        PrinterDashboardPresentation.monitorSummary(result["État"],
+                            result["Progression"]?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..100f }?.toInt(),
+                            english = appLanguage == "en"),
                         percentage
                     )
 
@@ -3834,6 +4359,7 @@ class MainActivity : Activity() {
 
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (!finishRefresh(refreshId, connection)) return@runOnUiThread
                     if (haReachable) {
                         instanceConnectionText.text = "Home Assistant : connecté"
                         instanceConnectionText.setTextColor(Color.rgb(46, 190, 110))
@@ -3841,8 +4367,11 @@ class MainActivity : Activity() {
                         printerConnectionText.text = "Imprimante : état non vérifiable (entités HA indisponibles)"
                         printerConnectionText.setTextColor(Color.rgb(235, 166, 55))
                         updatePrinterConnection(false)
+                        showPrinterUnavailableVisual(true)
+                        progress.progress = 0
+                        statusText.text = "Télémétrie de l’imprimante indisponible."
                         prefs.edit().putBoolean("monitor_last_connected", true).apply()
-                        message("Home Assistant est connecté, mais la télémétrie de l'imprimante est indisponible : " + e.message)
+                        message(maintenanceText("Home Assistant est connecté, mais la télémétrie est indisponible.", "Home Assistant is connected, but telemetry is unavailable."))
                     } else {
                         instanceConnectionText.text = "Home Assistant : déconnecté / inaccessible"
                         instanceConnectionText.setTextColor(Color.rgb(235, 80, 80))
@@ -3850,111 +4379,98 @@ class MainActivity : Activity() {
                         printerConnectionText.text = "Imprimante : non vérifiable (instance inaccessible)"
                         printerConnectionText.setTextColor(paletteMuted())
                         updatePrinterConnection(false)
+                        showPrinterUnavailableVisual(false)
+                        progress.progress = 0
                         val wasConnected = prefs.getBoolean("monitor_last_connected", false)
                         // Background monitoring owns connection notifications to avoid duplicate alerts.
                         if (wasConnected && !monitorActive) PrinterHistory.recordEvent(prefs, "connection", "Connexion Home Assistant perdue.")
                         prefs.edit().putBoolean("monitor_last_connected", false).apply()
                         KobraStatusWidget.updateWidgets(this@MainActivity, "HA indisponible", 0)
-                        statusText.text = "ERREUR DE CONNEXION À HOME ASSISTANT\n\nVérifie que Tailscale est bien activé sur ton téléphone et que la connexion est établie. Si Tailscale est déjà actif, vérifie aussi l'adresse Home Assistant et le réseau.\n\nDétail : ${e.message ?: "connexion impossible"}"
+                        statusText.text = haError(e)
                         statusText.setTextColor(Color.rgb(235, 105, 105))
-                        message("Connexion impossible à Home Assistant. Vérifie que Tailscale est activé sur ton téléphone.")
+                        message(haError(e))
                     }
                 }
-            } finally {
-                refreshInFlight = false
             }
         }
     }
 
-    /**
-     * Interroge uniquement l'API de télémétrie LAN du slicer.
-     * Aucun endpoint de commande ou d'impression n'est appelé ici.
-     */
-    private fun refreshPrinterStatus() {
-        if (isOfflineMode()) { message("Mode hors ligne : statut LAN non actualisé."); return }
-        if (!::printerLanText.isInitialized) return
+    /** Diagnostic startup batch, independent of selected printer; no direct application requests. */
+    private val lanRefresh = PrinterLanRefresh()
+    private val lanHttp by lazy { http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build() }
 
-        val base = (prefs.getString("slicer_url", "http://100.119.86.121:8098") ?: "").trimEnd('/')
-        val apiToken = prefs.getString("token", "") ?: ""
-        if (base.isBlank() || apiToken.isBlank()) {
-            printerLanText.text = "Configure d'abord l'adresse et le jeton API dans « Trancher un STL / 3MF »."
+    private fun lanProfiles(): List<PrinterLanBatch.Profile> {
+        val saved = readPrinterProfiles()
+        fun target(profile: JSONObject): PrinterLanBatch.Profile {
+            val name = profile.optString("name").trim()
+            val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(name)
+            val base = host
+            val token = prefs.getString("token", "").orEmpty().trim()
+            val legacy = isLegacyKobraX(profile)
+            val statusId = mappedEntity(profile, "status").orEmpty()
+            return PrinterLanBatch.Profile(name, PrinterLanBatch.Endpoint(base, token),
+                model?.name ?: profile.optString("model_name"), profile.optString("ha_device_id").takeIf { bindingConfirmed(profile) }.orEmpty(),
+                statusId, legacy, bindingConfirmed(profile) && isAllowedHomeAssistantUrl(base) && token.isNotBlank())
+        }
+        if (saved.length() == 0) return emptyList()
+        return (0 until saved.length()).mapNotNull { saved.optJSONObject(it)?.let(::target) }
+    }
+
+    private fun renderLanStatuses(profiles: List<PrinterLanBatch.Profile> = lanProfiles()) {
+        if (!::printerLanText.isInitialized || isFinishing || isDestroyed) return
+        val english = appLanguage == "en"
+        if (profiles.isEmpty()) {
+            printerLanText.text = if (english) "No printers configured." else "Aucune imprimante configurée."
             return
         }
-        if (!isAllowedSlicerUrl(base)) {
-            printerLanText.text = "URL refusée : réseau privé ou Tailscale requis sur le port 8098."
+        printerLanText.text = profiles.joinToString("\n\n") { profile ->
+            val summary = if (isOfflineMode()) {
+                if (english) "Offline mode: LAN not checked." else "Mode hors ligne : LAN non vérifié."
+            } else {
+                val observation = lanRefresh.result(profile)
+                when {
+                    observation != null -> PrinterLanBatch.describe(observation, english)
+                    lanRefresh.checking(profile) -> if (english) "Checking local network…" else "Vérification du réseau local…"
+                    else -> if (english) "Local network: not checked" else "Réseau local : non vérifié"
+                }
+            }
+            "${profile.name}\n$summary"
+        }
+    }
+
+    private fun refreshAllLanStatuses(force: Boolean = false) {
+        if (!::printerLanText.isInitialized || isFinishing || isDestroyed) return
+        if (isOfflineMode()) {
+            lanRefresh.reset()
+            renderLanStatuses()
             return
         }
-
-        printerLanText.text = "Interrogation du statut LAN… (lecture seule)"
-        thread {
+        val profiles = lanProfiles()
+        val ticket = lanRefresh.begin(profiles, force)
+        renderLanStatuses(profiles)
+        if (ticket == null) return
+        val epoch = centralEpoch()
+        thread(name = "anycontrol-lan-readonly") {
+            fun current() = lanRefresh.current(ticket) && !isOfflineMode() && centralEpoch() == epoch
             try {
-                val monitorRequest = Request.Builder()
-                    .url("$base/api/printer/status")
-                    .header("Authorization", "Bearer $apiToken")
-                    .header("Accept", "application/json")
-                    .get()
-                    .build()
-
-                val response = slicerHttp.newCall(monitorRequest).execute()
-                val raw = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    val detail = try {
-                        JSONObject(raw).optString("detail", "Réponse API invalide.")
-                    } catch (_: Exception) {
-                        "Réponse API invalide."
-                    }
-                    throw IOException("API ${response.code} : $detail")
-                }
-
-                val data = JSONObject(raw)
-                val connected = data.optBoolean("connected", false)
-                val progressValue = data.opt("progress")?.toString()?.takeIf {
-                    it != "null" && it.isNotBlank()
-                } ?: "—"
-                val nozzle = data.opt("nozzle_temp")?.toString()?.takeIf { it != "null" } ?: "—"
-                val nozzleTarget = data.opt("nozzle_target")?.toString()?.takeIf { it != "null" } ?: "—"
-                val bed = data.opt("bed_temp")?.toString()?.takeIf { it != "null" } ?: "—"
-                val bedTarget = data.opt("bed_target")?.toString()?.takeIf { it != "null" } ?: "—"
-                val firmware = data.optString("firmware", "—").ifBlank { "—" }
-                val state = data.optString("state", "inconnu")
-                val filename = data.optString("filename", "—").ifBlank { "—" }
-
-                val summary = buildString {
-                    append(if (connected) "LAN : connecté" else "LAN : non connecté")
-                    append("\nModèle : ")
-                    append(data.optString("model", "Anycubic Kobra X"))
-                    append("\nFirmware : ")
-                    append(firmware)
-                    append("\nÉtat : ")
-                    append(state)
-                    append("\nProgression : ")
-                    append(progressValue)
-                    append("\nBuse : ")
-                    append(nozzle)
-                    append(" / ")
-                    append(nozzleTarget)
-                    append(" °C")
-                    append("\nPlateau : ")
-                    append(bed)
-                    append(" / ")
-                    append(bedTarget)
-                    append(" °C")
-                    append("\nFichier : ")
-                    append(filename)
-                    data.optString("error").takeIf { it.isNotBlank() && it != "null" }?.let {
-                        append("\nInformation : ")
-                        append(it)
+                PrinterLanBatch.scan(ticket.profiles, ::current,
+                    { endpoint -> HomeAssistantRegistry.read(http, endpoint.base, endpoint.token) },
+                    { endpoint, entity -> PrinterLanBatch.readState(lanHttp, endpoint, entity) },
+                    { address -> PrinterLanStatus.probe(address) }
+                ) { profile, result ->
+                    // Worker groups publish independently; the ticket is checked on
+                    // the UI thread again, so a deleted/edited profile cannot reappear.
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && current() && lanRefresh.accept(ticket, profile, result))
+                            renderLanStatuses()
                     }
                 }
-
+            } catch (_: Exception) {
+                // Unexpected network/registry error cannot crash the Activity;
+                // any unfinished profile remains explicitly not verified.
+            } finally {
                 runOnUiThread {
-                    printerLanText.text = summary
-                    message(if (connected) "Statut LAN Kobra X actualisé." else "Statut reçu, connexion LAN non confirmée.")
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    printerLanText.text = "Statut LAN indisponible : ${e.message}\nSi l'imprimante est éteinte, ce résultat est normal. Aucun ordre n'a été envoyé."
-                    message("Lecture LAN impossible.")
+                    if (!isFinishing && !isDestroyed && lanRefresh.finish(ticket)) renderLanStatuses()
                 }
             }
         }
@@ -3974,7 +4490,13 @@ class MainActivity : Activity() {
         data: JSONObject
     ) {
         if (domain in setOf("button", "select", "number", "light") && !requirePrinterConnection()) return
-        val dispatch = { dispatchService(domain, service, data) }
+        val profileAtClick = activePrinterProfile()
+        val hostAtClick = host
+        val dispatch = {
+            if (sameProfile(activePrinterProfile(), profileAtClick) && host == hostAtClick && !isOfflineMode())
+                dispatchService(domain, service, data)
+            else message("Imprimante modifiée : commande annulée.")
+        }
         if (domain in setOf("button", "select", "number")) {
             requestSensitiveCommandAccess(dispatch)
         } else {
@@ -3983,6 +4505,10 @@ class MainActivity : Activity() {
     }
 
     private fun dispatchService(domain: String, service: String, data: JSONObject) {
+        if (!isKobraXPrinterSelected()) { message("Commande historique indisponible pour ce profil."); return }
+        val capturedHost = host
+        val capturedToken = prefs.getString("token", "").orEmpty()
+        if (!isAllowedHomeAssistantUrl(capturedHost) || capturedToken.isBlank() || isOfflineMode()) return
         thread {
             try {
                 val body = data.toString().toRequestBody(
@@ -3990,11 +4516,8 @@ class MainActivity : Activity() {
                 )
 
                 val response = http.newCall(
-                    request(
-                        "/api/services/$domain/$service",
-                        "POST",
-                        body
-                    )
+                    Request.Builder().url("$capturedHost/api/services/$domain/$service")
+                        .header("Authorization", "Bearer $capturedToken").post(body).build()
                 ).execute()
 
                 val raw = response.body?.string().orEmpty()
@@ -4103,14 +4626,27 @@ class MainActivity : Activity() {
             return
         }
 
-        if (requestCode == 42 && resultCode == Activity.RESULT_OK) {
+        if (requestCode == 42) {
+            val session = pendingSlicerPicker
+            pendingSlicerPicker = null
+            if (resultCode != Activity.RESULT_OK) return
+            if (session == null || !sameSlicerSession(session)) {
+                message("Profil ou connexion modifié. Choisis à nouveau ton fichier."); return
+            }
             data?.data?.let { uri ->
-                ModelPreviewDialog(this, uri) { scaledFile -> sliceModel(uri, scaledFile) }.show()
+                ModelPreviewDialog(this, uri, english = appLanguage == "en") { scaledFile, options ->
+                    if (sameSlicerSession(session)) sliceModel(uri, scaledFile, options)
+                    else { scaledFile?.delete(); message("Profil modifié : relance le tranchage.") }
+                }.show()
             }
             return
         }
 
-        if (requestCode == 47 && resultCode == Activity.RESULT_OK) {
+        if (requestCode == 47) {
+            val session = pendingComparePicker
+            pendingComparePicker = null
+            if (resultCode != Activity.RESULT_OK) return
+            if (session == null || !sameSlicerSession(session)) { message("Profil modifié."); return }
             data?.data?.let { compareInfillConfigs(it) }
             return
         }
@@ -4180,13 +4716,14 @@ class MainActivity : Activity() {
                         val transformHistory = getSharedPreferences("anyremote_model_transform_history", MODE_PRIVATE)
                             .getString("items", "[]") ?: "[]"
                         val backup = JSONObject()
-                            .put("format", "kxremote-profile-backup-v2")
+                            .put("format", "kxremote-profile-backup-v3")
                             .put("created_at", System.currentTimeMillis())
-                            .put("printer_profiles", JSONArray(prefs.getString("printer_profiles", "[]") ?: "[]"))
+                            .put("printer_profiles", CentralHaProfiles.sanitize(readPrinterProfiles(), true))
                             .put("active_printer_profile", prefs.getString("active_printer_profile", ""))
                             .put("host", prefs.getString("host", ""))
                             .put("token", prefs.getString("token", ""))
                             .put("slicer_url", prefs.getString("slicer_url", ""))
+                            .put("slicer_url_explicit", slicerOverrideMode())
                             .put("filament_inventory", JSONArray(prefs.getString("filament_inventory", "[]") ?: "[]"))
                             .put("app_data", appData)
                             .put("transform_history", JSONArray(transformHistory))
@@ -4281,10 +4818,16 @@ class MainActivity : Activity() {
     }
 
     private fun sendGcodeFile(file: File, deleteWhenFinished: Boolean = false) {
-        requestSensitiveCommandAccess { sendGcodeFileUnlocked(file, deleteWhenFinished) }
+        val connection = currentRefreshConnection()
+        requestSensitiveCommandAccess { sendGcodeFileUnlocked(file, deleteWhenFinished, connection) }
     }
 
-    private fun sendGcodeFileUnlocked(file: File, deleteWhenFinished: Boolean = false) {
+    private fun sendGcodeFileUnlocked(file: File, deleteWhenFinished: Boolean = false, expectedConnection: RefreshConnection? = null) {
+        if (!isKobraXPrinterSelected() || hasSharedPrinterEndpoint(host)) {
+            if (deleteWhenFinished) file.delete()
+            message("Envoi G-code suspendu : l’API Home Assistant ne désigne pas la machine cible parmi plusieurs profils.")
+            return
+        }
         if (isOfflineMode()) {
             if (deleteWhenFinished) file.delete()
             message("Mode hors ligne activé : aucun G-code envoyé.")
@@ -4300,9 +4843,18 @@ class MainActivity : Activity() {
                     .addFormDataPart("select", "true")
                     .addFormDataPart("print", "true")
                     .build()
-                val response = http.newCall(request("/api/files/local", "POST", multipart)).execute()
-                val raw = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw IOException("Envoi refusé (HTTP ${response.code}) : $raw")
+                val uploadRequest = if (expectedConnection != null) {
+                    if (currentRefreshConnection() != expectedConnection || !printerIsConnected ||
+                        expectedConnection.offline || !isAllowedHomeAssistantUrl(expectedConnection.host) ||
+                        expectedConnection.token.isBlank()) throw IOException("Connexion ou profil modifié : envoi annulé.")
+                    Request.Builder().url(expectedConnection.host + "/api/files/local")
+                        .header("Authorization", "Bearer ${expectedConnection.token}")
+                        .header("Accept", "application/json").post(multipart).build()
+                } else request("/api/files/local", "POST", multipart)
+                http.newCall(uploadRequest).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) throw IOException("Envoi refusé (HTTP ${response.code}) : $raw")
+                }
                 PrinterHistory.recordEvent(prefs, "gcode_sent", "G-code envoyé à Home Assistant : " + file.name + ".")
                 runOnUiThread {
                     message("G-code envoyé à Home Assistant. La demande de démarrage a été transmise ; vérifie l’écran de la Kobra X et surveille la première couche.")
@@ -4320,14 +4872,468 @@ class MainActivity : Activity() {
         val profile = activePrinterProfile()
         if (profile == null) {
             // Preserve the original single-printer experience only for installations that have no profiles yet.
-            return if (readPrinterProfiles().length() == 0) AnycubicPrinterCatalog.find("kobra_x") else null
+            return null
         }
         return AnycubicPrinterCatalog.find(profile.optString("model_id"))
             ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
     }
 
-    private fun isKobraXPrinterSelected(): Boolean =
-        selectedPrinterModel()?.id == "kobra_x"
+    // A fixed legacy endpoint cannot prove which printer is targeted in the shared instance.
+    private fun hasSharedPrinterEndpoint(base: String): Boolean = readPrinterProfiles().length() > 1
+
+    private fun isLegacyKobraX(profile: JSONObject?): Boolean = false
+
+    private fun isKobraXPrinterSelected(): Boolean = isLegacyKobraX(activePrinterProfile())
+
+    private fun canMonitorSelectedPrinter(): Boolean =
+        activePrinterProfile()?.let { bindingConfirmed(it) && mappedEntity(it, "status") != null } == true
+
+    private fun monitorSettingKey(key: String): String = ProfileCapabilities.preferenceKey(key,
+        prefs.getString("active_printer_profile", "Kobra X").orEmpty().ifBlank { "Kobra X" }, isKobraXPrinterSelected())
+
+
+    private fun sameProfile(a: JSONObject?, b: JSONObject?): Boolean = a?.toString() == b?.toString()
+
+    private fun profileRequest(profile: JSONObject, path: String, payload: JSONObject? = null): Request {
+        ensureNetworkAllowed()
+        if (!bindingConfirmed(profile)) throw IOException("Association de l’imprimante à vérifier.")
+        val credentials = centralCredentials()
+        val builder = Request.Builder().url(credentials.base + path).header("Authorization", "Bearer ${credentials.token}").header("Accept", "application/json")
+        if (payload != null) builder.post(payload.toString().toRequestBody("application/json".toMediaType()))
+        return builder.build()
+    }
+
+    private fun readCentralRegistry(client: OkHttpClient): HomeAssistantRegistry.Snapshot {
+        ensureNetworkAllowed()
+        val credentials = centralCredentials()
+        val epoch = centralEpoch()
+        val data = HomeAssistantRegistry.read(client, credentials.base, credentials.token)
+        if (isOfflineMode() || centralEpoch() != epoch || centralCredentials() != credentials)
+            throw IOException("Connexion Home Assistant modifiée.")
+        return data
+    }
+
+    private fun currentProfileFor(snapshot: JSONObject): JSONObject? {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .firstOrNull { it.optString("name") == snapshot.optString("name") && sameProfile(it, snapshot) }
+    }
+
+    private val auditingCentralBindings = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var lastBindingAuditAt = 0L
+    private var lastBindingAuditEpoch = ""
+
+    /** Revalidate saved associations without binding a new device by name. */
+    private fun auditCentralBindings() {
+        val epoch = centralEpoch()
+        val credentials = runCatching { centralCredentials() }.getOrNull() ?: return
+        val snapshot = readPrinterProfiles()
+        val savedAssociations = (0 until snapshot.length()).mapNotNull { snapshot.optJSONObject(it) }
+            .filter { it.optString("ha_device_id").isNotBlank() && it.optJSONObject("entities") != null }
+        if (savedAssociations.isEmpty() || isOfflineMode() || epoch.isBlank()) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastBindingAuditEpoch == epoch && now - lastBindingAuditAt < 15_000L) return
+        if (!auditingCentralBindings.compareAndSet(false, true)) return
+        lastBindingAuditEpoch = epoch; lastBindingAuditAt = now
+        thread {
+            try {
+                val registry = HomeAssistantRegistry.read(http, credentials.base, credentials.token)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || isOfflineMode() || centralEpoch() != epoch ||
+                        runCatching { centralCredentials() }.getOrNull() != credentials ||
+                        readPrinterProfiles().toString() != snapshot.toString()) return@runOnUiThread
+                    val profiles = readPrinterProfiles()
+                    var changed = false
+                    val items = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+                    // Recompute optional camera/light mappings from the current registry.
+                    // Late-created entities need no model rename, restart or manual configuration.
+                    val proposed = items.associateWith { original ->
+                        val next = JSONObject(original.toString())
+                        val model = AnycubicPrinterCatalog.find(original.optString("model_id")) ?: AnycubicPrinterCatalog.infer(original.optString("name"))
+                        val device = registry.devices.singleOrNull { it.id == original.optString("ha_device_id") }
+                        val old = original.optJSONObject("entities")
+                        if (model != null && device != null && old != null && CentralHaProfiles.deviceEligible(device, model.name)) {
+                            val previous = old.keys().asSequence().associateWith { old.optString(it) }
+                            val plan = CameraAccessoryDiscovery.plan(device, registry.entities, previous)
+                            val mapped = JSONObject(old.toString())
+                            CameraAccessoryDiscovery.roles.forEach { mapped.remove(it) }
+                            plan.selected.forEach { (role, id) -> mapped.put(role, id) }
+                            next.put("entities", mapped)
+                        }
+                        next
+                    }
+                    val valid = proposed.values.filter { profile ->
+                        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+                        model != null && CentralHaProfiles.verified(profile, model.name, registry)
+                    }
+                    val confirmed = valid.filter { profile ->
+                        val others = valid.filter { it !== profile }
+                        val claimed = others.map { it.optString("ha_device_id") }.filter { it.isNotBlank() }.toSet()
+                        val reserved = others.flatMap { other ->
+                            other.optJSONObject("entities")?.let { obj -> obj.keys().asSequence().map { obj.optString(it) }.toList() }.orEmpty()
+                        }.toSet()
+                        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+                        model != null && CentralHaProfiles.verified(profile, model.name, registry, claimed, reserved)
+                    }.toSet()
+                    for (profile in items) {
+                        val candidate = proposed.getValue(profile)
+                        if (candidate in confirmed) {
+                            if (candidate.optJSONObject("entities")?.toString() != profile.optJSONObject("entities")?.toString()) {
+                                profile.put("entities", candidate.optJSONObject("entities"))
+                                changed = true
+                            }
+                            if (!CentralHaProfiles.bound(profile, epoch)) {
+                                profile.put(CentralHaProfiles.BINDING_EPOCH, epoch).put("isolated_entities", true)
+                                changed = true
+                            }
+                        } else if (CentralHaProfiles.bound(profile, epoch)) {
+                            profile.remove(CentralHaProfiles.BINDING_EPOCH)
+                            changed = true
+                        }
+                    }
+                    if (changed) {
+                        prefs.edit().putString("printer_profiles", profiles.toString()).apply()
+                        if (!bindingConfirmed(activePrinterProfile()) && monitorActive) {
+                            monitorActive = false
+                            prefs.edit().putBoolean("monitor_enabled", false).apply()
+                            stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
+                        }
+                        latestRefresh.invalidate()
+                        updatePrinterConnection(false)
+                        buildUi(animateTransitions = false, requestedPage = displayedPage)
+                        refresh(force = true)
+                    }
+                }
+            } catch (_: Exception) { /* Leave every uncertain association pending. */ }
+            finally { auditingCentralBindings.set(false) }
+        }
+    }
+
+    private fun chooseCameraAlternatives(
+        plan: CameraAccessoryDiscovery.Plan, mapped: JSONObject, stillCurrent: () -> Boolean,
+        onConfirmed: (JSONObject) -> Unit
+    ) {
+        val choices = plan.ambiguous.entries.toList()
+        fun roleName(role: String) = when (role) {
+            "camera" -> maintenanceText("Caméra", "Camera")
+            "camera_light" -> maintenanceText("Lumière caméra", "Camera light")
+            else -> maintenanceText("Lumière enceinte", "Chamber light")
+        }
+        fun next(index: Int) {
+            if (!stillCurrent()) { message(maintenanceText("Profil modifié : relance la détection.", "Profile changed: detect again.")); return }
+            if (index >= choices.size) { onConfirmed(mapped); return }
+            val (role, candidates) = choices[index]
+            val options = candidates.map { "${it.label}\n${it.id}" } +
+                maintenanceText("Ne pas associer pour l’instant", "Do not associate yet")
+            android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Confirmer : ", "Confirm: ") + roleName(role))
+                .setItems(options.toTypedArray()) { _, selected ->
+                    if (selected < candidates.size) mapped.put(role, candidates[selected].id)
+                    next(index + 1)
+                }
+                .setNegativeButton(maintenanceText("Passer", "Skip")) { _, _ -> next(index + 1) }
+                .setOnCancelListener { next(index + 1) }.show()
+        }
+        next(0)
+    }
+
+    private fun discoverProfileEntities(profile: JSONObject, cameraOnly: Boolean = false) {
+        if (isOfflineMode()) { message("Mode hors ligne : détection reportée."); return }
+        val credentials = runCatching { centralCredentials() }.getOrNull()
+        val epoch = centralEpoch()
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id"))
+            ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+        if (model == null || credentials == null || epoch.isBlank()) {
+            message("Vérifie le modèle et la connexion Home Assistant principale."); return
+        }
+        fun sameAccount() = !isOfflineMode() && centralEpoch() == epoch && runCatching { centralCredentials() }.getOrNull() == credentials
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage("Détection des appareils Home Assistant…"); setCancelable(false); show()
+        }
+        thread {
+            try {
+                val registry = HomeAssistantRegistry.read(http, credentials.base, credentials.token)
+                runOnUiThread {
+                    waiting.dismiss()
+                    if (isFinishing || isDestroyed || !sameAccount() || currentProfileFor(profile) == null) {
+                        message("Le profil ou le mode réseau a changé : détection annulée."); return@runOnUiThread
+                    }
+                    val others = readPrinterProfiles()
+                    val claims = (0 until others.length()).mapNotNull { others.optJSONObject(it) }
+                        .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }
+                    val claimedIds = (0 until others.length()).mapNotNull { others.optJSONObject(it) }
+                        .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }.map { it.optString("ha_device_id") }
+                        .filter { it.isNotBlank() }.toSet()
+                    val reserved = claims.flatMap { other ->
+                        val values = other.optJSONObject("entities")
+                        if (values != null) values.keys().asSequence().map { values.optString(it) }.toList()
+                        else if (isLegacyKobraX(other)) ids.values.toList() else emptyList()
+                    }.toSet()
+                    // Unbound legacy profiles also reserve their actual registry device when identifiable.
+                    val reservedDevices = registry.entities.filter { it.id in reserved }.map { it.deviceId }.toSet()
+                    val candidates = PrinterEntityDiscovery.candidates(model.name, registry.devices, claimedIds + reservedDevices)
+                        .filter { CentralHaProfiles.deviceEligible(it, model.name) }
+                    val boundId = profile.optString("ha_device_id")
+                    val eligible = if (bindingConfirmed(profile) && boundId.isNotBlank()) candidates.filter { it.id == boundId } else candidates
+                    fun apply(device: PrinterEntityDiscovery.Device) {
+                        if (!sameAccount() || currentProfileFor(profile) == null) { message("Profil modifié : relance la détection."); return }
+                        val all = readPrinterProfiles()
+                        val duplicate = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.any {
+                            it.optString("name") != profile.optString("name") && bindingConfirmed(it) &&
+                                it.optString("ha_device_id") == device.id
+                        }
+                        if (duplicate) { message("Cet appareil est déjà associé à un autre profil."); return }
+                        val result = PrinterEntityDiscovery.match(device.id, registry.entities.filter { it.platform == "anycubic" }, reserved)
+                        val existing = profile.optJSONObject("entities")
+                        val existingMap = existing?.let { obj -> obj.keys().asSequence().associateWith { obj.optString(it) } }.orEmpty()
+                        val owned = registry.entities.filter { it.deviceId == device.id && !it.disabled && it.platform == "anycubic" }.map { it.id }.toSet()
+                        val mapped = JSONObject()
+                        if (!(cameraOnly && bindingConfirmed(profile))) {
+                            result.entities.filterKeys { it !in CameraAccessoryDiscovery.roles }.forEach { (key, value) -> mapped.put(key, value) }
+                        }
+                        // Preserve existing non-camera choices only when owned and correctly typed.
+                        existingMap.filterKeys { it !in CameraAccessoryDiscovery.roles }.forEach { (key, value) ->
+                            if (value in owned && value !in reserved && PrinterEntityDiscovery.roles[key]?.acceptsDomain(value.substringBefore('.')) == true)
+                                mapped.put(key, value)
+                        }
+                        val plan = CameraAccessoryDiscovery.plan(device, registry.entities, existingMap, reserved)
+                        plan.selected.forEach { (key, value) -> mapped.put(key, value) }
+                        chooseCameraAlternatives(plan, mapped,
+                            { sameAccount() && currentProfileFor(profile) != null }) { selected ->
+                            val current = readPrinterProfiles()
+                            val otherProfiles = (0 until current.length()).mapNotNull { current.optJSONObject(it) }
+                                .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }
+                            val latestClaims = otherProfiles.map { it.optString("ha_device_id") }.filter { it.isNotBlank() }.toSet()
+                            val latestReserved = otherProfiles.flatMap { other ->
+                                other.optJSONObject("entities")?.let { obj -> obj.keys().asSequence().map { obj.optString(it) }.toList() }.orEmpty()
+                            }.toSet()
+                            val duplicated = selected.keys().asSequence().groupBy { selected.optString(it) }.values.filter { it.size > 1 }.flatten()
+                            duplicated.forEach { selected.remove(it) }
+                            val proposed = JSONObject(profile.toString()).put("ha_device_id", device.id).put("entities", selected)
+                            if (selected.length() == 0 || !CentralHaProfiles.verified(proposed, model.name, registry, latestClaims, latestReserved)) {
+                                message("Association non confirmée sur le registre principal."); return@chooseCameraAlternatives
+                            }
+                            for (i in 0 until current.length()) {
+                                val item = current.optJSONObject(i) ?: continue
+                                if (item.optString("name") == profile.optString("name"))
+                                    item.put("entities", selected).put("ha_device_id", device.id).put("isolated_entities", true)
+                                        .put(CentralHaProfiles.BINDING_EPOCH, epoch)
+                            }
+                            prefs.edit().putString("printer_profiles", current.toString()).apply()
+                            refreshAceTileAccessories(force = true)
+                            if (activePrinterProfile()?.optString("name") == profile.optString("name")) {
+                                latestRefresh.invalidate()
+                                updatePrinterConnection(false)
+                                monitorActive = false
+                                prefs.edit().putBoolean("monitor_enabled", false).apply()
+                                stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
+                                buildUi(animateTransitions = false, requestedPage = if (cameraOnly) "Caméra" else displayedPage)
+                                refresh()
+                            }
+                            val cameraCount = CameraAccessoryDiscovery.roles.count { selected.has(it) }
+                            message("${selected.length()} entités associées · $cameraCount caméra/éclairage. Les fonctions absentes ou ambiguës restent désactivées.")
+                        }
+                    }
+                    when {
+                        eligible.isEmpty() -> message("Aucun appareil correspondant et libre dans Home Assistant. Vérifie l’intégration Anycubic ou configure les entités manuellement.")
+                        eligible.size == 1 && (boundId.isBlank() || eligible.single().id == boundId) -> apply(eligible.single())
+                        eligible.size == 1 -> android.app.AlertDialog.Builder(this).setTitle("Confirmer la réassociation")
+                            .setMessage("L’ancien appareil n’est pas confirmé sur l’instance principale. Associer à " + eligible.single().name.ifBlank { model.name } + " ?")
+                            .setNegativeButton("Annuler", null).setPositiveButton("Associer") { _, _ -> apply(eligible.single()) }.show()
+                        else -> android.app.AlertDialog.Builder(this).setTitle("Choisir l’appareil Home Assistant")
+                            .setItems(eligible.map { "${it.name.ifBlank { it.model }} · ${it.id.takeLast(8)}" }.toTypedArray()) { _, index -> apply(eligible[index]) }
+                            .setNegativeButton("Annuler", null).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { waiting.dismiss(); message("Détection impossible : ${e.message ?: "erreur réseau"}. Le profil reste enregistré.") }
+            }
+        }
+    }
+
+    @Volatile private var enrichingProfile = false
+    private val lastEnrichmentAttempt = mutableMapOf<String, Long>()
+
+    private fun enrichActiveProfileIfNeeded() {
+        val profile = activePrinterProfile() ?: return
+        val device = profile.optString("ha_device_id")
+        if (!bindingConfirmed(profile) || device.isBlank() || isOfflineMode() || enrichingProfile) return
+        val key = ProfileCapabilities.preferenceKey("entity_schema_${BuildConfig.VERSION_CODE}", profile.optString("name"), false)
+        val marker = device + "|" + profile.optJSONObject("entities")?.toString().orEmpty()
+        if (prefs.getString(key, "") == marker || System.currentTimeMillis() - (lastEnrichmentAttempt[key] ?: 0L) < 30_000L) return
+        if (!isAllowedHomeAssistantUrl(host) || !HomeAssistantConnection.tokenValid(prefs.getString("token",""))) return
+        enrichingProfile = true
+        lastEnrichmentAttempt[key] = System.currentTimeMillis()
+        thread {
+            try {
+                val registry = readCentralRegistry(http)
+                val owned = registry.entities.filter { it.deviceId == device && !it.disabled }.map { it.id }.toSet()
+                if (registry.devices.none { it.id == device && !it.disabled }) return@thread
+                runOnUiThread {
+                    if (tileSelection.isPending || isOfflineMode() || !sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    val all = readPrinterProfiles()
+                    val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name")) ?: return@runOnUiThread
+                    if (!CentralHaProfiles.verified(profile, model.name, registry)) return@runOnUiThread
+                    val others = (0 until all.length()).mapNotNull { all.optJSONObject(it) }
+                        .filter { it.optString("name") != profile.optString("name") && bindingConfirmed(it) }
+                    if (others.any { it.optString("ha_device_id") == device }) return@runOnUiThread
+                    val reserved = others.flatMap { other ->
+                        val values = other.optJSONObject("entities")
+                        if (values != null) values.keys().asSequence().map { values.optString(it) }.toList()
+                        else if (isLegacyKobraX(other)) ids.values.toList() else emptyList()
+                    }.toSet()
+                    if (owned.any { it in reserved }) return@runOnUiThread
+                    val existing = profile.optJSONObject("entities") ?: JSONObject()
+                    val existingMap = existing.keys().asSequence().associateWith { existing.optString(it) }
+                    val found = PrinterEntityDiscovery.match(device, registry.entities.filter { it.platform == "anycubic" }, reserved).entities
+                        .filterKeys { it !in CameraAccessoryDiscovery.roles }
+                    val enriched = ProfileCapabilities.enrich(existingMap, found, owned, reserved)
+                    if (enriched.isEmpty()) return@runOnUiThread
+                    val mapped = JSONObject()
+                    enriched.forEach { (role, id) -> mapped.put(role, id) }
+                    if (enriched != existingMap) {
+                        for (i in 0 until all.length()) {
+                            val item = all.optJSONObject(i) ?: continue
+                            if (item.optString("name") == profile.optString("name")) item.put("entities", mapped)
+                        }
+                        prefs.edit().putString("printer_profiles", all.toString())
+                            .putString(key, device + "|" + mapped.toString()).apply()
+                        latestRefresh.invalidate()
+                        updatePrinterConnection(false)
+                        buildUi(animateTransitions = false, requestedPage = displayedPage)
+                        refresh()
+                        message("Fonctions compatibles actualisées pour ${profile.optString("name")}.")
+                    } else prefs.edit().putString(key, marker).apply()
+                }
+            } catch (_: Exception) {
+                // Retry on a subsequent opening; existing mappings remain unchanged.
+            } finally { enrichingProfile = false }
+        }
+    }
+
+    private fun mappedEntity(profile: JSONObject, key: String): String? {
+        return if (bindingConfirmed(profile)) ProfileCapabilities.mappedEntity(profile, key) else null
+    }
+
+    private fun mappedCommand(profile: JSONObject, key: String, service: String, value: Double? = null, option: String? = null) {
+        if (profile.optString("ha_device_id").isBlank()) return
+        val entity = mappedEntity(profile, key) ?: return
+        val domain = entity.substringBefore('.')
+        if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
+        val dispatch: () -> Unit = {
+            if (sameProfile(activePrinterProfile(), profile) && !isOfflineMode() && printerIsConnected) {
+                val payload = JSONObject().put("entity_id", entity)
+                if (value != null) payload.put("value", value)
+                thread {
+                    try {
+                        val registry = readCentralRegistry(http)
+                        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+                        if (model == null || !CentralHaProfiles.verified(profile, model.name, registry))
+                            throw IOException("Entité déplacée ou désactivée. Relance la détection.")
+                        val lightRole = key in setOf("camera_light", "chamber_light")
+                        val lightPath = if (lightRole) CameraAccessoryDiscovery.lightService(entity, service)
+                            ?: throw IOException("Commande d’éclairage non prise en charge.") else null
+                        if (lightRole) {
+                            val state = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Éclairage indisponible.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                            if (!CameraAccessoryDiscovery.available(key, state)) throw IOException("Éclairage momentanément indisponible.")
+                        }
+                        if (option != null) {
+                            if (key != "speed" || service != "select_option" || domain != "select") throw IOException("Commande de vitesse invalide.")
+                            val options = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Vitesse indisponible.")
+                                JSONObject(it.body?.string().orEmpty()).optJSONObject("attributes")?.optJSONArray("options")
+                                    ?: throw IOException("Modes de vitesse inconnus.")
+                            }
+                            val selected = ProfileCapabilities.speedOption(option, (0 until options.length()).map { options.optString(it) })
+                                ?: throw IOException("Cette vitesse n’est pas prise en charge par l’imprimante.")
+                            payload.put("option", selected)
+                        }
+                        if (value != null) {
+                            val attrs = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) throw IOException("Entité indisponible.")
+                                JSONObject(it.body?.string().orEmpty()).optJSONObject("attributes") ?: throw IOException("Limites inconnues.")
+                            }
+                            val min = attrs.optDouble("min", Double.NaN); val max = attrs.optDouble("max", Double.NaN)
+                            if (PrinterMenuPolicy.numericRange(key, attrs.optString("unit_of_measurement"), min, max)?.contains(value) != true)
+                                throw IOException("Limites incompatibles : commande annulée.")
+                        }
+                        if (!sameProfile(activePrinterProfile(), profile) || isOfflineMode() || !printerIsConnected)
+                            throw IOException("Profil modifié : commande annulée.")
+                        http.newCall(profileRequest(profile, lightPath ?: "/api/services/$domain/$service", payload)).execute().use {
+                            if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code}")
+                        }
+                        runOnUiThread { if (sameProfile(activePrinterProfile(), profile)) { message("Commande envoyée à ${profile.optString("name")}."); refresh() } }
+                    } catch (e: Exception) { runOnUiThread { message("Commande impossible : ${e.message}") } }
+                }
+            }
+        }
+        if (domain == "light") dispatch() else requestSensitiveCommandAccess(dispatch)
+    }
+
+    private fun mappedNumber(profile: JSONObject, key: String, title: String) {
+        val entity = mappedEntity(profile, key) ?: return
+        if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
+        thread {
+            try {
+                val state = http.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                    if (!it.isSuccessful) throw IOException("Entité indisponible.")
+                    JSONObject(it.body?.string().orEmpty())
+                }
+                val attrs = state.optJSONObject("attributes") ?: throw IOException("Limites inconnues.")
+                val unit = attrs.optString("unit_of_measurement")
+                val range = PrinterMenuPolicy.numericRange(key, unit, attrs.optDouble("min", Double.NaN), attrs.optDouble("max", Double.NaN))
+                    ?: throw IOException("Limites ou unité non reconnues.")
+                runOnUiThread {
+                    if (!sameProfile(activePrinterProfile(), profile) || !printerIsConnected) return@runOnUiThread
+                    val input = EditText(this).apply {
+                        inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        setText(state.optString("state"))
+                    }
+                    android.app.AlertDialog.Builder(this).setTitle("$title · ${profile.optString("name")}")
+                        .setMessage("Valeur autorisée : ${range.start}–${range.endInclusive} $unit").setView(input).setNegativeButton("Annuler", null)
+                        .setPositiveButton("Appliquer") { _, _ ->
+                            val value = input.text.toString().replace(',', '.').toDoubleOrNull()
+                            if (value == null || !value.isFinite() || value !in range) message("Valeur hors limites.")
+                            else mappedCommand(profile, key, "set_value", value)
+                        }.show()
+                }
+            } catch (e: Exception) { runOnUiThread { message("Réglage indisponible : ${e.message}") } }
+        }
+    }
+
+    private fun mappedCamera(profile: JSONObject, save: Boolean = false) {
+        val target = selectedCameraTarget() ?: return
+        if (!requirePrinterConnection() || !sameProfile(activePrinterProfile(), profile)) return
+        thread {
+            try {
+                verifyCameraTarget(target)
+                val bytes = http.newCall(cameraTargetRequest(target)).execute().use {
+                    if (!it.isSuccessful) throw IOException("Caméra HTTP ${it.code}")
+                    it.body?.bytes() ?: throw IOException("Image absente.")
+                }
+                if (bytes.size !in 1..12 * 1024 * 1024) throw IOException("Image invalide.")
+                val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("Image invalide.")
+                if (!sameProfile(activePrinterProfile(), profile)) return@thread
+                val savedName = if (save) {
+                    val directory = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir
+                    if (!directory.exists() && !directory.mkdirs()) throw IOException("Dossier inaccessible.")
+                    val safeName = profile.optString("name").replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
+                    val file = File(directory, "AnyControl_${safeName}_${System.currentTimeMillis()}.jpg")
+                    file.outputStream().use { if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it)) throw IOException("Image non enregistrée.") }
+                    file.name
+                } else null
+                runOnUiThread {
+                    if (!sameProfile(activePrinterProfile(), profile)) return@runOnUiThread
+                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    panel.addView(ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true })
+                    if (savedName != null) panel.addView(label("Capture enregistrée : $savedName", 12f, paletteMuted()))
+                    android.app.AlertDialog.Builder(this).setTitle("Caméra · ${profile.optString("name")}").setView(panel).setPositiveButton("Fermer", null).show()
+                }
+            } catch (e: Exception) { runOnUiThread { message("Caméra indisponible : ${e.message}") } }
+        }
+    }
 
     private fun showPrinterEntityConfig() {
         val profile = activePrinterProfile()
@@ -4335,18 +5341,7 @@ class MainActivity : Activity() {
             message("Enregistre d'abord un profil d'imprimante.")
             return
         }
-        val fields = linkedMapOf(
-            "status" to "État / statut (sensor.)",
-            "progress" to "Progression en % (sensor.)",
-            "nozzle" to "Température buse (sensor., FDM)",
-            "bed" to "Température plateau (sensor., FDM)",
-            "remaining" to "Temps restant (sensor.)",
-            "file" to "Nom du fichier (sensor.)",
-            "pause" to "Bouton pause (button.)",
-            "resume" to "Bouton reprise (button.)",
-            "stop" to "Bouton arrêt (button.)",
-            "camera" to "Caméra (camera.)"
-        )
+        val fields = PrinterEntityDiscovery.roles.mapValues { (key, role) -> "$key (${role.domains.joinToString("/") }.)" }
         val defaults = profile.optJSONObject("entities") ?: JSONObject()
         val inputs = linkedMapOf<String, EditText>()
         val panel = LinearLayout(this).apply {
@@ -4354,7 +5349,7 @@ class MainActivity : Activity() {
             setPadding(22, 8, 22, 8)
         }
         panel.addView(label(
-            "Profil : ${profile.optString("name")} · ${profile.optString("model_name", "Anycubic")}\nRenseigne les identifiants réellement présents dans Home Assistant. Laisse vide les fonctions absentes.",
+            "Profil : ${profile.optString("name")} · ${profile.optString("model_name", "Anycubic")}\nRenseigne les identifiants réellement présents dans Home Assistant. Une modification manuelle des entités nécessite une nouvelle détection pour réactiver les commandes.",
             12f, Color.DKGRAY
         ))
         for ((key, caption) in fields) {
@@ -4377,18 +5372,7 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val updatedEntities = JSONObject()
-                val domains = mapOf(
-                    "status" to setOf("sensor", "binary_sensor"),
-                    "progress" to setOf("sensor"),
-                    "nozzle" to setOf("sensor"),
-                    "bed" to setOf("sensor"),
-                    "remaining" to setOf("sensor"),
-                    "file" to setOf("sensor"),
-                    "pause" to setOf("button"),
-                    "resume" to setOf("button"),
-                    "stop" to setOf("button"),
-                    "camera" to setOf("camera")
-                )
+                val domains = PrinterEntityDiscovery.roles.mapValues { it.value.domains }
                 for ((key, input) in inputs) {
                     val entity = input.text.toString().trim()
                     if (entity.isBlank()) continue
@@ -4405,11 +5389,19 @@ class MainActivity : Activity() {
                 for (i in 0 until all.length()) {
                     val item = all.optJSONObject(i) ?: continue
                     if (item.optString("name").equals(profile.optString("name"), true)) {
-                        item.put("entities", updatedEntities)
+                        if (item.optJSONObject("entities")?.toString() != updatedEntities.toString()) {
+                            item.remove("ha_device_id"); item.remove(CentralHaProfiles.BINDING_EPOCH)
+                        }
+                        item.put("entities", updatedEntities).put("isolated_entities", true)
                     }
                     saved.put(item)
                 }
                 prefs.edit().putString("printer_profiles", saved.toString()).apply()
+                latestRefresh.invalidate()
+                updatePrinterConnection(false)
+                monitorActive = false
+                prefs.edit().putBoolean("monitor_enabled", false).apply()
+                stopService(Intent(this@MainActivity, PrinterMonitorService::class.java))
                 dialog.dismiss()
                 buildUi()
                 refresh()
@@ -4426,39 +5418,80 @@ class MainActivity : Activity() {
     private fun activePrinterProfile(): JSONObject? {
         val activeName = prefs.getString("active_printer_profile", "") ?: return null
         val profiles = readPrinterProfiles()
-        for (i in 0 until profiles.length()) {
-            val item = profiles.optJSONObject(i) ?: continue
-            if (item.optString("name").equals(activeName, true)) return item
-        }
-        return null
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .filter { it.optString("name").equals(activeName, true) }.singleOrNull()
     }
 
-    private fun activatePrinterProfile(profile: JSONObject) {
+    private fun activatePrinterProfile(profile: JSONObject, fromTile: Boolean = false): Boolean {
         val selectedName = profile.optString("name").trim()
-        val selectedHost = profile.optString("ha_host").trim().trimEnd('/')
-        val selectedToken = profile.optString("ha_token")
-        val selectedSlicerUrl = profile.optString("slicer_url").trim().trimEnd('/')
-        if (selectedName.isBlank() || !isAllowedHomeAssistantUrl(selectedHost) || selectedToken.isBlank() ||
-            (selectedSlicerUrl.isNotBlank() && !isAllowedSlicerUrl(selectedSlicerUrl))) {
-            message("Profil incomplet ou invalide : vérifie Home Assistant et le slicer dans la gestion des imprimantes.")
-            return
-        }
-        host = selectedHost
-        prefs.edit()
-            .putString("host", selectedHost)
-            .putString("token", selectedToken)
-            .putString("slicer_url", selectedSlicerUrl)
-            .remove("slicer_token")
-            .putString("active_printer_profile", selectedName)
-            .apply()
-        if (selectedPrinterModel()?.id != "kobra_x") {
+        if (selectedName.isBlank()) return false
+        stopLiveCamera()
+        latestRefresh.invalidate()
+        updatePrinterConnection(false)
+        sensitiveUnlockUntil = 0L
+        if (monitorActive || prefs.getBoolean("monitor_enabled", false)) {
             monitorActive = false
             prefs.edit().putBoolean("monitor_enabled", false).apply()
             stopService(Intent(this, PrinterMonitorService::class.java))
         }
-        buildUi()
-        refresh()
-        message("Imprimante « $selectedName » sélectionnée.")
+        // Only the local printer selection changes. The single HA connection and
+        // independent default slicer address remain unchanged.
+        prefs.edit().putString("active_printer_profile", selectedName)
+            .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString()).apply()
+        buildUi(animateTransitions = !fromTile, requestedPage = if (fromTile) "Accueil" else null)
+        refresh(force = true)
+        message(if (bindingConfirmed(profile)) "Imprimante « $selectedName » sélectionnée."
+            else "Imprimante « $selectedName » sélectionnée. Association Home Assistant à vérifier.")
+        if (bindingConfirmed(profile)) enrichActiveProfileIfNeeded()
+        return true
+    }
+
+    private fun requestPrinterTileSelection(name: String, card: LinearLayout, badge: TextView) {
+        val activeName = prefs.getString("active_printer_profile", "").orEmpty()
+        if (findSavedPrinterProfile(name) == null) return
+        val ticket = tileSelection.begin(name, activeName) ?: return
+
+        // Pending is not a verified active printer. Block every old printer command
+        // and invalidate its outstanding telemetry before showing the transition.
+        latestRefresh.invalidate()
+        updatePrinterConnection(false)
+        sensitiveUnlockUntil = 0L
+        card.animate().cancel()
+        card.alpha = 1f
+        card.translationY = 0f
+        card.scaleX = 1f
+        card.scaleY = 1f
+        card.background = roundedBackground(paletteRaised(), 16f, paletteAccent())
+        badge.text = tr("Sélection…")
+        badge.visibility = View.VISIBLE
+        badge.announceForAccessibility(badge.text)
+        if (::statusText.isInitialized) {
+            showPrinterUnavailableVisual(false)
+            statusText.text = "${tr("Sélection…")} $name"
+            progress.progress = 0
+            statusText.setTextColor(paletteMuted())
+            printerConnectionText.text = "Imprimante : vérification…"
+            printerConnectionText.setTextColor(paletteMuted())
+            instanceConnectionText.text = "Home Assistant : vérification…"
+            instanceConnectionText.setTextColor(paletteMuted())
+        }
+
+        // Two frame callbacks give the pending state a chance to draw before the
+        // synchronous rebuild. No artificial timeout and no entrance animation.
+        val decor = window.decorView
+        decor.postOnAnimation {
+            decor.postOnAnimation commit@{
+                if (!tileSelection.finish(ticket) || isFinishing || isDestroyed) return@commit
+                val current = prefs.getString("active_printer_profile", "").orEmpty()
+                val profile = findSavedPrinterProfile(name)
+                if (profile == null || !current.equals(ticket.previous, true) ||
+                    !activatePrinterProfile(profile, fromTile = true)) {
+                    // Profile removed/changed or invalid between tap and commit.
+                    buildUi(animateTransitions = false, requestedPage = "Accueil")
+                    refresh()
+                }
+            }
+        }
     }
 
     private fun loadPrinterTileImage(imageView: ImageView, imageUrl: String) {
@@ -4491,8 +5524,438 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderPrinterTiles(container: LinearLayout) {
+    /** Credentials are already profile-local, stay in memory, and never enter labels or logs. */
+    private data class AceTileTarget(
+        val name: String, val modelId: String, val host: String, val token: String,
+        val target: AceAccessoryDiscovery.Target
+    ) {
+        override fun toString(): String = "AceTileTarget(redacted)"
+    }
+
+    private data class AceTileBinding(val row: LinearLayout, val visual: PrinterComboTileViews)
+    private val aceTileViews = mutableMapOf<AceTileTarget, AceTileBinding>()
+    private val aceTileResults = mutableMapOf<AceTileTarget, AceAccessoryDiscovery.Result>()
+    private var lastAceTargets: List<AceTileTarget> = emptyList()
+    private var lastAceScanAt = 0L
+    private var aceTileScanInProgress = false
+    private var aceTileScanQueued = false
+    @Volatile private var aceTileScanEpoch = 0L
+    private val aceStateHttp by lazy {
+        http.newBuilder().callTimeout(5, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+    }
+    private val aceManagementHttp by lazy {
+        http.newBuilder().callTimeout(8, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+    }
+    private val aceScanHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val aceScanTicker = object : Runnable {
+        override fun run() {
+            if (!sliceChoiceForeground || isFinishing || isDestroyed) return
+            refreshAceTileAccessories()
+            aceScanHandler.postDelayed(this, 30_000L)
+        }
+    }
+    private var aceManagementDialog: android.app.AlertDialog? = null
+    private var aceManagementLoading = false
+    private val aceCommandBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun aceTileTarget(profile: JSONObject): AceTileTarget? {
+        val name = profile.optString("name").trim()
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(name)
+        if (model == null || model.technology != "fdm") return null
+        return AceTileTarget(name, model.id, host, prefs.getString("token","").orEmpty().trim(),
+            AceAccessoryDiscovery.Target(model.name, profile.optString("ha_device_id").takeIf { bindingConfirmed(profile) }.orEmpty(),
+                if (isLegacyKobraX(profile)) ids["État"].orEmpty() else ""))
+    }
+
+    private fun aceTargets(): List<AceTileTarget> {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it)?.let(::aceTileTarget) }
+    }
+
+    private fun scannableAceTargets(): List<AceTileTarget> = aceTargets().filter {
+        (it.target.deviceId.isNotBlank() || it.target.legacyStatusId.isNotBlank()) &&
+            isAllowedHomeAssistantUrl(it.host) && it.token.isNotBlank()
+    }
+
+    private fun aceBoundProfileClaims(): List<Triple<String, String, String>> {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .filter { bindingConfirmed(it) }.map { Triple(it.optString("name"), host, it.optString("ha_device_id")) }
+    }
+
+    /** Read registry once per endpoint/credential, check only the owned child sensors.
+     * The whole accessory update is asynchronous; redraw only each tile's accessory
+     * row and photo/subtitle when the verified hardware presentation changes. */
+    private fun refreshAceTileAccessories(force: Boolean = false) {
+        if (isFinishing || isDestroyed || isOfflineMode()) return
+        val targets = scannableAceTargets()
+        if (aceTileScanInProgress) {
+            if (force || targets != lastAceTargets) aceTileScanQueued = true
+            return
+        }
+        if (targets.isEmpty()) {
+            aceTileResults.clear()
+            lastAceTargets = emptyList()
+            updateAceTileRows()
+            return
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && targets == lastAceTargets && now - lastAceScanAt < 12_000) return
+        lastAceTargets = targets
+        lastAceScanAt = now
+        aceTileScanInProgress = true
+        aceTileResults.keys.retainAll(targets.toSet())
+        updateAceTileRows()
+        val epoch = ++aceTileScanEpoch
+        // All saved bound profiles, including those without ACE, reserve their own device.
+        val bound = aceBoundProfileClaims()
+        thread(name = "anycontrol-ace-readonly") {
+            val observations = mutableMapOf<AceTileTarget, AceAccessoryDiscovery.Result>()
+            for ((endpoint, group) in targets.groupBy { it.host to it.token }) {
+                if (epoch != aceTileScanEpoch || isOfflineMode()) break
+                val registry = try { HomeAssistantRegistry.read(http, endpoint.first, endpoint.second) }
+                    catch (_: Exception) { null }
+                for (target in group) {
+                    if (epoch != aceTileScanEpoch || isOfflineMode()) break
+                    val claims = bound.filter { it.first != target.name && it.second == target.host }
+                        .map { it.third }.filter { it.isNotBlank() }.toSet()
+                    observations[target] = if (registry == null) {
+                        AceAccessoryDiscovery.Result(AceAccessoryDiscovery.Status.UNVERIFIED)
+                    } else AceAccessoryDiscovery.detect(target.target, registry, claims) { entity ->
+                        if (epoch != aceTileScanEpoch || isOfflineMode()) null
+                        else AceAccessoryDiscovery.readState(aceStateHttp, target.host, target.token, entity)
+                    }
+                }
+            }
+            runOnUiThread {
+                if (epoch != aceTileScanEpoch || isFinishing || isDestroyed || isOfflineMode()) return@runOnUiThread
+                val stillCurrent = scannableAceTargets() == targets && aceBoundProfileClaims() == bound
+                aceTileResults.clear()
+                if (stillCurrent) aceTileResults.putAll(observations)
+                else aceTileScanQueued = true
+                aceTileScanInProgress = false
+                updateAceTileRows()
+                if (aceTileScanQueued) {
+                    aceTileScanQueued = false
+                    refreshAceTileAccessories(force = true)
+                }
+            }
+        }
+    }
+
+    private fun updateAceTileRows() {
+        for ((target, binding) in aceTileViews) {
+            renderAceTileVisual(binding, target)
+            renderAceTileRow(binding.row, target)
+        }
+    }
+
+    private fun renderAceTileVisual(binding: AceTileBinding, target: AceTileTarget) {
+        val model = AnycubicPrinterCatalog.find(target.modelId)
+        val result = aceTileResults[target].takeUnless { isOfflineMode() }
+        val appearance = PrinterComboPresentation.resolve(model, "fdm", result)
+        binding.visual.render(appearance, ::tr) { text, highlighted ->
+            label(text, if (highlighted) 10f else 11f, if (highlighted) paletteAccent() else paletteMuted(), true)
+        }
+    }
+
+    private fun renderAceTileRow(row: LinearLayout, target: AceTileTarget) {
+        row.removeAllViews()
+        fun note(text: String) {
+            row.addView(label(text, 10f, paletteMuted(), false).apply {
+                gravity = Gravity.CENTER
+                setPadding(1, 3, 1, 0)
+            })
+        }
+        if (isOfflineMode()) { note("ACE : hors ligne"); return }
+        if (target.target.deviceId.isBlank() && target.target.legacyStatusId.isBlank()) {
+            note("ACE : appareil non associé"); return
+        }
+        if (!isAllowedHomeAssistantUrl(target.host) || target.token.isBlank()) {
+            note("ACE : non vérifié"); return
+        }
+        val result = aceTileResults[target]
+        if (result == null) { note(if (aceTileScanInProgress) "ACE : vérification…" else "ACE : non vérifié"); return }
+        for ((kind, count) in AceAccessoryDiscovery.totals(result).entries.sortedBy { it.key.ordinal }) {
+            val title = (if (count > 1) "$count × " else "") + tr(kind.caption)
+            val photoRes = when (kind) {
+                AceAccessoryDiscovery.Kind.ACE_PRO -> R.drawable.accessory_ace_pro
+                AceAccessoryDiscovery.Kind.ACE_2_PRO -> R.drawable.accessory_ace_2_pro
+                else -> null
+            }
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(1, 3, 1, 0)
+            }
+            if (photoRes != null) {
+                val d = resources.displayMetrics.density
+                line.addView(ImageView(this).apply {
+                    setImageResource(photoRes)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = tr(kind.caption)
+                }, LinearLayout.LayoutParams((42 * d).toInt(), (32 * d).toInt()))
+            }
+            line.addView(label(title, 11f, paletteAccent(), true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 3
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        if (result.status != AceAccessoryDiscovery.Status.VERIFIED || result.confirmed.isEmpty()) {
+            note(when (result.status) {
+                AceAccessoryDiscovery.Status.NO_ACCESSORY -> "ACE : aucun détecté"
+                AceAccessoryDiscovery.Status.UNAVAILABLE -> "ACE : indisponible / non confirmé"
+                AceAccessoryDiscovery.Status.AMBIGUOUS -> "ACE : association ambiguë"
+                else -> "ACE : non vérifié"
+            })
+        }
+        if (result.unverified > 0 && result.confirmed.isNotEmpty())
+            note("${tr("Unité(s) non confirmée(s)")} : ${result.unverified}")
+        if (aceTileScanInProgress) note("ACE : vérification…")
+        if (result.confirmed.isNotEmpty()) row.addView(action(
+            maintenanceText("Gérer ACE", "Manage ACE"), false) { showAceManagement(target) })
+    }
+
+    private data class AceScope(val target: AceTileTarget, val epoch: String,
+                                val credentials: HomeAssistantConnection.Credentials) {
+        override fun toString() = "AceScope(redacted)"
+    }
+
+    private fun aceScopeCurrent(scope: AceScope): Boolean =
+        sliceChoiceForeground && !isFinishing && !isDestroyed && !isOfflineMode() &&
+            centralEpoch() == scope.epoch && runCatching { centralCredentials() }.getOrNull() == scope.credentials &&
+            scannableAceTargets().any { it == scope.target }
+
+    private fun aceClaims(scope: AceScope): Set<String> = aceBoundProfileClaims()
+        .filter { it.first != scope.target.name && it.second == scope.target.host }
+        .map { it.third }.filter { it.isNotBlank() }.toSet()
+
+    private fun readAceScope(scope: AceScope): HomeAssistantRegistry.Snapshot {
+        if (!aceScopeCurrent(scope)) throw IOException("ACE scope no longer current")
+        val registry = readCentralRegistry(http)
+        if (!aceScopeCurrent(scope)) throw IOException("ACE scope no longer current")
+        return registry
+    }
+
+    private fun aceRead(scope: AceScope, cache: MutableMap<String, JSONObject?>, deadline: Long): (String) -> JSONObject? = { id ->
+        if (!aceScopeCurrent(scope) || android.os.SystemClock.elapsedRealtime() > deadline) null
+        else if (cache.containsKey(id)) cache[id]
+        else AceManagementPolicy.read(aceManagementHttp,scope.credentials,id).also { cache[id]=it }
+    }
+
+    private fun showAceManagement(target: AceTileTarget) {
+        if (aceManagementLoading || aceCommandBusy.get()) return
+        val credentials=runCatching { centralCredentials() }.getOrNull()
+        if (credentials == null) { message(maintenanceText("Connexion Home Assistant à vérifier.","Check Home Assistant connection."));return }
+        val scope=AceScope(target,centralEpoch(),credentials)
+        if (!aceScopeCurrent(scope)) { message(maintenanceText("Association de l’imprimante à vérifier.","Check the printer association.")); return }
+        aceManagementDialog?.dismiss()
+        aceManagementLoading=true
+        var cancelled=false
+        val waiting=android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Découverte des ACE et lecture des entités…","Discovering ACE units and reading entities…"))
+            setCancelable(true); setOnCancelListener { cancelled=true };show()
+        }
+        thread(name="anycontrol-ace-management-read") {
+            try {
+                val registry=readAceScope(scope)
+                val cache=mutableMapOf<String,JSONObject?>()
+                val read=aceRead(scope,cache,android.os.SystemClock.elapsedRealtime()+25_000L)
+                val discovered=AceManagementPolicy.discover(scope.target.target,registry,aceClaims(scope),read)
+                val states=discovered.boxes.map { AceManagementPolicy.readUnit(it,read) }
+                val idle=AceManagementPolicy.idle(scope.target.target.deviceId,registry,read)
+                runOnUiThread {
+                    aceManagementLoading=false;waiting.dismiss()
+                    if (!cancelled && aceScopeCurrent(scope)) showAcePanel(scope,discovered,states,idle)
+                }
+            } catch (_:Exception) {
+                runOnUiThread {
+                    aceManagementLoading=false;waiting.dismiss()
+                    if (!cancelled && !isFinishing && !isDestroyed) message(maintenanceText(
+                        "Impossible de vérifier les ACE sur Home Assistant. Aucune commande envoyée.",
+                        "Unable to verify ACE units in Home Assistant. No command sent."))
+                }
+            }
+        }
+    }
+
+    private fun showAcePanel(scope: AceScope, discovery: AceManagementPolicy.Discovery,
+                             units: List<AceManagementPolicy.UnitState>, idle: Boolean) {
+        if (!aceScopeCurrent(scope)) return
+        val p=AceManagementPolicy
+        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(18,12,18,8);setBackgroundColor(paletteSurface()) }
+        fun info(value: String, prominent: Boolean=false) {
+            content.addView(label(value,if(prominent) 15f else 13f,if(prominent) paletteText() else paletteMuted(),prominent).apply {
+                setPadding(5,6,5,4)
+            })
+        }
+        fun state(unit: AceManagementPolicy.UnitState, role: String): String {
+            val value=unit.state(role)?:return maintenanceText("Indisponible","Unavailable")
+            return when(value.lowercase(java.util.Locale.ROOT)) {
+                "on"->maintenanceText("Activé","On");"off"->maintenanceText("Désactivé","Off")
+                "none","empty"->maintenanceText("Aucun","None")
+                else->value + (unit.attributes(role)?.optString("unit_of_measurement")?.takeIf{it in setOf("°C","℃","%","min","h")}?.let{" $it"}?: "")
+            }
+        }
+        fun number(value: Double)=if(value%1==0.0) value.toInt().toString() else value.toString()
+        info(maintenanceText("Données lues directement dans Home Assistant. Les commandes visent uniquement l’unité choisie.",
+            "Live Home Assistant data. Commands target only the selected unit."))
+        if (units.isEmpty()) info(maintenanceText("Aucun ACE disponible et correctement associé. La découverte reprendra automatiquement.",
+            "No available, correctly linked ACE. Discovery will resume automatically."), true)
+        if (discovery.uncertain>0 || discovery.status==AceAccessoryDiscovery.Status.AMBIGUOUS)
+            info(maintenanceText("Une ou plusieurs associations sont non confirmées. Les commandes ambiguës sont bloquées.",
+                "One or more associations are unconfirmed. Ambiguous commands are blocked."))
+        lateinit var dialog: android.app.AlertDialog
+        fun confirm(unit: AceManagementPolicy.UnitState, cmd: AceManagementPolicy.Command, title: String, description: String) {
+            if (!aceScopeCurrent(scope)) return
+            android.app.AlertDialog.Builder(this).setTitle(title)
+                .setMessage("${scope.target.name} · ${aceUnitTitle(unit.box)}\n\n$description")
+                .setNegativeButton(tr("Annuler"),null)
+                .setPositiveButton(maintenanceText("Confirmer","Confirm")) { _,_ ->
+                    dialog.dismiss()
+                    requestSensitiveCommandAccess { applyAceCommand(scope,unit.box,cmd) }
+                }.show()
+        }
+        for (u in units) {
+            info(aceUnitTitle(u.box),true)
+            if(u.box.name.isNotBlank() && !u.box.name.equals(u.box.kind.caption,true)) info(u.box.name)
+            info(maintenanceText("Température mesurée","Measured temperature")+": "+state(u,p.BOX)+
+                "  ·  "+maintenanceText("Humidité","Humidity")+": "+state(u,p.HUMIDITY))
+            info(maintenanceText("Emplacement actif","Active slot")+": "+state(u,p.LOADED))
+            info(maintenanceText("Séchage","Drying")+": "+state(u,p.DRY)+"  ·  "+
+                maintenanceText("Temps restant","Time remaining")+": "+state(u,p.REMAINING))
+            for (slot in 1..4) {
+                val role="slot_$slot"
+                val raw=u.state(role)
+                val material=when(raw?.lowercase(java.util.Locale.ROOT)) {
+                    null->maintenanceText("Indisponible","Unavailable")
+                    "empty","none","no filament","not loaded"->maintenanceText("Vide","Empty")
+                    else->u.attributes(role)?.optString("material")?.takeIf { it.isNotBlank() && it.length<=50 && !it.any { c -> c.isISOControl() } } ?: raw
+                }
+                val color=p.color(u,slot)?.takeUnless { material in setOf("Vide","Empty","Indisponible","Unavailable") }
+                val left=p.remaining(u,slot)?.let { "${number(it)} %" } ?: "—"
+                val row=LinearLayout(this).apply {orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(5,5,5,5)}
+                if(color!=null) row.addView(View(this).apply { background=roundedBackground(Color.parseColor(color),6f,paletteMuted()) },
+                    LinearLayout.LayoutParams((22*resources.displayMetrics.density).toInt(),(22*resources.displayMetrics.density).toInt()).apply {setMargins(0,0,9,0)})
+                row.addView(label("${maintenanceText("Bobine","Spool")} $slot · $material · $left",13f,paletteText()),LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f))
+                content.addView(row)
+            }
+            if (!u.box.writable) { info(maintenanceText("Lecture seule : identification ou association non confirmée.","Read only: identity or association not confirmed."));continue }
+            val drying=p.switchState(u,p.DRY)
+            val feed=p.switchState(u,p.AUTO)
+            fun switchControl(role: String, current: Boolean?, title: String) {
+                if (role !in u.box.entities || current==null) return
+                val on=!current
+                val cmd=p.command(u,role,on=on,idle=idle) ?: return
+                content.addView(action(title,role==p.DRY && on) {
+                    val desc=when {
+                        role==p.DRY && on -> maintenanceText(
+                            "Démarrer le séchage à ${number(cmd.expectedTemp!!)} °C pour ${number(cmd.expectedTime!!)} h ? Vérifie la matière, la bobine et les réglages.",
+                            "Start drying at ${number(cmd.expectedTemp!!)} °C for ${number(cmd.expectedTime!!)} h? Check material, spool and settings.")
+                        role==p.DRY -> maintenanceText("Arrêter cette session de séchage ?","Stop this drying session?")
+                        else -> maintenanceText("Modifier l’alimentation automatique de cette unité ? L’imprimante doit être au repos.",
+                            "Change auto feed on this unit? The printer must be idle.")
+                    }
+                    confirm(u,cmd,title,desc)
+                })
+            }
+            info(maintenanceText("Alimentation automatique","Auto feed")+": "+state(u,p.AUTO))
+            if(feed!=null && !idle) info(maintenanceText("Alimentation verrouillée tant que le repos de l’imprimante n’est pas confirmé.",
+                "Auto feed is locked until printer idle is confirmed."))
+            switchControl(p.AUTO,feed,if(feed==true) maintenanceText("Désactiver l’alimentation auto","Disable auto feed")
+                else maintenanceText("Activer l’alimentation auto","Enable auto feed"))
+            if (p.DRY in u.box.entities) {
+                info(maintenanceText("Consignes du prochain séchage (pas la température mesurée).",
+                    "Setpoints for the next drying session (not the measured temperature)."))
+                for ((role,caption) in listOf(p.TEMP to maintenanceText("Température de séchage","Drying temperature"),
+                    p.TIME to maintenanceText("Durée de séchage","Drying duration"))) {
+                    val range=p.range(u,role);val old=p.setpoint(u,role)
+                    info("$caption : "+state(u,role))
+                    if(range!=null && old!=null && drying!=null) content.addView(action(caption,false) {
+                        val values=range.choices()
+                        val selected=values.indexOf(old).coerceAtLeast(0)
+                        android.app.AlertDialog.Builder(this).setTitle(caption)
+                            .setSingleChoiceItems(values.map { "${number(it)} ${range.unit}" }.toTypedArray(),selected) { d,i ->
+                                d.dismiss()
+                                val cmd=p.command(u,role,value=values[i])
+                                if(cmd!=null) confirm(u,cmd,caption,maintenanceText(
+                                    "Enregistrer ${number(values[i])} ${range.unit} pour le prochain démarrage ? Aucun séchage n’est lancé.",
+                                    "Save ${number(values[i])} ${range.unit} for the next start? No drying session is started."))
+                            }.setNegativeButton(tr("Annuler"),null).show()
+                    })
+                }
+                switchControl(p.DRY,drying,if(drying==true) maintenanceText("Arrêter le séchage","Stop drying")
+                    else maintenanceText("Démarrer le séchage","Start drying"))
+                if(drying==false && (p.setpoint(u,p.TEMP)==null || p.setpoint(u,p.TIME)==null))
+                    info(maintenanceText("Démarrage bloqué : consignes non confirmées.","Start blocked: unconfirmed setpoints."))
+            }
+            info("────────────────")
+        }
+        val scroll=ScrollView(this).apply {addView(content)}
+        dialog=android.app.AlertDialog.Builder(this).setTitle("${maintenanceText("Gestion ACE","ACE management")} · ${scope.target.name}")
+            .setView(scroll).setNegativeButton(maintenanceText("Fermer","Close"),null)
+            .setNeutralButton(maintenanceText("Actualiser","Refresh")) { _,_->showAceManagement(scope.target) }.create()
+        aceManagementDialog=dialog
+        dialog.setOnDismissListener { if(aceManagementDialog===dialog) aceManagementDialog=null }
+        dialog.show()
+    }
+
+    private fun aceUnitTitle(box: AceManagementPolicy.Box): String =
+        tr(box.kind.caption) + if (box.number>=0) " · #${box.number+1}" else ""
+
+    private fun applyAceCommand(scope: AceScope, original: AceManagementPolicy.Box, command: AceManagementPolicy.Command) {
+        if (!aceScopeCurrent(scope) || !aceCommandBusy.compareAndSet(false,true)) return
+        val waiting=android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Vérification de l’unité et de la commande…","Verifying unit and command…"));setCancelable(false);show()
+        }
+        thread(name="anycontrol-ace-command") {
+            var sent=false
+            var confirmed=false
+            try {
+                val registry=readAceScope(scope)
+                val cache=mutableMapOf<String,JSONObject?>()
+                val read=aceRead(scope,cache,android.os.SystemClock.elapsedRealtime()+20_000L)
+                val discovery=AceManagementPolicy.discover(scope.target.target,registry,aceClaims(scope),read)
+                val fresh=discovery.boxes.singleOrNull { it==original } ?: throw IOException("ACE changed")
+                val needed=setOf(command.role,AceManagementPolicy.DRY,AceManagementPolicy.TEMP,AceManagementPolicy.TIME)
+                val state=AceManagementPolicy.readUnit(fresh) { id -> if(fresh.entities.any { it.key in needed && it.value==id }) read(id) else null }
+                val idle=command.role!=AceManagementPolicy.AUTO || AceManagementPolicy.idle(scope.target.target.deviceId,registry,read)
+                if(!aceScopeCurrent(scope) || !AceManagementPolicy.verifies(command,state,idle)) throw IOException("ACE state changed")
+                // Explicit user confirmation, unchanged ownership and setpoints; no retries of a write.
+                sent=true
+                aceManagementHttp.newCall(AceManagementPolicy.request(scope.credentials,command)).execute().use {
+                    if(!it.isSuccessful) throw IOException("Home Assistant rejected command")
+                }
+                // A Home Assistant state is not independent physical confirmation. Read once, no retry of command.
+                if (aceScopeCurrent(scope)) {
+                    val observed=AceManagementPolicy.read(aceManagementHttp,scope.credentials,command.entity)?.optString("state")
+                    confirmed=if(command.value!=null) observed?.toDoubleOrNull()==command.value
+                        else observed==(if(command.on==true) "on" else "off")
+                }
+            } catch (_: Exception) { /* Generic messages intentionally exclude server/private data. */ }
+            finally {
+                runOnUiThread {
+                    waiting.dismiss();aceCommandBusy.set(false)
+                    if(!isFinishing && !isDestroyed) {
+                        message(when {
+                            confirmed->maintenanceText("Commande acceptée et état confirmé par Home Assistant (pas un contrôle physique).",
+                                "Command accepted and state confirmed by Home Assistant (not physical verification).")
+                            sent->maintenanceText("Résultat non confirmé. Vérifie l’ACE avant toute nouvelle commande ; aucun renvoi automatique.",
+                                "Result unconfirmed. Check the ACE before another command; no automatic retry.")
+                            else->maintenanceText("État ou association modifiés : aucune commande envoyée. Actualise les données.",
+                                "State or association changed: no command sent. Refresh the data.")
+                        })
+                        if(aceScopeCurrent(scope)) showAceManagement(scope.target)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderPrinterTiles(container: LinearLayout, animateTransitions: Boolean = true) {
         container.removeAllViews()
+        aceTileViews.clear()
         val profiles = readPrinterProfiles()
         val activeName = prefs.getString("active_printer_profile", "") ?: ""
         val tileRows = mutableListOf<LinearLayout>()
@@ -4505,7 +5968,10 @@ class MainActivity : Activity() {
             localDrawableRes: Int?,
             imageUrl: String?,
             active: Boolean,
-            onClick: () -> Unit
+            accessory: AceTileTarget? = null,
+            fallbackModelName: String = "",
+            onSettings: (() -> Unit)? = null,
+            onClick: (LinearLayout, TextView) -> Unit
         ) {
             if (currentRow == null || currentRow!!.childCount >= 2) {
                 currentRow = LinearLayout(this).apply {
@@ -4528,10 +5994,7 @@ class MainActivity : Activity() {
                 )
                 isClickable = true
                 isFocusable = true
-                setOnClickListener {
-                    animateButtonPress(this)
-                    onClick()
-                }
+                isSelected = active
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     setMargins(4, 4, 4, 6)
                 }
@@ -4542,19 +6005,72 @@ class MainActivity : Activity() {
                 contentDescription = "Illustration $title"
                 setBackgroundColor(Color.TRANSPARENT)
                 setPadding(pad, pad, pad, pad)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    (104 * resources.displayMetrics.density).toInt()
-                )
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setImageResource(localDrawableRes ?: R.drawable.ic_printer_fallback_fdm)
             }
-            if (active) {
-                card.addView(label("● IMPRIMANTE ACTIVE", 11f, paletteAccent(), true).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(4, 2, 4, 6)
-                })
+            val photoStrip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (104 * resources.displayMetrics.density).toInt())
+                addView(photo)
             }
-            card.addView(photo)
+            val composition = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                visibility = View.GONE
+            }
+            photoStrip.addView(composition, LinearLayout.LayoutParams(
+                (62 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
+            // The gear is an independent, accessible touch target; the rest of the
+            // card selects the printer. Reserve its header on every tile for alignment.
+            val density = resources.displayMetrics.density
+            val touchSize = (48 * density).toInt()
+            val iconPadding = (13 * density).toInt()
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = touchSize
+            }
+            val badge = label("● IMPRIMANTE ACTIVE", 10f, paletteAccent(), true).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                letterSpacing = 0f
+                setPadding(pad, 0, 0, 0)
+                visibility = if (active) View.VISIBLE else View.INVISIBLE
+            }
+            header.addView(badge, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            card.setOnClickListener {
+                if (!tileSelection.isPending) onClick(card, badge)
+            }
+            if (onSettings != null) {
+                val gear = ImageButton(this).apply {
+                    setImageResource(R.drawable.ic_printer_settings)
+                    setColorFilter(if (active) paletteAccent() else paletteMuted())
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+                    val selectable = android.util.TypedValue()
+                    if (theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, selectable, true)) {
+                        setBackgroundResource(selectable.resourceId)
+                    } else {
+                        background = null
+                    }
+                    contentDescription = "${tr("Réglages de l’imprimante")} : $title"
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = contentDescription
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        if (!tileSelection.isPending) {
+                            animateButtonPress(this)
+                            onSettings()
+                        }
+                    }
+                }
+                header.addView(gear, LinearLayout.LayoutParams(touchSize, touchSize))
+            }
+            card.addView(header, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            card.addView(photoStrip)
             if (localDrawableRes == null && !imageUrl.isNullOrBlank()) {
                 loadPrinterTileImage(photo, imageUrl)
             }
@@ -4563,14 +6079,31 @@ class MainActivity : Activity() {
                 maxLines = 2
                 setPadding(2, 8, 2, 2)
             })
-            card.addView(label(subtitle, 11f, if (active) paletteAccent() else paletteMuted(), active).apply {
+            val subtitleView = label(subtitle, 11f, if (active) paletteAccent() else paletteMuted(), active).apply {
                 gravity = Gravity.CENTER
-                maxLines = 2
+                maxLines = 3
                 setPadding(2, 2, 2, 0)
-            })
+            }
+            card.addView(subtitleView)
+            if (accessory != null) {
+                val accessoryRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(1, 4, 1, 0)
+                }
+                val binding = AceTileBinding(accessoryRow, PrinterComboTileViews(
+                    photo, composition, subtitleView, active, fallbackModelName))
+                aceTileViews[accessory] = binding
+                renderAceTileVisual(binding, accessory)
+                renderAceTileRow(accessoryRow, accessory)
+                card.addView(accessoryRow, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
             currentRow!!.addView(card)
-            animateEntrance(card, tileAnimationIndex * 55L, 12f, 230L)
-            tileAnimationIndex++
+            if (animateTransitions) {
+                animateEntrance(card, tileAnimationIndex * 55L, 12f, 230L)
+                tileAnimationIndex++
+            }
         }
 
         for (i in 0 until profiles.length()) {
@@ -4586,18 +6119,29 @@ class MainActivity : Activity() {
                 else -> "Filament · FDM"
             }
             val isActive = name.equals(activeName, true)
-            val localRes = model?.drawableRes ?: AnycubicPrinterCatalog.fallbackDrawableRes(printerType)
+            val localRes = AnycubicPrinterCatalog.standaloneDrawable(model, printerType)
             val tileImageUrl = if (model == null) profile.optString("image_url") else null
             addTile(
                 name,
                 if (isActive) "✓ Active · $modelName" else "$modelName · $typeLabel",
                 localRes,
                 tileImageUrl,
-                isActive
-            ) { showPrinterTileActions(profile) }
+                isActive,
+                accessory = aceTileTarget(profile),
+                fallbackModelName = modelName,
+                onSettings = { findSavedPrinterProfile(name)?.let { showPrinterTileActions(it) } }
+            ) { card, badge ->
+                if (PrinterMenuPolicy.shouldSelectTile(name, prefs.getString("active_printer_profile", "").orEmpty())) {
+                    requestPrinterTileSelection(name, card, badge)
+                } else {
+                    // Active tile is still a no-op for monitoring and connectivity.
+                    animateButtonPress(card)
+                }
+            }
         }
 
-        addTile("＋ Ajouter une imprimante", "Catalogue Anycubic · FDM et résine", R.drawable.ic_printer_add, null, false) {
+        addTile("＋ Ajouter une imprimante", "Catalogue Anycubic · FDM et résine", R.drawable.ic_printer_add, null, false) { card, _ ->
+            animateButtonPress(card)
             showAddPrinterDialog()
         }
         if (profiles.length() == 0) {
@@ -4608,25 +6152,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun findSavedPrinterProfile(name: String): JSONObject? {
+        val profiles = readPrinterProfiles()
+        return (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            .firstOrNull { it.optString("name").trim().equals(name, true) }
+    }
+
     private fun showPrinterTileActions(profile: JSONObject) {
         val name = profile.optString("name").trim()
-        val activeName = prefs.getString("active_printer_profile", "") ?: ""
-        val isActive = name.equals(activeName, true)
-        val options = if (isActive) {
-            arrayOf("Imprimante déjà sélectionnée", "Modifier le modèle / la photo", "Supprimer de la configuration")
-        } else {
-            arrayOf("Sélectionner cette imprimante", "Modifier le modèle / la photo", "Supprimer de la configuration")
-        }
+        val actions = PrinterMenuPolicy.tileSettingsActions
+        val aceTarget=aceTileTarget(profile)?.takeIf { it.target.deviceId.isNotBlank() }
+        val captions=actions.map { tr(it.caption) } + if(aceTarget!=null) listOf(maintenanceText("Gérer les ACE","Manage ACE units")) else emptyList()
         android.app.AlertDialog.Builder(this)
             .setTitle(name)
-            .setItems(options) { _, choice ->
-                when (choice) {
-                    0 -> if (!isActive) activatePrinterProfile(profile)
-                    1 -> showEditPrinterModel(profile)
-                    2 -> confirmRemovePrinterProfile(profile)
+            .setItems(captions.toTypedArray()) { _, choice ->
+                val latest = findSavedPrinterProfile(name) ?: return@setItems
+                if(choice==actions.size) {
+                    aceTileTarget(latest)?.let(::showAceManagement)
+                    return@setItems
+                }
+                when (actions[choice]) {
+                    PrinterMenuPolicy.TileSettingsAction.EDIT -> showEditPrinterModel(latest)
+                    PrinterMenuPolicy.TileSettingsAction.DETECT -> discoverProfileEntities(latest)
+                    PrinterMenuPolicy.TileSettingsAction.REMOVE -> confirmRemovePrinterProfile(latest)
                 }
             }
-            .setNegativeButton("Annuler", null)
+            .setNegativeButton(tr("Annuler"), null)
             .show()
     }
 
@@ -4658,13 +6209,9 @@ class MainActivity : Activity() {
                     if (next != null) {
                         activatePrinterProfile(next)
                     } else {
-                        host = "http://100.119.86.121:80"
                         prefs.edit()
                             .remove("active_printer_profile")
-                            .putString("host", host)
-                            .putString("token", "")
-                            .putString("slicer_url", "")
-                            .putString("slicer_token", "")
+                            .putString("monitor_connection_epoch", java.util.UUID.randomUUID().toString())
                             .putBoolean("monitor_enabled", false)
                             .apply()
                         buildUi()
@@ -4711,6 +6258,12 @@ class MainActivity : Activity() {
                 for (i in 0 until all.length()) {
                     val item = all.optJSONObject(i) ?: continue
                     if (item.optString("name").equals(profile.optString("name"), true)) {
+                        if (item.optString("model_id") != model.id &&
+                            !PrinterEntityDiscovery.samePrinterModel(
+                                AnycubicPrinterCatalog.find(item.optString("model_id"))?.name
+                                    ?: item.optString("model_name"), model.name)) {
+                            item.remove("entities"); item.remove("ha_device_id"); item.remove(CentralHaProfiles.BINDING_EPOCH); item.put("isolated_entities", true)
+                        }
                         item.put("model_id", model.id)
                             .put("model_name", model.name)
                             .put("printer_type", model.technology)
@@ -4728,6 +6281,11 @@ class MainActivity : Activity() {
                 } else {
                     buildUi()
                     message("Modèle et photo mis à jour pour « ${profile.optString("name")} ».")
+                    refreshAceTileAccessories(force = true)
+                }
+                val updated = updatedProfile
+                if (updated != null && model.id.endsWith("_combo") && updated.optString("ha_device_id").isBlank()) {
+                    discoverProfileEntities(updated)
                 }
             }
         }
@@ -4747,27 +6305,13 @@ class MainActivity : Activity() {
             hint = "Nom de cette imprimante (ex. Kobra X atelier)"
             setSingleLine(true)
         }
-        val currentHost = prefs.getString("host", host) ?: host
-        val currentToken = prefs.getString("token", "") ?: ""
-        val haAddress = EditText(this).apply {
-            hint = "Adresse Home Assistant"
-            setSingleLine(true)
-            setText(currentHost)
-        }
-        val haToken = EditText(this).apply {
-            hint = "Jeton longue durée Home Assistant"
-            inputType = textPasswordType()
-            setText(currentToken)
-        }
         panel.addView(label("1. Modèle Anycubic", 12f, Color.DKGRAY, true))
         panel.addView(modelSpinner)
         panel.addView(label("2. Nom de la tuile", 12f, Color.DKGRAY, true))
         panel.addView(printerName)
-        panel.addView(label("3. Connexion Home Assistant propre à cette imprimante", 12f, Color.DKGRAY, true))
-        panel.addView(haAddress)
-        panel.addView(haToken)
+        panel.addView(label("3. Connexion Home Assistant principale (Réglages)", 12f, Color.DKGRAY, true))
         panel.addView(label(
-            "Le slicer reste facultatif. Les entités et commandes propres au modèle seront configurées séparément avant d'activer le pilotage.",
+            "Les entités de cet appareil seront détectées automatiquement après son ajout. Les fonctions absentes restent désactivées.",
             11f, Color.DKGRAY
         ))
         // Le nom suit le modèle tant que l'utilisateur ne l'a pas personnalisé.
@@ -4795,14 +6339,8 @@ class MainActivity : Activity() {
                 val model = AnycubicPrinterCatalog.models.getOrNull(modelSpinner.selectedItemPosition)
                     ?: return@setOnClickListener
                 val name = printerName.text.toString().trim().take(40)
-                val newHost = haAddress.text.toString().trim().trimEnd('/')
-                val newToken = haToken.text.toString().trim()
                 if (name.isBlank()) {
                     message("Donne un nom à cette imprimante.")
-                    return@setOnClickListener
-                }
-                if (!isAllowedHomeAssistantUrl(newHost) || newToken.isBlank()) {
-                    message("Renseigne une adresse Home Assistant privée/Tailscale valide et un jeton.")
                     return@setOnClickListener
                 }
                 val current = readPrinterProfiles()
@@ -4816,21 +6354,18 @@ class MainActivity : Activity() {
                         return@setOnClickListener
                     }
                 }
-                val selectedSlicerUrl = if (model.id == "kobra_x")
-                    (prefs.getString("slicer_url", "") ?: "").trim().trimEnd('/') else ""
                 val profile = JSONObject()
                     .put("name", name)
                     .put("model_id", model.id)
                     .put("model_name", model.name)
                     .put("printer_type", model.technology)
                     .put("image_url", model.imageUrl)
-                    .put("ha_host", newHost)
-                    .put("ha_token", newToken)
-                    .put("slicer_url", selectedSlicerUrl)
+                    .put("isolated_entities", true)
                 current.put(profile)
                 prefs.edit().putString("printer_profiles", current.toString()).apply()
                 addDialog.dismiss()
                 activatePrinterProfile(profile)
+                discoverProfileEntities(profile)
             }
         }
         addDialog.show()
@@ -4873,38 +6408,19 @@ class MainActivity : Activity() {
         panel.addView(label("Profils enregistrés", 13f, Color.DKGRAY, true))
         panel.addView(spinner)
         panel.addView(label(
-            "Chaque profil mémorise son adresse et son jeton Home Assistant ; le slicer utilise cette même authentification.",
+            "Toutes les imprimantes utilisent la connexion Home Assistant principale. Les profils mémorisent uniquement leur modèle, associations et réglages.",
             11f, Color.DKGRAY
         ))
 
         panel.addView(action("Sauvegarder / restaurer les profils (chiffré)", false) { showProfileBackupMenu() })
         fun currentConfiguration(name: String): JSONObject? {
-            val currentHost = hostInput.text.toString().trim().trimEnd('/')
-            val currentHaToken = tokenInput.text.toString().trim()
-            val currentSlicerUrl = (prefs.getString("slicer_url", "") ?: "").trim().trimEnd('/')
-            val currentSlicerToken = prefs.getString("token", "") ?: ""
-            if (name.isBlank()) {
-                message("Donne un nom à cette imprimante.")
-                return null
-            }
-            if (!isAllowedHomeAssistantUrl(currentHost) || currentHaToken.isBlank()) {
-                message("Renseigne une adresse Home Assistant privée/Tailscale valide et un jeton HA dans Réglages.")
-                return null
-            }
-            if (currentSlicerUrl.isNotBlank() && !isAllowedSlicerUrl(currentSlicerUrl)) {
-                message("L'adresse du slicer est invalide. Utilise une adresse privée sur le port 8098.")
-                return null
-            }
+            if (name.isBlank()) { message("Donne un nom à cette imprimante."); return null }
             val inferredModel = AnycubicPrinterCatalog.infer(name)
-            return JSONObject()
-                .put("name", name.trim().take(40))
+            return JSONObject().put("name", name.trim().take(40))
                 .put("model_id", inferredModel?.id ?: "custom_fdm")
                 .put("model_name", inferredModel?.name ?: "Anycubic (modèle personnalisé)")
                 .put("printer_type", inferredModel?.technology ?: "fdm")
-                .put("image_url", inferredModel?.imageUrl ?: "")
-                .put("ha_host", currentHost)
-                .put("ha_token", currentHaToken)
-                .put("slicer_url", currentSlicerUrl)
+                .put("image_url", inferredModel?.imageUrl ?: "").put("isolated_entities", true)
         }
 
         fun persistProfile(profile: JSONObject, replaceName: String? = null): Boolean {
@@ -4947,14 +6463,14 @@ class MainActivity : Activity() {
                 android.app.AlertDialog.Builder(this).setTitle("Dupliquer $selectedName").setView(nameInput)
                     .setNegativeButton("Annuler", null).setPositiveButton("Dupliquer") { _, _ ->
                         val newName = nameInput.text.toString().trim().take(40)
-                        if (newName.isBlank()) {
-                            message("Indique un nom pour le profil dupliqué.")
+                        if (newName.isBlank() || profileNames(readProfiles()).any { it.equals(newName, true) }) {
+                            message("Choisis un nouveau nom unique pour le profil dupliqué.")
                         } else {
-                            val duplicate = JSONObject(selected.toString()).put("name", newName)
+                            val duplicate = JSONObject(selected.toString()).put("name", newName).put("isolated_entities", true).apply { remove("entities"); remove("ha_device_id"); remove(CentralHaProfiles.BINDING_EPOCH) }
                             if (persistProfile(duplicate)) {
                                 message("Profil « $newName » créé.")
                                 dialog.dismiss()
-                                showPrinterProfiles()
+                                discoverProfileEntities(duplicate)
                             }
                         }
                     }.show()
@@ -4968,7 +6484,7 @@ class MainActivity : Activity() {
             }
             val addDialog = android.app.AlertDialog.Builder(this)
                 .setTitle("Enregistrer une imprimante")
-                .setMessage("La configuration Home Assistant actuelle sera enregistrée. Le slicer est facultatif.")
+                .setMessage("La nouvelle imprimante utilisera la connexion Home Assistant principale.")
                 .setView(nameInput)
                 .setNegativeButton("Annuler", null)
                 .setPositiveButton("Enregistrer", null)
@@ -4977,39 +6493,26 @@ class MainActivity : Activity() {
                 addDialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val profile = currentConfiguration(nameInput.text.toString())
                         ?: return@setOnClickListener
+                    if (profileNames(readProfiles()).any { it.equals(profile.optString("name"), true) }) {
+                        message("Ce profil existe déjà. Utilise « Mettre à jour »."); return@setOnClickListener
+                    }
                     if (!persistProfile(profile)) return@setOnClickListener
-                    host = profile.optString("ha_host")
-                    prefs.edit()
-                        .putString("host", profile.optString("ha_host"))
-                        .putString("token", profile.optString("ha_token"))
-                        .putString("slicer_url", profile.optString("slicer_url"))
-                                    .putString("active_printer_profile", profile.optString("name"))
-                        .apply()
                     addDialog.dismiss()
                     dialog.dismiss()
                     message("Configuration « ${profile.optString("name")} » enregistrée et activée.")
-                    dialogRefreshAfterPrinterProfile()
+                    activatePrinterProfile(profile)
+                    discoverProfileEntities(profile)
                 }
             }
             addDialog.show()
         })
 
-        panel.addView(action("Mettre à jour le profil sélectionné", false) {
+        panel.addView(action("Détecter automatiquement les entités", true) {
             val selectedName = spinner.selectedItem?.toString().orEmpty()
-            val existing = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
+            val selected = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
                 .firstOrNull { it.optString("name").equals(selectedName, true) }
-            if (existing == null) {
-                message("Sélectionne d'abord une imprimante enregistrée.")
-                return@action
-            }
-            val profile = currentConfiguration(existing.optString("name")) ?: return@action
-            if (persistProfile(profile, existing.optString("name"))) {
-                message("Configuration de « ${existing.optString("name")} » mise à jour.")
-                dialog.dismiss()
-                showPrinterProfiles()
-            }
+            if (selected == null) message("Sélectionne un profil.") else { dialog.dismiss(); discoverProfileEntities(selected) }
         })
-
         panel.addView(action("Modifier le modèle et la photo", false) {
             val selectedName = spinner.selectedItem?.toString().orEmpty()
             val selected = (0 until profiles.length()).mapNotNull { profiles.optJSONObject(it) }
@@ -5074,20 +6577,316 @@ class MainActivity : Activity() {
         refresh()
     }
 
-    private fun showSlicerSettings() {
-        if (isOfflineMode()) { message("Mode hors ligne : les profils du slicer ne peuvent pas être actualisés."); return }
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
-        // L'adresse du service reste stockée en interne ; l'interface affiche
-        // uniquement l'état de connexion pour éviter d'exposer l'URL technique.
-        val savedUrl = (prefs.getString("slicer_url", "") ?: "").trim().trimEnd('/')
-        val base = if (savedUrl.isBlank() || savedUrl == "http://100.119.86.121:8098") {
-            suggestedSlicerUrl()
-        } else {
-            savedUrl
+    /** Slicing is independent of legacy printer-control permissions or power state. */
+    private fun slicerModelId(): String? {
+        val profile = activePrinterProfile()
+        return profile?.optString("model_id")?.takeIf { it.isNotBlank() }
+            ?: if (isLegacyKobraX(profile)) "kobra_x" else null
+    }
+
+    private fun slicerNozzlePreference(modelId: String): String =
+        SlicerMachineProfiles.nozzleKey(modelId, prefs.getString("active_printer_profile", "").orEmpty())
+
+    private fun expectedSlicerMachine(): String? {
+        val modelId = slicerModelId() ?: return null
+        val nozzle = prefs.getString(slicerNozzlePreference(modelId), "0.4") ?: "0.4"
+        return SlicerMachineProfiles.machineFor(modelId, nozzle)
+    }
+
+    private data class SlicerSession(val machine: String, val base: String, val connection: RefreshConnection)
+    private var pendingSlicerPicker: SlicerSession? = null
+    private var pendingComparePicker: SlicerSession? = null
+    private var slicerSettingsLoading = false
+
+    private fun currentSlicerSession(): SlicerSession? = expectedSlicerMachine()?.let {
+        SlicerSession(it, slicerBase(), currentRefreshConnection())
+    }
+
+    private fun sameSlicerSession(session: SlicerSession): Boolean =
+        !session.connection.offline && !isOfflineMode() && currentSlicerSession() == session
+
+    private fun loadSlicerProfiles(session: SlicerSession): SlicerMachineProfiles.Remote {
+        if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+        val req = SlicerHandshake.request(session.base, session.connection.token, SlicerMachineProfiles.profilesPath(session.machine))
+        val data = SlicerHandshake.json(http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build(), req, profiles = true)
+        val profiles = try { SlicerMachineProfiles.parse(session.machine, data) }
+            catch (_: Exception) { throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE) }
+        if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+        return profiles
+    }
+
+    private fun slicerError(error: Throwable): String =
+        if (error is SlicerHandshake.Failure) SlicerHandshake.caption(error.problem, error.status, appLanguage == "en")
+        else maintenanceText("Connexion ou profil non confirmé. Vérifie la configuration du slicer.",
+            "Connection or profile unverified. Check the slicer configuration.")
+
+    private fun showSlicerConnectionDialog() {
+        val connection = currentRefreshConnection()
+        val selectedProfile = activePrinterProfile()
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        val automatic = SlicerConnection.automatic(connection.host)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "Le module standard est accessible directement sur le port 8098 (HTTP privé/Tailscale), indépendamment de l’interface web Home Assistant.",
+            "The standard add-on is reachable directly on port 8098 (private/Tailscale HTTP), independently of the Home Assistant web interface."), secondary = true)
+        SlicerSettingsViews.title(panel, maintenanceText("Adresse automatique : ", "Automatic address: ") +
+            automatic.ifBlank { maintenanceText("indisponible", "unavailable") }, secondary = true)
+        val address = EditText(context).apply {
+            hint = "http://adresse-IP-locale:8098"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            val stored = CentralHaProfiles.slicerSaved(activePrinterProfile(), prefs.getString("slicer_url", "")).first
+            setText(stored)
         }
-        val haTokenAvailable = !(prefs.getString("token", "") ?: "").isBlank()
-        val slicerConnected = haTokenAvailable && isAllowedSlicerUrl(base)
-        panel.addView(label("Connexion au slicer", 13f, Color.DKGRAY, true))
+        panel.addView(address)
+        SlicerSettingsViews.title(panel, maintenanceText("Laisse vide pour l’adresse automatique. Le jeton Home Assistant actif est réutilisé : aucun second jeton.",
+            "Leave blank for the automatic address. The active Home Assistant token is reused: no second token."), secondary = true)
+        val dialog = builder.setTitle(maintenanceText("Connexion Any Slicer", "Any Slicer connection"))
+            .setView(ScrollView(context).apply { addView(panel) })
+            .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+            .setNeutralButton(maintenanceText("Tester sans modifier", "Test without changing")) { _, _ ->
+                if (currentRefreshConnection() == connection) showSlicerConnectionDiagnostic()
+            }
+            .setPositiveButton(maintenanceText("Enregistrer et tester", "Save and test"), null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = address.text.toString().trim().trimEnd('/')
+                val explicit = value.isNotBlank()
+                if (explicit && !SlicerConnection.allowed(value)) {
+                    address.error = maintenanceText("IPv4 privée/Tailscale sur le port 8098 uniquement.", "Private/Tailscale IPv4 on port 8098 only.")
+                    return@setOnClickListener
+                }
+                if (currentRefreshConnection() != connection || !sameProfile(activePrinterProfile(), selectedProfile)) {
+                    message(maintenanceText("Profil modifié. Recommence.", "Profile changed. Try again.")); dialog.dismiss(); return@setOnClickListener
+                }
+                val all = readPrinterProfiles()
+                val editor = prefs.edit().putString("slicer_url", value).putBoolean("slicer_url_explicit", explicit).remove("slicer_token")
+                if (selectedProfile != null) {
+                    var matched = false
+                    for (i in 0 until all.length()) {
+                        val item = all.optJSONObject(i) ?: continue
+                        if (sameProfile(item, selectedProfile)) {
+                            item.put("slicer_url", value).put("slicer_url_explicit", explicit)
+                            matched = true
+                        }
+                    }
+                    if (!matched) { message(maintenanceText("Profil modifié. Recommence.", "Profile changed. Try again.")); return@setOnClickListener }
+                    editor.putString("printer_profiles", all.toString())
+                }
+                editor.apply()
+                dialog.dismiss()
+                showSlicerConnectionDiagnostic()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showSlicerConnectionDiagnostic() {
+        if (isOfflineMode()) { message(maintenanceText("Désactive le mode hors ligne pour tester la connexion.", "Disable offline mode to test the connection.")); return }
+        val connection = currentRefreshConnection()
+        val base = slicerBase()
+        val machine = expectedSlicerMachine()
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage(maintenanceText("Vérification de Home Assistant et du slicer…", "Checking Home Assistant and slicer…"))
+            setCancelable(false); show()
+        }
+        fun stillCurrent() = !isFinishing && !isDestroyed && !isOfflineMode() &&
+            currentRefreshConnection() == connection && slicerBase() == base && expectedSlicerMachine() == machine
+        thread {
+            val client = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            val lines = mutableListOf<String>()
+            val ha = try {
+                if (!stillCurrent()) throw IOException("Profile changed")
+                HomeAssistantConnection.probe(client, HomeAssistantConnection.request(verifiedHaCredentials(connection.host, connection.token)))
+                maintenanceText("authentification confirmée", "authentication verified")
+            } catch (e: Exception) { haError(e) }
+            lines += "Home Assistant : $ha"
+            var healthOk = false
+            try {
+                if (!stillCurrent()) throw IOException("Profile changed")
+                val health = SlicerHandshake.json(client, SlicerHandshake.request(base, null, "/health"))
+                val version = health.optString("addon_version").takeIf { it.matches(Regex("^[a-zA-Z0-9._-]{1,32}$")) }.orEmpty()
+                if (health.optString("engine") != "OrcaSlicer") throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE)
+                healthOk = true
+                lines += maintenanceText("Module direct : accessible", "Direct add-on: reachable") + if (version.isNotBlank()) " · $version" else ""
+                if (!health.optBoolean("ok")) lines += maintenanceText("Moteur ou profils par défaut dégradés.", "Default engine or profiles degraded.")
+            } catch (e: Exception) { lines += maintenanceText("Module direct : ", "Direct add-on: ") + slicerError(e) }
+            if (healthOk && stillCurrent()) {
+                try {
+                    // Verify the exact selected machine if one exists, otherwise verify the authenticated inventory only.
+                    if (machine != null) {
+                        val result = loadSlicerProfiles(SlicerSession(machine, base, connection))
+                        lines += maintenanceText("Authentification slicer : confirmée", "Slicer authentication: verified")
+                        lines += "${result.machine} · ${result.processes.size} " + maintenanceText("qualités", "qualities") +
+                            " · ${result.filaments.size} " + maintenanceText("filaments", "filaments")
+                    } else {
+                        val inventory = SlicerHandshake.json(client, SlicerHandshake.request(base, connection.token, "/api/machines"))
+                        if (!inventory.optBoolean("machine_selection") || inventory.optJSONArray("machines") == null)
+                            throw SlicerHandshake.Failure(SlicerHandshake.Problem.BAD_RESPONSE)
+                        lines += maintenanceText("Authentification slicer : confirmée", "Slicer authentication: verified")
+                        lines += maintenanceText("Aucun profil FDM exact pour l’imprimante active.", "No exact FDM profile for the active printer.")
+                    }
+                } catch (e: Exception) { lines += maintenanceText("API authentifiée : ", "Authenticated API: ") + slicerError(e) }
+            }
+            runOnUiThread {
+                waiting.dismiss()
+                if (!stillCurrent()) return@runOnUiThread
+                val result = android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Diagnostic Any Slicer", "Any Slicer diagnostics"))
+                    .setMessage(lines.joinToString("\n\n"))
+                    .setNegativeButton(maintenanceText("Fermer", "Close"), null)
+                    .setNeutralButton(maintenanceText("Configurer", "Configure")) { _, _ -> showSlicerConnectionDialog() }
+                    .setPositiveButton(maintenanceText("Réessayer", "Retry")) { _, _ -> showSlicerConnectionDiagnostic() }
+                result.show()
+            }
+        }
+    }
+
+    /** Choose only an exact profile reported by the authenticated server; no inferred substitute diameter. */
+    private fun showSlicerNozzlePicker(openSettings: Boolean = false) {
+        val session = currentSlicerSession() ?: return message("Aucun profil machine exact pour ce modèle.")
+        val modelId = slicerModelId() ?: return
+        val model = SlicerMachineProfiles.modelFor(modelId) ?: return
+        if (isOfflineMode()) return message("Mode hors ligne : les buses disponibles ne peuvent pas être vérifiées.")
+        if (slicerSettingsLoading) return
+        slicerSettingsLoading = true
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage("Recherche des buses de $model…"); setCancelable(false); show()
+        }
+        thread {
+            val result = runCatching {
+                val remote = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+                    .let { client -> SlicerMachineProfiles.parseAvailable(model,
+                        SlicerHandshake.json(client, SlicerHandshake.request(session.base, session.connection.token, "/api/machines"))) }
+                if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+                remote
+            }
+            runOnUiThread {
+                slicerSettingsLoading = false; waiting.dismiss()
+                if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
+                result.fold(onSuccess = { available ->
+                    if (available.isEmpty()) { message("Aucune buse exacte installée pour $model."); return@fold }
+                    val entries = available.map { item ->
+                        "Buse ${item.identity.nozzle.replace('.', ',')} mm · ${item.qualities} qualités · ${item.filaments} filaments"
+                    }.toTypedArray()
+                    var selected = available.indexOfFirst { it.identity.machine == session.machine }
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("Buse réellement installée · $model")
+                        .setSingleChoiceItems(entries, selected) { d, index ->
+                            selected = index
+                            (d as android.app.AlertDialog).getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        }
+                        .setNegativeButton("Annuler", null)
+                        .setPositiveButton("Confirmer cette buse") { _, _ ->
+                            val choice = available.getOrNull(selected) ?: return@setPositiveButton
+                            if (!sameSlicerSession(session) || slicerModelId() != modelId) { message("Imprimante modifiée."); return@setPositiveButton }
+                            prefs.edit().putString(slicerNozzlePreference(modelId), choice.identity.nozzle).apply()
+                            message("Buse ${choice.identity.nozzle.replace('.', ',')} mm enregistrée pour l’imprimante active.")
+                            buildUi(animateTransitions = false, requestedPage = "Slicer")
+                            if (openSettings) showSlicerSettings()
+                        }.create()
+                    dialog.show()
+                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = selected >= 0
+                }, onFailure = {
+                    android.app.AlertDialog.Builder(this).setTitle("Buses indisponibles")
+                        .setMessage(slicerError(it)).setNeutralButton(maintenanceText("Connexion", "Connection")) { _, _ -> showSlicerConnectionDialog() }
+                        .setPositiveButton("Fermer", null).show()
+                })
+            }
+        }
+    }
+
+    private data class SlicerHealthObservation(val session: SlicerSession, val text: String, val at: Long)
+    @Volatile private var slicerHealthObservation: SlicerHealthObservation? = null
+    private fun observeSlicerHealth(session: SlicerSession, health: JSONObject) {
+        if (sameSlicerSession(session)) slicerHealthObservation = SlicerHealthObservation(session,
+            SlicerEnhancements.healthSummary(health, appLanguage == "en"), android.os.SystemClock.elapsedRealtime())
+    }
+    private fun checkSlicerHealth(session: SlicerSession): JSONObject {
+        if (!sameSlicerSession(session)) throw IOException("Connexion modifiée.")
+        return http.newCall(slicerRequestFor(session.base, session.connection.token, "/health")).execute().use {
+            if (!it.isSuccessful) throw IOException("Service Any Slicer indisponible.")
+            JSONObject(it.body?.string().orEmpty()).also { health ->
+                if (health.optString("engine") != "OrcaSlicer") throw IOException("Service Any Slicer non identifié.")
+                observeSlicerHealth(session, health)
+            }
+        }
+    }
+
+    private fun showSlicerSettings() {
+        val session = currentSlicerSession()
+        if (session == null) { message("Profil de tranchage FDM exact non validé pour cette imprimante."); return }
+        if (isOfflineMode()) { message("Mode hors ligne : les profils du slicer ne peuvent pas être actualisés."); return }
+        if (slicerSettingsLoading) return
+        slicerSettingsLoading = true
+        val waiting = android.app.ProgressDialog(this).apply {
+            setMessage("Vérification du profil ${session.machine}…")
+            setCancelable(false)
+            show()
+        }
+        thread {
+            val result = runCatching {
+                val profiles = loadSlicerProfiles(session)
+                runCatching { checkSlicerHealth(session) }.onFailure { slicerHealthObservation = null }
+                profiles
+            }
+            runOnUiThread {
+                slicerSettingsLoading = false
+                waiting.dismiss()
+                if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
+                result.fold(onSuccess = { showValidatedSlicerSettings(session, it) },
+                    onFailure = {
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Slicer · ${session.machine}")
+                            .setMessage(slicerError(it))
+                            .setNegativeButton("Fermer", null)
+                            .setNeutralButton(maintenanceText("Connexion", "Connection")) { _, _ -> showSlicerConnectionDialog() }
+                            .setPositiveButton("Réessayer") { _, _ -> showSlicerSettings() }.show()
+                    })
+            }
+        }
+    }
+
+    private fun slicerOptionLabel(group: String, raw: String): String {
+        if (group in setOf("nozzleTemperatureOptions", "bedTemperatureOptions") && raw.toIntOrNull() != null) return "$raw °C"
+        if (group == "layerHeights" && raw.toDoubleOrNull() != null) return "$raw mm"
+        return tr(when (group) {
+            "infillPatterns" -> mapOf("rectilinear" to "Lignes", "grid" to "Grille", "triangles" to "Triangles",
+                "stars" to "Étoiles", "cubic" to "Cubique", "gyroid" to "Gyroïde", "honeycomb" to "Nid d’abeille",
+                "3dhoneycomb" to "Nid d’abeille 3D", "adaptivecubic" to "Cubique adaptatif", "lightning" to "Éclair")[raw] ?: raw
+            "supportTypes" -> mapOf("normal(auto)" to "Normal (automatique)", "tree(auto)" to "Arborescent (automatique)")[raw] ?: raw
+            "supportStyles" -> mapOf("default" to "Par défaut", "grid" to "Grille", "snug" to "Ajusté",
+                "organic" to "Organique", "tree_slim" to "Arbre fin", "tree_strong" to "Arbre robuste",
+                "tree_hybrid" to "Arbre hybride")[raw] ?: raw
+            else -> raw
+        })
+    }
+
+    private fun showValidatedSlicerSettings(session: SlicerSession, initialProfiles: SlicerMachineProfiles.Remote) {
+        if (!sameSlicerSession(session)) return
+        var remoteProfiles = initialProfiles
+        val base = session.base
+        fun key(name: String) = SlicerMachineProfiles.preferenceKey(name, session.machine)
+        val dialogBuilder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val dialogContext = dialogBuilder.context
+        val panel = LinearLayout(dialogContext).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        fun heading(title: String, control: View? = null) = SlicerSettingsViews.title(panel, tr(title), control)
+        fun hint(text: String) = SlicerSettingsViews.title(panel, tr(text), secondary = true)
+        fun slider(title: String, control: SeekBar, value: (Int) -> String) =
+            SlicerSettingsViews.slider(panel, tr(title), control, value)
+        val slicerConnected = true // authenticated machine-specific handshake just succeeded
+        var settingsDialog: android.app.AlertDialog? = null
+        heading(initialProfiles.model)
+        val healthObservation = slicerHealthObservation?.takeIf { it.session == session &&
+            android.os.SystemClock.elapsedRealtime() - it.at < 60_000L }
+        hint(healthObservation?.text ?: maintenanceText("Version et capacités Any Slicer non vérifiées.", "Any Slicer version and capabilities unverified."))
+        heading("Buse installée : ${initialProfiles.nozzle.replace('.', ',')} mm")
+        panel.addView(action("Changer la buse installée", false) {
+            if (sameSlicerSession(session)) {
+                settingsDialog?.dismiss()
+                showSlicerNozzlePicker(openSettings = true)
+            }
+        })
+        heading("Connexion au slicer")
         val slicerConnectionStatus = label(
             if (slicerConnected) "Connecté" else "Non connecté",
             18f,
@@ -5106,229 +6905,166 @@ class MainActivity : Activity() {
             }
         }
         panel.addView(slicerConnectionStatus)
-        panel.addView(label("Authentification Home Assistant automatique", 12f, Color.GRAY))
-        panel.addView(label("Qualité d’impression", 13f, Color.DKGRAY, true))
-        val defaultProcesses = listOf("0.08mm Standard", "0.12mm High Quality", "0.12mm Standard", "0.16mm High Quality", "0.16mm Standard", "0.20mm High Quality", "0.20mm Standard", "0.24mm Standard", "0.28mm Standard")
-        val processNames = mutableListOf<String>().apply {
-            try { val saved = org.json.JSONArray(prefs.getString("slicer_process_profiles", "[]") ?: "[]"); for (i in 0 until saved.length()) saved.optString(i).takeIf { it.isNotBlank() }?.let { add(it) } } catch (_: Exception) {}
-            if (isEmpty()) addAll(defaultProcesses)
-        }
-        val processAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, processNames)
-        val process = Spinner(this).apply {
-            adapter = processAdapter
-            setSelection(processNames.indexOf(prefs.getString("slicer_process", "0.20mm Standard")).coerceAtLeast(0))
-        }
-        panel.addView(process)
-        panel.addView(label("Matière utilisée (filament)", 13f, Color.DKGRAY, true))
-        val defaultFilaments = listOf("Anycubic PLA", "Anycubic PLA+", "Anycubic PLA Matte", "Anycubic PLA Silk", "Anycubic PLA High Speed", "Anycubic PLA Glow", "Anycubic PETG", "Anycubic PVA", "Anycubic TPU 95A", "Anycubic TPU for ACE", "Generic PETG", "Anycubic ABS", "Anycubic ASA")
-        val filamentNames = mutableListOf<String>().apply {
-            try { val saved = org.json.JSONArray(prefs.getString("slicer_filament_profiles", "[]") ?: "[]"); for (i in 0 until saved.length()) saved.optString(i).takeIf { it.isNotBlank() }?.let { add(it) } } catch (_: Exception) {}
-            if (isEmpty()) addAll(defaultFilaments)
-        }
-        val filamentAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, filamentNames)
-        val filament = Spinner(this).apply {
-            adapter = filamentAdapter
-            setSelection(filamentNames.indexOf(prefs.getString("slicer_filament", "Anycubic PLA")).coerceAtLeast(0))
-        }
-        panel.addView(filament)
-        var profileRefreshRunning = false
-        val profileRefreshProgress = ProgressBar(this).apply {
-            isIndeterminate = true
-            visibility = View.GONE
-        }
-        val profileRefreshLabel = label("Actualisation des profils en cours…", 12f, Color.DKGRAY).apply {
-            visibility = View.GONE
-        }
-        panel.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(profileRefreshProgress, LinearLayout.LayoutParams(
-                (28 * resources.displayMetrics.density).toInt(),
-                (28 * resources.displayMetrics.density).toInt()
-            ).apply { marginEnd = (10 * resources.displayMetrics.density).toInt() })
-            addView(profileRefreshLabel)
+        hint("Authentification Home Assistant automatique")
+        panel.addView(action(maintenanceText("Configurer / tester la connexion", "Configure / test connection"), false) {
+            settingsDialog?.dismiss(); showSlicerConnectionDialog()
         })
-        panel.addView(action("Actualiser les profils officiels Kobra X", false) {
-            if (profileRefreshRunning) return@action
-            val apiToken = prefs.getString("token", "") ?: ""
-            if (!isAllowedSlicerUrl(base) || apiToken.isBlank()) {
-                message("Connecte-toi à Home Assistant et vérifie l’adresse du slicer.")
-            } else {
-                profileRefreshRunning = true
-                profileRefreshProgress.visibility = View.VISIBLE
-                profileRefreshLabel.visibility = View.VISIBLE
-                message("Récupération des profils Anycubic Kobra X…")
-                thread {
-                    try {
-                        val request = Request.Builder().url(base + "/api/profiles")
-                            .header("Authorization", "Bearer " + apiToken)
-                            .header("Accept", "application/json").get().build()
-                        val response = slicerHttp.newCall(request).execute()
-                        val responseText = response.body?.string().orEmpty()
-                        if (!response.isSuccessful) throw IOException("API profils (" + response.code + ") : " + responseText)
-                        val data = JSONObject(responseText)
-                        if (data.optString("machine") != "Anycubic Kobra X 0.4 nozzle") throw IOException("Le service ne renvoie pas le profil machine Kobra X attendu.")
-                        val remoteProcesses = data.optJSONArray("processes") ?: throw IOException("Profils de qualité absents.")
-                        val remoteFilaments = data.optJSONArray("filaments") ?: throw IOException("Profils de filaments absents.")
-                        val newProcesses = (0 until remoteProcesses.length()).map { remoteProcesses.optString(it) }.filter { it.isNotBlank() }
-                        val newFilaments = (0 until remoteFilaments.length()).map { remoteFilaments.optString(it) }.filter { it.isNotBlank() }
-                        if (newProcesses.isEmpty() || newFilaments.isEmpty()) throw IOException("Aucun profil Anycubic disponible.")
-                        runOnUiThread {
-                            val oldProcess = process.selectedItem?.toString() ?: prefs.getString("slicer_process", "0.20mm Standard")
-                            val oldFilament = filament.selectedItem?.toString() ?: prefs.getString("slicer_filament", "Anycubic PLA")
-                            processNames.clear(); processNames.addAll(newProcesses); processAdapter.notifyDataSetChanged()
-                            filamentNames.clear(); filamentNames.addAll(newFilaments); filamentAdapter.notifyDataSetChanged()
-                            process.setSelection(newProcesses.indexOf(oldProcess).coerceAtLeast(0))
-                            filament.setSelection(newFilaments.indexOf(oldFilament).coerceAtLeast(0))
-                            prefs.edit()
-                                .putString("slicer_process_profiles", org.json.JSONArray(newProcesses).toString())
-                                .putString("slicer_filament_profiles", org.json.JSONArray(newFilaments).toString())
-                                .putString("slicer_machine_profile", data.optString("machine"))
-                                .apply()
-                            profileRefreshRunning = false
-                            profileRefreshProgress.visibility = View.GONE
-                            profileRefreshLabel.visibility = View.GONE
-                            message("Profils Kobra X actualisés : " + newProcesses.size + " qualités et " + newFilaments.size + " filaments.")
+        val processNames = initialProfiles.processes.toMutableList()
+        val processAdapter = ArrayAdapter(dialogContext, android.R.layout.simple_spinner_dropdown_item, processNames)
+        val process = Spinner(dialogContext).apply {
+            adapter = processAdapter
+            setSelection(processNames.indexOf(initialProfiles.process(prefs.getString(key("slicer_process"), null))))
+        }
+        heading("Profil de qualité d’impression", process)
+        panel.addView(process)
+        val filamentNames = initialProfiles.filaments.toMutableList()
+        val filamentAdapter = ArrayAdapter(dialogContext, android.R.layout.simple_spinner_dropdown_item, filamentNames)
+        val filament = Spinner(dialogContext).apply {
+            adapter = filamentAdapter
+            setSelection(filamentNames.indexOf(initialProfiles.filament(prefs.getString(key("slicer_filament"), null))))
+        }
+        heading("Profil de filament (matière)", filament)
+        panel.addView(filament)
+        hint("Ces profils sont disponibles dans le slicer. Vérifie la compatibilité réelle du matériau avec ton imprimante, la buse et le plateau avant toute impression.")
+        var profileRefreshRunning = false
+        val profileRefreshProgress = ProgressBar(dialogContext).apply { isIndeterminate = true; visibility = View.GONE }
+        panel.addView(profileRefreshProgress)
+        panel.addView(action("Actualiser les profils compatibles", false) {
+            if (profileRefreshRunning || !sameSlicerSession(session)) return@action
+            profileRefreshRunning = true
+            profileRefreshProgress.visibility = View.VISIBLE
+            thread {
+                val result = runCatching { loadSlicerProfiles(session) }
+                runOnUiThread {
+                    profileRefreshRunning = false
+                    profileRefreshProgress.visibility = View.GONE
+                    if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
+                    result.fold(onSuccess = { updated ->
+                        if (updated.layerHeightMin != remoteProfiles.layerHeightMin || updated.layerHeightMax != remoteProfiles.layerHeightMax || updated.bedTemperatureMax != remoteProfiles.bedTemperatureMax || updated.archiveSupported != remoteProfiles.archiveSupported) {
+                            settingsDialog?.dismiss()
+                            showSlicerSettings()
+                            return@fold
                         }
-                    } catch (e: Exception) {
-                        runOnUiThread {
-                            profileRefreshRunning = false
-                            profileRefreshProgress.visibility = View.GONE
-                            profileRefreshLabel.visibility = View.GONE
-                            message("Impossible de récupérer les profils Anycubic : " + e.message)
-                        }
-                    }
+                        val oldProcess = process.selectedItem?.toString()
+                        val oldFilament = filament.selectedItem?.toString()
+                        remoteProfiles = updated
+                        slicerConnectionStatus.text = "Connecté"
+                        slicerConnectionStatus.setTextColor(Color.rgb(35, 155, 90))
+                        processNames.clear(); processNames.addAll(updated.processes); processAdapter.notifyDataSetChanged()
+                        filamentNames.clear(); filamentNames.addAll(updated.filaments); filamentAdapter.notifyDataSetChanged()
+                        process.setSelection(processNames.indexOf(updated.process(oldProcess)))
+                        filament.setSelection(filamentNames.indexOf(updated.filament(oldFilament)))
+                        message("Profils actualisés : ${updated.processes.size} qualités et ${updated.filaments.size} filaments.")
+                    }, onFailure = {
+                        slicerConnectionStatus.text = "Non vérifié"
+                        slicerConnectionStatus.setTextColor(Color.RED)
+                        android.app.AlertDialog.Builder(this).setTitle("Profils indisponibles")
+                            .setMessage(slicerError(it)).setNeutralButton(maintenanceText("Connexion", "Connection")) { _, _ ->
+                                settingsDialog?.dismiss(); showSlicerConnectionDialog()
+                            }.setPositiveButton("OK", null).show()
+                    })
                 }
             }
         })
-        panel.addView(label("Température de buse (°C)", 13f, Color.DKGRAY, true))
         val nozzleTemperatureOptions = listOf("Auto – température définie par le filament") + (180..260 step 5).map { it.toString() }
-        val nozzleTemperature = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, nozzleTemperatureOptions)
-            setSelection(nozzleTemperatureOptions.indexOf(prefs.getString("slicer_nozzle_temperature", "Profil par défaut")).coerceAtLeast(0))
+        val nozzleTemperature = Spinner(dialogContext).apply {
+            adapter = SlicerSettingsViews.choices(dialogContext, nozzleTemperatureOptions) { slicerOptionLabel("nozzleTemperatureOptions", it) }
+            setSelection(nozzleTemperatureOptions.indexOf(prefs.getString(key("slicer_nozzle_temperature"), "Profil par défaut")).coerceAtLeast(0))
         }
+        heading("Température de buse (°C)", nozzleTemperature)
         panel.addView(nozzleTemperature)
-        panel.addView(label("Température du plateau (°C)", 13f, Color.DKGRAY, true))
-        val bedTemperatureOptions = listOf("Auto – température définie par le filament") + (0..110 step 5).map { it.toString() }
-        val bedTemperature = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, bedTemperatureOptions)
-            setSelection(bedTemperatureOptions.indexOf(prefs.getString("slicer_bed_temperature", "Profil par défaut")).coerceAtLeast(0))
+        val bedLimit = minOf(110, initialProfiles.bedTemperatureMax)
+        val bedTemperatureOptions = listOf("Auto – température définie par le filament") + (0..bedLimit step 5).map { it.toString() }
+        val bedTemperature = Spinner(dialogContext).apply {
+            adapter = SlicerSettingsViews.choices(dialogContext, bedTemperatureOptions) { slicerOptionLabel("bedTemperatureOptions", it) }
+            setSelection(bedTemperatureOptions.indexOf(prefs.getString(key("slicer_bed_temperature"), "Profil par défaut")).coerceAtLeast(0))
         }
+        heading("Température du plateau (°C)", bedTemperature)
         panel.addView(bedTemperature)
-        panel.addView(label("Les valeurs remplacent temporairement celles du filament pour ce tranchage uniquement.", 11f, Color.DKGRAY))
-        panel.addView(label("Remplissage : 15 % par défaut", 12f, Color.DKGRAY))
-        val infill = SeekBar(this).apply { max = 100; progress = prefs.getInt("slicer_infill", 15) }
-        panel.addView(infill)
-        panel.addView(label("Épaisseur de couche (mm)", 13f, Color.DKGRAY, true))
-        val layerHeights = listOf("Auto – épaisseur définie par le profil de qualité", "0.08", "0.12", "0.16", "0.20", "0.24", "0.28", "0.32")
-        val layerHeight = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, layerHeights)
-            setSelection(layerHeights.indexOf(prefs.getString("slicer_layer_height", "Profil par défaut")).coerceAtLeast(0))
+        hint("Les valeurs remplacent temporairement celles du filament pour ce tranchage uniquement.")
+        val infill = SeekBar(dialogContext).apply { max = 100; progress = prefs.getInt(key("slicer_infill"), 15) }
+        slider("Densité de remplissage", infill) { "$it %" }
+        val layerHeights = listOf("Auto – épaisseur définie par le profil de qualité") + SlicerMachineProfiles.layerChoices(initialProfiles.layerHeightMin, initialProfiles.layerHeightMax)
+        val layerHeight = Spinner(dialogContext).apply {
+            adapter = SlicerSettingsViews.choices(dialogContext, layerHeights) { slicerOptionLabel("layerHeights", it) }
+            setSelection(layerHeights.indexOf(prefs.getString(key("slicer_layer_height"), "Profil par défaut")).coerceAtLeast(0))
         }
+        heading("Hauteur de couche (mm)", layerHeight)
         panel.addView(layerHeight)
-        panel.addView(label("Motif de remplissage", 13f, Color.DKGRAY, true))
         val infillPatterns = listOf("rectilinear", "grid", "triangles", "stars", "cubic", "gyroid", "honeycomb", "3dhoneycomb", "adaptivecubic", "lightning")
-        val infillPattern = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, infillPatterns)
-            setSelection(infillPatterns.indexOf(prefs.getString("slicer_infill_pattern", "gyroid")).coerceAtLeast(0))
+        val infillPattern = Spinner(dialogContext).apply {
+            adapter = SlicerSettingsViews.choices(dialogContext, infillPatterns) { slicerOptionLabel("infillPatterns", it) }
+            setSelection(infillPatterns.indexOf(prefs.getString(key("slicer_infill_pattern"), "gyroid")).coerceAtLeast(0))
         }
+        heading("Motif de remplissage", infillPattern)
         panel.addView(infillPattern)
-        val wallLoops = SeekBar(this).apply { max = 9; progress = (prefs.getInt("slicer_wall_loops", 2) - 1).coerceIn(0, 9) }
-        val wallLabel = label("Parois : " + (wallLoops.progress + 1), 12f, Color.DKGRAY)
-        wallLoops.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { wallLabel.text = "Parois : " + (value + 1) }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        panel.addView(label("Nombre de parois", 13f, Color.DKGRAY, true)); panel.addView(wallLabel); panel.addView(wallLoops)
-        val topLayers = SeekBar(this).apply { max = 20; progress = prefs.getInt("slicer_top_layers", 5).coerceIn(0, 20) }
-        val topLabel = label("Couches supérieures : " + topLayers.progress, 12f, Color.DKGRAY)
-        topLayers.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { topLabel.text = "Couches supérieures : " + value }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        panel.addView(label("Dessus", 13f, Color.DKGRAY, true)); panel.addView(topLabel); panel.addView(topLayers)
-        val bottomLayers = SeekBar(this).apply { max = 20; progress = prefs.getInt("slicer_bottom_layers", 4).coerceIn(0, 20) }
-        val bottomLabel = label("Couches inférieures : " + bottomLayers.progress, 12f, Color.DKGRAY)
-        bottomLayers.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { bottomLabel.text = "Couches inférieures : " + value }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        panel.addView(label("Dessous", 13f, Color.DKGRAY, true)); panel.addView(bottomLabel); panel.addView(bottomLayers)
-        panel.addView(label("Supports", 13f, Color.DKGRAY, true))
-        val supportsEnabled = CheckBox(this).apply {
-            text = "Générer automatiquement des supports"
-            isChecked = prefs.getBoolean("slicer_supports", false)
-            setTextColor(Color.DKGRAY)
+        val wallLoops = SeekBar(dialogContext).apply { max = 9; progress = (prefs.getInt(key("slicer_wall_loops"), 2) - 1).coerceIn(0, 9) }
+        slider("Nombre de parois", wallLoops) { (it + 1).toString() }
+        val topLayers = SeekBar(dialogContext).apply { max = 20; progress = prefs.getInt(key("slicer_top_layers"), 5).coerceIn(0, 20) }
+        slider("Couches supérieures", topLayers) { it.toString() }
+        val bottomLayers = SeekBar(dialogContext).apply { max = 20; progress = prefs.getInt(key("slicer_bottom_layers"), 4).coerceIn(0, 20) }
+        slider("Couches inférieures", bottomLayers) { it.toString() }
+        heading("Supports")
+        val supportsEnabled = CheckBox(dialogContext).apply {
+            text = tr("Générer automatiquement des supports")
+            isChecked = prefs.getBoolean(key("slicer_supports"), false)
         }
         panel.addView(supportsEnabled)
         val supportTypes = listOf("normal(auto)", "tree(auto)")
-        val supportType = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, supportTypes)
-            setSelection(supportTypes.indexOf(prefs.getString("slicer_support_type", "normal(auto)")).coerceAtLeast(0))
+        val supportType = Spinner(dialogContext).apply {
+            adapter = SlicerSettingsViews.choices(dialogContext, supportTypes) { slicerOptionLabel("supportTypes", it) }
+            setSelection(supportTypes.indexOf(prefs.getString(key("slicer_support_type"), "normal(auto)")).coerceAtLeast(0))
         }
-        panel.addView(label("Type de support", 12f, Color.DKGRAY))
+        heading("Type de support", supportType)
         panel.addView(supportType)
         val supportStyles = listOf("default", "grid", "snug", "organic", "tree_slim", "tree_strong", "tree_hybrid")
-        val supportStyle = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, supportStyles)
-            setSelection(supportStyles.indexOf(prefs.getString("slicer_support_style", "default")).coerceAtLeast(0))
+        val supportStyle = Spinner(dialogContext).apply {
+            adapter = SlicerSettingsViews.choices(dialogContext, supportStyles) { slicerOptionLabel("supportStyles", it) }
+            setSelection(supportStyles.indexOf(prefs.getString(key("slicer_support_style"), "default")).coerceAtLeast(0))
         }
-        panel.addView(label("Style (Grid / Snug / Organic / Tree)", 12f, Color.DKGRAY))
+        heading("Style de support", supportStyle)
         panel.addView(supportStyle)
-        val supportAngle = SeekBar(this).apply { max = 90; progress = prefs.getInt("slicer_support_angle", 30) }
-        val supportAngleLabel = label("Angle de déclenchement : " + supportAngle.progress + "°", 12f, Color.DKGRAY)
-        supportAngle.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { supportAngleLabel.text = "Angle de déclenchement : " + value + "°" }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        panel.addView(supportAngleLabel)
-        panel.addView(supportAngle)
-        val supportOnBed = CheckBox(this).apply {
-            text = "Supports uniquement depuis le plateau"
-            isChecked = prefs.getBoolean("slicer_support_on_bed", false)
-            setTextColor(Color.DKGRAY)
+        val supportAngle = SeekBar(dialogContext).apply { max = 90; progress = prefs.getInt(key("slicer_support_angle"), 30) }
+        slider("Angle de déclenchement des supports", supportAngle) { "$it°" }
+        val supportOnBed = CheckBox(dialogContext).apply {
+            text = tr("Supports uniquement depuis le plateau")
+            isChecked = prefs.getBoolean(key("slicer_support_on_bed"), false)
         }
         panel.addView(supportOnBed)
-        val supportSpacing = SeekBar(this).apply { max = 95; progress = (prefs.getInt("slicer_support_spacing_tenths", 25) - 5).coerceIn(0, 95) }
-        val supportSpacingLabel = label("Espacement de base des supports : " + String.format(java.util.Locale.US, "%.1f", (supportSpacing.progress + 5) / 10f) + " mm", 12f, Color.DKGRAY)
-        supportSpacing.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { supportSpacingLabel.text = "Espacement de base des supports : " + String.format(java.util.Locale.US, "%.1f", (value + 5) / 10f) + " mm" }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        panel.addView(supportSpacingLabel)
-        panel.addView(supportSpacing)
-        panel.addView(label("Vitesse globale (%)", 13f, Color.DKGRAY, true))
-        val speedPercent = SeekBar(this).apply { max = 150; progress = (prefs.getInt("slicer_speed_percent", 100) - 50).coerceIn(0, 150) }
-        val speedLabel = label("Vitesse : " + (speedPercent.progress + 50) + " %", 12f, Color.DKGRAY)
-        speedPercent.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { speedLabel.text = "Vitesse : " + (value + 50) + " %" }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        panel.addView(speedLabel)
-        panel.addView(speedPercent)
-        panel.addView(label("Facteur appliqué aux vitesses du profil (parois, remplissage, surface, déplacement).", 11f, Color.DKGRAY))
-        panel.addView(label("Prix du filament (€/kg) — pour estimer le coût", 13f, Color.DKGRAY, true))
-        val filamentPrice = EditText(this).apply {
+        val supportSpacing = SeekBar(dialogContext).apply { max = 95; progress = (prefs.getInt(key("slicer_support_spacing_tenths"), 25) - 5).coerceIn(0, 95) }
+        slider("Espacement de base des supports", supportSpacing) { String.format(java.util.Locale.getDefault(), "%.1f mm", (it + 5) / 10f) }
+        val speedPercent = SeekBar(dialogContext).apply { max = 150; progress = (prefs.getInt(key("slicer_speed_percent"), 100) - 50).coerceIn(0, 150) }
+        slider("Vitesse globale", speedPercent) { "${it + 50} %" }
+        hint("Facteur appliqué aux vitesses du profil (parois, remplissage, surface, déplacement).")
+        val filamentPrice = EditText(dialogContext).apply {
             hint = "Ex. 25"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(prefs.getFloat("filament_price_per_kg", 25f).toString())
         }
+        heading("Prix du filament (€/kg)", filamentPrice)
         panel.addView(filamentPrice)
-        panel.addView(label("PROFILS PERSONNALISÉS", 13f, Color.DKGRAY, true))
-        var customProfiles = try { org.json.JSONArray(prefs.getString("custom_slicer_profiles", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+        heading("Archivage sur Home Assistant")
+        val archiveGcode = CheckBox(dialogContext).apply {
+            text = "Sauvegarder les G-code tranchés sur le serveur"
+            isEnabled = initialProfiles.archiveSupported
+            isChecked = initialProfiles.archiveSupported && prefs.getBoolean(key("slicer_archive_gcode"), false)
+        }
+        panel.addView(archiveGcode)
+        hint(if (initialProfiles.archiveSupported)
+            "Les fichiers validés des plateaux tranchés seront copiés dans /share/kobra_slicer/archives. Le nettoyage des tâches temporaires ne les supprime pas. Les comparaisons de remplissage ne sont pas archivées."
+            else "Archivage facultatif indisponible sur ce module. Mets le module à jour pour l’activer.")
+        heading("Profils personnalisés")
+        var customProfiles = try { org.json.JSONArray(prefs.getString(key("custom_slicer_profiles"), "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
         val profileNames = mutableListOf<String>()
         for (i in 0 until customProfiles.length()) customProfiles.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let { profileNames.add(it) }
-        val profileAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, profileNames)
-        val customProfileSpinner = Spinner(this).apply { adapter = profileAdapter }
+        val profileAdapter = ArrayAdapter(dialogContext, android.R.layout.simple_spinner_dropdown_item, profileNames)
+        val customProfileSpinner = Spinner(dialogContext).apply { adapter = profileAdapter }
+        heading("Profil personnalisé à charger", customProfileSpinner)
         panel.addView(customProfileSpinner)
+        hint("Sélectionne un profil enregistré ou crée-en un ci-dessous.")
         panel.addView(action("Comparer les profils personnalisés", false) { showCustomProfileComparison() })
-        val customProfileName = EditText(this).apply { hint = "Nom du profil à enregistrer"; setSingleLine(true) }
+        val customProfileName = EditText(dialogContext).apply { hint = "Nom du profil à enregistrer"; setSingleLine(true) }
+        heading("Nom du profil personnalisé", customProfileName)
         panel.addView(customProfileName)
         panel.addView(action("Enregistrer les réglages comme profil", false) {
             val name = customProfileName.text.toString().trim().take(40)
@@ -5359,7 +7095,7 @@ class MainActivity : Activity() {
                 }
                 updated.put(profile)
                 customProfiles = updated
-                prefs.edit().putString("custom_slicer_profiles", updated.toString()).apply()
+                prefs.edit().putString(key("custom_slicer_profiles"), updated.toString()).apply()
                 profileNames.clear()
                 for (i in 0 until updated.length()) updated.optJSONObject(i)?.optString("name")?.let { profileNames.add(it) }
                 profileAdapter.notifyDataSetChanged()
@@ -5397,12 +7133,19 @@ class MainActivity : Activity() {
                 type = "*/*"
                 addCategory(Intent.CATEGORY_OPENABLE)
             }
+            if (!sameSlicerSession(session)) { message("Profil modifié."); return@action }
+            pendingComparePicker = session
             startActivityForResult(intent, 47)
         })
-        android.app.AlertDialog.Builder(this).setTitle("Slicer Kobra X – Raspberry Pi")
-            .setView(panel).setNegativeButton("Annuler", null)
+        settingsDialog = dialogBuilder.setTitle("Slicer · ${session.machine}")
+            .setView(ScrollView(dialogContext).apply { addView(panel) }).setNegativeButton("Annuler", null)
             .setPositiveButton("Choisir le modèle") { _, _ ->
-                val apiToken = prefs.getString("token", "") ?: ""
+                if (!sameSlicerSession(session) || profileRefreshRunning ||
+                    process.selectedItem?.toString() !in remoteProfiles.processes ||
+                    filament.selectedItem?.toString() !in remoteProfiles.filaments) {
+                    message("Vérification des profils incomplète ou connexion modifiée."); return@setPositiveButton
+                }
+                val apiToken = session.connection.token
                 if (!isAllowedSlicerUrl(base) || apiToken.isBlank()) {
                     message("URL refusée : utilise une IPv4 privée ou Tailscale sur le port 8098 et connecte-toi à Home Assistant.");
                     return@setPositiveButton
@@ -5412,24 +7155,25 @@ class MainActivity : Activity() {
                     message("Prix du filament invalide. Indique une valeur entre 0 et 1000 €/kg.")
                     return@setPositiveButton
                 }
-                prefs.edit().putString("slicer_url", base).remove("slicer_token")
-                    .putString("slicer_process", process.selectedItem.toString())
-                    .putString("slicer_filament", filament.selectedItem.toString())
-                    .putString("slicer_nozzle_temperature", nozzleTemperature.selectedItem.toString())
-                    .putString("slicer_bed_temperature", bedTemperature.selectedItem.toString())
-                    .putInt("slicer_infill", infill.progress)
-                    .putString("slicer_layer_height", layerHeight.selectedItem.toString())
-                    .putString("slicer_infill_pattern", infillPattern.selectedItem.toString())
-                    .putInt("slicer_wall_loops", wallLoops.progress + 1)
-                    .putInt("slicer_top_layers", topLayers.progress)
-                    .putInt("slicer_bottom_layers", bottomLayers.progress)
-                    .putBoolean("slicer_supports", supportsEnabled.isChecked)
-                    .putString("slicer_support_type", supportType.selectedItem.toString())
-                    .putString("slicer_support_style", supportStyle.selectedItem.toString())
-                    .putInt("slicer_support_angle", supportAngle.progress)
-                    .putBoolean("slicer_support_on_bed", supportOnBed.isChecked)
-                    .putInt("slicer_support_spacing_tenths", supportSpacing.progress + 5)
-                    .putInt("slicer_speed_percent", speedPercent.progress + 50)
+                prefs.edit().remove("slicer_token")
+                    .putString(key("slicer_process"), process.selectedItem.toString())
+                    .putString(key("slicer_filament"), filament.selectedItem.toString())
+                    .putString(key("slicer_nozzle_temperature"), nozzleTemperature.selectedItem.toString())
+                    .putString(key("slicer_bed_temperature"), bedTemperature.selectedItem.toString())
+                    .putInt(key("slicer_infill"), infill.progress)
+                    .putString(key("slicer_layer_height"), layerHeight.selectedItem.toString())
+                    .putString(key("slicer_infill_pattern"), infillPattern.selectedItem.toString())
+                    .putInt(key("slicer_wall_loops"), wallLoops.progress + 1)
+                    .putInt(key("slicer_top_layers"), topLayers.progress)
+                    .putInt(key("slicer_bottom_layers"), bottomLayers.progress)
+                    .putBoolean(key("slicer_supports"), supportsEnabled.isChecked)
+                    .putString(key("slicer_support_type"), supportType.selectedItem.toString())
+                    .putString(key("slicer_support_style"), supportStyle.selectedItem.toString())
+                    .putInt(key("slicer_support_angle"), supportAngle.progress)
+                    .putBoolean(key("slicer_support_on_bed"), supportOnBed.isChecked)
+                    .putInt(key("slicer_support_spacing_tenths"), supportSpacing.progress + 5)
+                    .putInt(key("slicer_speed_percent"), speedPercent.progress + 50)
+                    .putBoolean(key("slicer_archive_gcode"), remoteProfiles.archiveSupported && archiveGcode.isChecked)
                     .putFloat("filament_price_per_kg", pricePerKg).apply()
                 // Certains fournisseurs Android n'indexent pas les fichiers 3MF
                 // sous les MIME types habituels. Le filtre MIME les masquait donc.
@@ -5439,20 +7183,14 @@ class MainActivity : Activity() {
                     type = "*/*"
                     addCategory(Intent.CATEGORY_OPENABLE)
                 }
+                pendingSlicerPicker = currentSlicerSession()
                 startActivityForResult(intent, 42)
-            }.show()
+            }.create()
+        settingsDialog?.show()
     }
 
-    private fun isAllowedHomeAssistantUrl(value: String): Boolean {
-        return try {
-            val uri = java.net.URI(value)
-            if (uri.scheme !in listOf("http", "https") || uri.userInfo != null ||
-                uri.query != null || uri.fragment != null ||
-                (uri.path != null && uri.path.isNotEmpty()) || uri.host.isNullOrBlank()) return false
-            if (uri.scheme == "https") return true
-            isPrivateLocalHost(uri.host)
-        } catch (_: Exception) { false }
-    }
+    private fun isAllowedHomeAssistantUrl(value: String): Boolean =
+        HomeAssistantConnection.normalizeBase(value) != null
 
     private fun isAllowedLocalAiUrl(value: String): Boolean {
         return try {
@@ -5480,64 +7218,51 @@ class MainActivity : Activity() {
         } catch (_: Exception) { false }
     }
 
-    // Déduit l'adresse du slicer depuis l'URL Home Assistant configurée.
-    // Seul l'hôte et le schéma sont repris : le port du service slicer est toujours 8098.
-    private fun suggestedSlicerUrl(): String {
-        return try {
-            val haUri = java.net.URI(host.trim())
-            val scheme = haUri.scheme?.lowercase() ?: return ""
-            val haHost = haUri.host ?: return ""
-            if (scheme !in listOf("http", "https")) return ""
-            val candidate = "$scheme://$haHost:8098"
-            if (isAllowedSlicerUrl(candidate)) candidate else ""
-        } catch (_: Exception) { "" }
+    private fun isAllowedSlicerUrl(value: String): Boolean = SlicerConnection.allowed(value)
+
+    private fun slicerOverrideMode(): Boolean? =
+        if (prefs.contains("slicer_url_explicit")) prefs.getBoolean("slicer_url_explicit", false) else null
+
+    private fun profileSlicerOverrideMode(profile: JSONObject): Boolean? =
+        if (profile.has("slicer_url_explicit")) profile.optBoolean("slicer_url_explicit") else null
+
+    private fun slicerBase(): String {
+        val choice = CentralHaProfiles.slicerSaved(activePrinterProfile(), prefs.getString("slicer_url", ""))
+        val mode = choice.second ?: slicerOverrideMode()
+        return SlicerConnection.base(choice.first, host, mode)
     }
 
-    // N'envoie jamais le jeton API vers un nom DNS ou une adresse publique.
-    // Les seules destinations autorisées sont des IPv4 RFC1918 ou Tailscale (100.64/10).
-    private fun isAllowedSlicerUrl(value: String): Boolean {
-        return try {
-            val uri = java.net.URI(value)
-            if (uri.scheme !in listOf("http", "https") ||
-                uri.userInfo != null || uri.query != null || uri.fragment != null ||
-                (uri.path != null && uri.path.isNotEmpty()) || uri.port != 8098) {
-                return false
-            }
-            val host = uri.host ?: return false
-            val parts = host.split(".")
-            if (parts.size != 4 || parts.any { part ->
-                    val number = part.toIntOrNull()
-                    part.isEmpty() || (part.length > 1 && part.startsWith("0")) ||
-                        number == null || number !in 0..255
-                }) return false
-            val octets = parts.map { it.toInt() }
-            val a = octets[0]
-            val b = octets[1]
-            (a == 10) ||
-                (a == 172 && b in 16..31) ||
-                (a == 192 && b == 168) ||
-                (a == 100 && b in 64..127)
-        } catch (_: Exception) {
-            false
-        }
-    }
+    private fun slicerRequest(path: String, method: String = "GET", body: RequestBody? = null): Request =
+        slicerRequestFor(slicerBase(), prefs.getString("token", "").orEmpty(), path, method, body)
 
-    private fun slicerRequest(path: String, method: String = "GET", body: RequestBody? = null): Request {
+    private fun slicerRequestFor(base: String, token: String, path: String, method: String = "GET", body: RequestBody? = null): Request {
         ensureNetworkAllowed()
-        val base = (prefs.getString("slicer_url", "http://100.119.86.121:8098") ?: "").trimEnd('/')
         if (!isAllowedSlicerUrl(base)) {
             throw IOException("URL du slicer non autorisée : réseau privé/Tailscale requis sur le port 8098.")
         }
-        val token = prefs.getString("token", "") ?: ""
+        if (!SlicerHandshake.tokenValid(token)) throw SlicerHandshake.Failure(SlicerHandshake.Problem.INVALID_TOKEN)
         return Request.Builder().url(base + path).header("Authorization", "Bearer $token")
             .header("Accept", "application/json").method(method, body).build()
     }
 
     private fun compareInfillConfigs(uri: android.net.Uri) {
+        val session = currentSlicerSession() ?: return message("Aucun profil machine exact.")
+        fun key(name: String) = SlicerMachineProfiles.preferenceKey(name, session.machine)
+        fun request(path: String, method: String = "GET", body: RequestBody? = null): Request {
+            if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+            return slicerRequestFor(session.base, session.connection.token, path, method, body)
+        }
         message("Comparaison des remplissages en cours sur le Raspberry Pi…")
+        val comparisonProgress = android.app.AlertDialog.Builder(this).setTitle("Comparaison des remplissages")
+            .setMessage("Préparation…").setCancelable(false).setNeutralButton("Annuler le tranchage",null).create()
+        comparisonProgress.show()
+        val comparisonCancel = comparisonProgress.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+        comparisonCancel.isEnabled = false
+        comparisonCancel.visibility = View.GONE
         thread {
             var source: File? = null
             try {
+                val profiles = loadSlicerProfiles(session)
                 val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                     if (cursor.moveToFirst() && idx >= 0) cursor.getString(idx) else null
@@ -5547,63 +7272,251 @@ class MainActivity : Activity() {
                 val safeName = name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_")
                 source = File(cacheDir, "compare_${System.currentTimeMillis()}_$safeName")
                 contentResolver.openInputStream(uri)?.use { input ->
-                    source!!.outputStream().use { output -> input.copyTo(output) }
+                    source!!.outputStream().use { output -> SliceFileStore.copyBounded(input, output, SliceFileStore.MAX_MODEL_BYTES) }
                 } ?: throw IOException("Impossible de lire le modèle.")
                 if (source!!.length() == 0L || source!!.length() > 200L * 1024 * 1024) {
                     throw IOException("Fichier vide ou supérieur à 200 Mo.")
                 }
 
-                val processName = prefs.getString("slicer_process", "0.20mm Standard") ?: "0.20mm Standard"
-                val filamentName = prefs.getString("slicer_filament", "Anycubic PLA") ?: "Anycubic PLA"
+                val processName = profiles.process(prefs.getString(key("slicer_process"), null))
+                val filamentName = profiles.filament(prefs.getString(key("slicer_filament"), null))
                 val pricePerKg = prefs.getFloat("filament_price_per_kg", 25f).toDouble()
+                val caps = checkSlicerHealth(session).optJSONObject("capabilities")
+                val sequence = effectiveSequence(SliceProjectOptions(), caps) { sameSlicerSession(session) }
+                warnLegacyProjectColors(ext == "3mf", caps) { sameSlicerSession(session) }
+                var choice: SliceProjectOptions.ColorMode? = null
+                var contract: SliceRequestContract? = null
                 val results = mutableListOf<String>()
+                var expectedPlates: List<Int>? = null
                 for (infill in listOf(10, 15, 20, 30)) {
                     val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                         .addFormDataPart("file", name, source!!.asRequestBody("application/octet-stream".toMediaType()))
                         .build()
-                    val uploadResponse = slicerHttp.newCall(slicerRequest("/api/models", "POST", multipart)).execute()
-                    val uploadText = uploadResponse.body?.string().orEmpty()
-                    if (!uploadResponse.isSuccessful) throw IOException("Import refusé (${uploadResponse.code}) : $uploadText")
-                    val jobId = JSONObject(uploadText).getString("job_id")
-                    val options = JSONObject().put("process", processName).put("filament", filamentName)
+                    val jobId = slicerHttp.newCall(request("/api/models", "POST", multipart)).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException("Import refusé (${response.code}).")
+                        JSONObject(response.body?.string().orEmpty()).getString("job_id")
+                    }
+                    if (!jobId.matches(Regex("[a-f0-9]{16}"))) throw IOException("Identifiant de tâche invalide.")
+                    val slots = if (ext == "3mf" && (caps?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
+                        caps?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true)) {
+                        slicerHttp.newCall(request("/api/jobs/$jobId/filament-slots")).execute().use { response ->
+                            if (!response.isSuccessful) throw IOException("Emplacements de filament non vérifiés.")
+                            SliceProjectOptions.FilamentSlots.parse(JSONObject(response.body?.string().orEmpty()))
+                        }
+                    } else null
+                    if (contract == null) {
+                        choice = slots?.let { sliceColorChoice(it, caps, session, filamentName) }
+                    } else if (contract?.sourceSlots != slots?.count || contract?.sourceColors != slots?.colors.orEmpty()) {
+                        throw IOException("Nombre de bobines incohérent entre les comparaisons.")
+                    }
+                    val negotiated = SliceRequestContract.create(sequence.copy(confirmSameFilamentAllSlots = choice == SliceProjectOptions.ColorMode.KEEP),
+                        caps, ext == "3mf", session.machine == SlicerMachineProfiles.LEGACY_MACHINE, slots, choice, appLanguage == "en")
+                    contract = negotiated
+                    val options = JSONObject().put("machine", session.machine).put("nozzle", profiles.nozzle).put("process", processName).put("filament", filamentName)
                         .put("infill", infill).put("plate", 0)
+                    negotiated.apply(options)
                     val body = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                    val sliceResponse = slicerHttp.newCall(slicerRequest("/api/jobs/$jobId/slice", "POST", body)).execute()
-                    val sliceText = sliceResponse.body?.string().orEmpty()
-                    if (!sliceResponse.isSuccessful) throw IOException("Tranchage à $infill % refusé (${sliceResponse.code}) : $sliceText")
-                    val download = slicerHttp.newCall(slicerRequest("/api/jobs/$jobId/gcode")).execute()
-                    if (!download.isSuccessful) throw IOException("G-code à $infill % indisponible (${download.code}).")
-                    val gcode = File(cacheDir, "compare_$jobId.gcode")
-                    try {
-                        download.body?.byteStream()?.use { input -> gcode.outputStream().use { output -> input.copyTo(output) } }
-                            ?: throw IOException("G-code vide pour $infill %.")
-                        if (gcode.length() == 0L) throw IOException("G-code vide pour $infill %.")
-                        val metrics = readSlicedGcodeMetrics(gcode)
-                        val cost = metrics.filamentGrams?.let { String.format(java.util.Locale.FRANCE, "%.2f €", it / 1000.0 * pricePerKg) }
-                            ?: "indisponible"
-                        results.add("$infill % : durée ${metrics.durationText}, filament ${metrics.filamentText}, coût $cost")
-                    } finally {
-                        gcode.delete()
+                    runOnUiThread {
+                        comparisonProgress.setMessage("Tranchage à $infill %…")
+                        if (caps?.opt(SlicerEnhancements.CANCEL) == true) {
+                            comparisonCancel.visibility = View.VISIBLE; comparisonCancel.isEnabled = true
+                            comparisonCancel.setOnClickListener {
+                                requestSliceCancellation(session, jobId, { comparisonProgress.setMessage(it) })
+                            }
+                        }
+                    }
+                    val result = slicerHttp.newCall(request("/api/jobs/$jobId/slice", "POST", body)).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException("Tranchage à $infill % refusé (${response.code}).")
+                        JSONObject(response.body?.string().orEmpty())
+                    }
+                    runOnUiThread { comparisonCancel.isEnabled = false; comparisonCancel.visibility = View.GONE }
+                    profiles.requireResult(result, processName, filamentName)
+                    negotiated.requireResult(result)
+                    val plateMetrics = SlicerEnhancements.plates(result)
+                    val foundPlates = plateMetrics.map { it.plate }
+                    if (expectedPlates != null && expectedPlates != foundPlates) throw IOException("Plateaux différents entre configurations ; comparaison non fiable.")
+                    expectedPlates = foundPlates
+                    for (plate in plateMetrics) {
+                        if (!sameSlicerSession(session)) throw IOException("Profil modifié.")
+                        val gcode = File(cacheDir, "compare_${jobId}_${plate.plate}.gcode")
+                        try {
+                            var duration = plate.seconds?.let { "${(it / 60).toLong()} min" }
+                            var grams = plate.grams
+                            if (duration == null || grams == null) {
+                                slicerHttp.newCall(request("/api/jobs/$jobId/gcode?plate=${plate.plate}")).execute().use { download ->
+                                    if (!download.isSuccessful) throw IOException("G-code du plateau ${plate.plate} indisponible.")
+                                    download.body?.byteStream()?.use { input -> SliceFileStore.install(input,gcode,plate.size) }
+                                        ?: throw IOException("G-code vide.")
+                                }
+                                val measured = readSlicedGcodeMetrics(gcode)
+                                if (duration == null) duration = measured.durationText
+                                if (grams == null) grams = measured.filamentGrams
+                            }
+                            val weight = grams?.let { String.format(java.util.Locale.FRANCE, "%.1f g", it) } ?: "Non indiqué"
+                            val cost = grams?.let { String.format(java.util.Locale.FRANCE, "%.2f €", it / 1000.0 * pricePerKg) } ?: "indisponible"
+                            results.add("Plateau ${plate.plate} · $infill % : durée ${duration ?: "Non indiquée"}, filament $weight, coût $cost")
+                        } finally { gcode.delete() }
                     }
                 }
                 runOnUiThread {
+                    comparisonProgress.dismiss()
+                    if (isFinishing || isDestroyed || !sameSlicerSession(session)) return@runOnUiThread
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Comparaison des remplissages")
                         .setMessage("Modèle : $name\nProfil : $processName\nFilament : $filamentName\n\n" +
-                            results.joinToString("\n\n") +
+                            contract?.summary(appLanguage == "en").orEmpty() + "\n\n" + results.joinToString("\n\n") +
                             "\n\nComparaison indicative : les valeurs proviennent de quatre tranchages distincts. Aucun G-code n'a été envoyé à l'imprimante.")
                         .setPositiveButton("Fermer", null).show()
                     message("Comparaison terminée.")
                 }
             } catch (e: Exception) {
-                runOnUiThread { message("Comparaison impossible : ${e.message}") }
+                runOnUiThread { comparisonProgress.dismiss(); if (!isFinishing && !isDestroyed) message("Comparaison interrompue : ${e.message}") }
             } finally {
                 source?.delete()
             }
         }
     }
 
-    private fun sliceModel(uri: android.net.Uri, scaledFile: File? = null) {
+    /** A per-request choice on the main thread. A changed target, dismissal or timeout
+     * is cancellation, never consent. This is called only from slicing workers. */
+    private fun awaitSliceChoice(title: String, detail: CharSequence, choices: List<String>, current: () -> Boolean): Int {
+        val picked = java.util.concurrent.atomic.AtomicInteger(-1)
+        val done = java.util.concurrent.CountDownLatch(1)
+        val chooser = java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog?>(null)
+        val abandoned = java.util.concurrent.atomic.AtomicBoolean(false)
+        runOnUiThread {
+            if (abandoned.get() || !sliceChoiceForeground || isFinishing || isDestroyed || !current()) {
+                done.countDown()
+                return@runOnUiThread
+            }
+            val dialog = android.app.AlertDialog.Builder(this).setTitle(title).setMessage(detail)
+                .setNegativeButton(maintenanceText("Annuler", "Cancel")) { _, _ -> done.countDown() }
+                .setNeutralButton(choices[0]) { _, _ -> if (current() && sliceChoiceForeground) picked.set(0); done.countDown() }
+                .apply { if (choices.size > 1) setPositiveButton(choices[1]) { _, _ -> if (current() && sliceChoiceForeground) picked.set(1); done.countDown() } }
+                .setOnCancelListener { done.countDown() }.create()
+            dialog.setOnDismissListener { done.countDown() }
+            chooser.set(dialog)
+            dialog.show()
+        }
+        try {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5 * 60 * 1000L
+            while (!done.await(250, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                if (!current() || !sliceChoiceForeground || isFinishing || isDestroyed || android.os.SystemClock.elapsedRealtime() >= deadline)
+                    throw IOException("Choix de tranchage annulé ou expiré.")
+            }
+            if (!current() || !sliceChoiceForeground || picked.get() !in choices.indices) throw IOException("Choix de tranchage annulé.")
+            return picked.get()
+        } finally {
+            abandoned.set(true)
+            runOnUiThread { chooser.get()?.dismiss() }
+        }
+    }
+
+    private fun requestSliceCancellation(session: SlicerSession, jobId: String, text: (String) -> Unit, done: () -> Unit = {}) {
+        if (!sameSlicerSession(session) || !jobId.matches(Regex("[a-f0-9]{16}"))) return
+        android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Annuler le tranchage ?", "Cancel slicing?"))
+            .setMessage(maintenanceText("Seule cette tâche Any Slicer sera annulée. Aucune commande ne sera envoyée à l’imprimante.", "Only this Any Slicer job will be cancelled. No printer command will be sent."))
+            .setNegativeButton(maintenanceText("Retour", "Back"), null)
+            .setPositiveButton(maintenanceText("Annuler le tranchage", "Cancel slicing")) { _, _ ->
+                thread {
+                    try {
+                        if (checkSlicerHealth(session).optJSONObject("capabilities")?.opt(SlicerEnhancements.CANCEL) != true)
+                            throw IOException("Ce module ne prend pas en charge l’annulation.")
+                        fun call(path: String, method: String = "GET"): JSONObject {
+                            if (!sameSlicerSession(session)) throw IOException("Profil ou connexion modifié.")
+                            val body = if (method == "POST") "{}".toRequestBody("application/json".toMediaType()) else null
+                            return http.newCall(slicerRequestFor(session.base, session.connection.token, "/api/jobs/$jobId$path", method, body)).execute().use {
+                                if (!it.isSuccessful) throw IOException("Annulation non confirmée (HTTP ${it.code}). Vérifie l’historique.")
+                                JSONObject(it.body?.string().orEmpty())
+                            }
+                        }
+                        val active = call("")
+                        if (active.optString("id") != jobId || active.optString("machine") != session.machine ||
+                            active.optString("status") !in setOf("slicing","cancel_requested"))
+                            throw IOException("La tâche active n’est plus confirmée ; vérifie l’historique.")
+                        val status = SlicerEnhancements.cancellationReceipt(call("/cancel", "POST"),jobId)
+                        runOnUiThread {
+                            if (sameSlicerSession(session)) {
+                                text(if (status == "cancelled") maintenanceText("Tranchage annulé.", "Slicing cancelled.")
+                                else maintenanceText("Annulation demandée ; confirmation en attente.", "Cancellation requested; awaiting confirmation."))
+                                done()
+                            }
+                        }
+                    } catch (e: Exception) { runOnUiThread { if (sameSlicerSession(session)) text(e.message ?: "Annulation non confirmée.") } }
+                }
+            }.show()
+    }
+
+    private fun effectiveSequence(options: SliceProjectOptions, caps: JSONObject?, current: () -> Boolean): SliceProjectOptions {
+        if (options.printSequence != SliceProjectOptions.PrintSequence.BY_LAYER ||
+            caps?.opt(SliceProjectOptions.SEQUENCE_CAPABILITY) == true) return options
+        awaitSliceChoice(maintenanceText("Ordre par couche indisponible", "By-layer mode unavailable"),
+            maintenanceText("Ce module ne sait pas imposer et vérifier l’ordre par couche. Mets Any Slicer à jour (0.6.20-alpha minimum), ou continue explicitement avec l’ordre du projet (non vérifié).",
+                "This module cannot enforce and verify by-layer order. Update Any Slicer (0.6.20-alpha or newer), or explicitly proceed with project order (not verified)."),
+            listOf(maintenanceText("Conserver l’ordre du projet", "Preserve project order")), current)
+        return options.copy(printSequence = SliceProjectOptions.PrintSequence.PROJECT)
+    }
+
+    private fun warnLegacyProjectColors(original3mf: Boolean, caps: JSONObject?, current: () -> Boolean) {
+        if (!original3mf || caps?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
+            caps?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true) return
+        awaitSliceChoice(maintenanceText("Bobines non vérifiables", "Filament slots cannot be verified"),
+            maintenanceText("Cet ancien module ne peut pas vérifier les bobines du projet. Continue uniquement si le 3MF est prévu pour une seule bobine. Pour un modèle multicolore, mets Any Slicer à jour.",
+                "This older module cannot verify project filament slots. Continue only for a project intended for a single spool. For multi-color models, update Any Slicer."),
+            listOf(maintenanceText("Confirmer une seule bobine", "Confirm one spool")), current)
+    }
+
+    private fun sliceColorChoice(slots: SliceProjectOptions.FilamentSlots, caps: JSONObject?,
+                                 session: SlicerSession, filamentName: String): SliceProjectOptions.ColorMode? {
+        if (slots.count <= 1) return null
+        val canKeep = session.machine == SlicerMachineProfiles.LEGACY_MACHINE && caps?.opt(SliceProjectOptions.SAME_FILAMENT) == true
+        val canMono = caps?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true
+        if (!canKeep && !canMono) throw IOException(maintenanceText(
+            "Projet multi-bobines : ce module ou cette machine ne permet pas de conserver les couleurs. Mets Any Slicer à jour pour le mode monocouleur (0.6.20-alpha minimum).",
+            "Multi-slot project: this module or machine cannot retain colors. Update Any Slicer for single-color mode (0.6.20-alpha or newer)."))
+        val modes = mutableListOf<SliceProjectOptions.ColorMode>()
+        val buttons = mutableListOf<String>()
+        if (canKeep) { modes.add(SliceProjectOptions.ColorMode.KEEP); buttons.add(maintenanceText("Conserver les couleurs", "Keep colors")) }
+        if (canMono) { modes.add(SliceProjectOptions.ColorMode.MONO); buttons.add(maintenanceText("Monocouleur", "Single color")) }
+        val detected = (1..slots.count).joinToString("\n") { i ->
+            val color = slots.sourceColorsBySlot.getOrNull(i - 1) ?: maintenanceText("couleur inconnue", "unknown color")
+            val profile = slots.sourceProfiles.getOrNull(i - 1) ?: maintenanceText("profil inconnu", "unknown profile")
+            "${i}. ● $color · $profile"
+        }
+        val choiceDetail = slots.summary(appLanguage == "en") + "\n" + detected + "\n" + maintenanceText("Profil filament : ", "Filament profile: ") + filamentName + "\n\n" +
+            (if (canKeep) maintenanceText("Conserver les couleurs : confirme que toutes les bobines utilisent le même matériau compatible avec le profil filament sélectionné.", "Keep colors: confirm all spools use the same material compatible with the selected filament profile.") else
+                maintenanceText("Les couleurs d’origine ne peuvent pas être conservées sur cette machine.", "Original colors cannot be retained on this machine.")) +
+            "\n\n" + (if (canMono) maintenanceText("Imprimer en une seule couleur (monocouleur) : une seule bobine physique, sa couleur réelle. Les affectations de couleurs du modèle seront remplacées dans une copie, sans modifier l’original.", "Print in one color: one physical spool, its actual color. The model color assignments will be replaced in a copy, not the original.") else
+                maintenanceText("Monocouleur nécessite Any Slicer 0.6.20-alpha ou plus récent.", "Single-color mode requires Any Slicer 0.6.20-alpha or newer."))
+        val styled = android.text.SpannableString(choiceDetail)
+        if (slots.sourceColorsBySlot.size == slots.count) {
+            var from = 0
+            for (color in slots.sourceColorsBySlot) {
+                val point = choiceDetail.indexOf("●", from)
+                if (point < 0) break
+                from = point + 1
+                val rgb = color?.removePrefix("#")?.take(6) ?: continue
+                runCatching { Color.parseColor("#$rgb") }.getOrNull()?.let { shade ->
+                    styled.setSpan(android.text.style.ForegroundColorSpan(shade),point,point+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+        }
+        val selection = awaitSliceChoice(maintenanceText("Couleurs du projet 3MF", "3MF project colors"), styled, buttons) { sameSlicerSession(session) }
+        return modes[selection]
+    }
+
+    private fun sliceModel(uri: android.net.Uri, scaledFile: File? = null, projectOptions: SliceProjectOptions = SliceProjectOptions()) {
+        val session = currentSlicerSession()
+        if (session == null || isOfflineMode()) { scaledFile?.delete(); message("Aucun profil de tranchage FDM exact ou mode hors ligne."); return }
+        val sliceConnection = session.connection
+        val sliceBase = session.base
+        fun key(name: String) = SlicerMachineProfiles.preferenceKey(name, session.machine)
+        val archiveRequested = prefs.getBoolean(key("slicer_archive_gcode"), false)
+        fun sameConnection(): Boolean = sameSlicerSession(session)
+        fun jobRequest(path: String, method: String = "GET", body: RequestBody? = null): Request {
+            if (!sameConnection()) throw IOException("Connexion ou profil modifié pendant le tranchage. Relance depuis le profil souhaité.")
+            return slicerRequestFor(sliceBase, sliceConnection.token, path, method, body)
+        }
         message("Envoi du modèle au Raspberry Pi…")
         val progressText = TextView(this).apply {
             text = "Connexion au slicer et préparation de l'envoi…"
@@ -5624,57 +7537,109 @@ class MainActivity : Activity() {
             .setTitle("Tranchage du modèle")
             .setView(progressContent)
             .setCancelable(false)
+            .setNeutralButton(maintenanceText("Annuler le tranchage","Cancel slicing"), null)
             .create()
         progressDialog.show()
+        val cancelButton = progressDialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+        cancelButton.isEnabled = false
+        cancelButton.visibility = View.GONE
         thread {
             var temp: File? = null
             try {
+                val profiles = loadSlicerProfiles(session)
+                if (archiveRequested && !profiles.archiveSupported) throw IOException("Archivage demandé mais module incompatible. Mets à jour le module ou désactive cette option.")
                 val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                     if (cursor.moveToFirst() && idx >= 0) cursor.getString(idx) else null
                 } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "model.stl"
                 val originalExt = name.substringAfterLast('.', "").lowercase()
                 if (originalExt !in listOf("stl", "3mf")) throw IOException("Choisis un fichier STL ou 3MF.")
+                projectOptions.validateSource(originalExt, scaledFile != null)
                 val preparedExtension = scaledFile?.extension?.lowercase()?.takeIf { it in listOf("stl", "3mf") } ?: "stl"
                 val uploadName = if (scaledFile != null) name.substringBeforeLast('.', name) + "_prepare." + preparedExtension else name
-                temp = File(cacheDir, "slicer_upload_$uploadName")
+                val originalProject = originalExt == "3mf" && scaledFile == null
+                val health = checkSlicerHealth(session)
+                val capabilities = health.optJSONObject("capabilities")
+                val sequenceOptions = effectiveSequence(projectOptions, capabilities, ::sameConnection)
+                warnLegacyProjectColors(originalProject, capabilities, ::sameConnection)
+                projectOptions.requireFilamentCapability(capabilities, appLanguage == "en")
+                if ((!projectOptions.arrange && capabilities?.optBoolean("arrangement_option") != true) ||
+                    (projectOptions.plate != 0 && capabilities?.optBoolean("selective_plate") != true)) {
+                    throw IOException("Cette option nécessite la mise à jour de l’add-on slicer. Mets-le à jour ou choisis la réorganisation automatique et tous les plateaux.")
+                }
+                temp = File.createTempFile("slicer_upload_", ".$preparedExtension", cacheDir)
                 if (scaledFile != null) {
-                    scaledFile.inputStream().use { input -> temp!!.outputStream().use { output -> input.copyTo(output) } }
+                    scaledFile.inputStream().use { input -> temp!!.outputStream().use { output -> SliceFileStore.copyBounded(input, output, SliceFileStore.MAX_MODEL_BYTES) } }
                     scaledFile.delete()
                 } else {
-                    contentResolver.openInputStream(uri)?.use { input -> temp!!.outputStream().use { output -> input.copyTo(output) } }
+                    contentResolver.openInputStream(uri)?.use { input -> temp!!.outputStream().use { output -> SliceFileStore.copyBounded(input, output, SliceFileStore.MAX_MODEL_BYTES) } }
                         ?: throw IOException("Impossible de lire le fichier.")
                 }
                 if (temp!!.length() == 0L || temp!!.length() > 200L * 1024 * 1024) throw IOException("Fichier vide ou supérieur à 200 Mo.")
                 val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                     .addFormDataPart("file", uploadName, temp!!.asRequestBody("application/octet-stream".toMediaType())).build()
-                val uploadResponse = slicerHttp.newCall(slicerRequest("/api/models", "POST", multipart)).execute()
-                val uploadText = uploadResponse.body?.string().orEmpty()
-                if (!uploadResponse.isSuccessful) throw IOException("Import refusé (${uploadResponse.code}) : $uploadText")
-                val jobId = JSONObject(uploadText).getString("job_id")
+                val jobId = slicerHttp.newCall(jobRequest("/api/models", "POST", multipart)).execute().use { response ->
+                    val uploadText = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) throw IOException("Import refusé (${response.code}) : $uploadText")
+                    JSONObject(uploadText).getString("job_id")
+                }
+                if (!jobId.matches(Regex("[a-f0-9]{16}"))) throw IOException("Identifiant de tâche slicer invalide.")
+                if (originalProject && capabilities?.opt(SliceProjectOptions.SEQUENCE_CAPABILITY) == true) {
+                    val orders = slicerHttp.newCall(jobRequest("/api/jobs/$jobId/print-sequence")).execute().use {
+                        if (!it.isSuccessful) throw IOException("Ordre original des plateaux non vérifié.")
+                        SlicerEnhancements.orders(JSONObject(it.body?.string().orEmpty()))
+                    }
+                    val details = SlicerEnhancements.orderSummary(orders, appLanguage == "en").ifBlank { maintenanceText("Ordre des plateaux inconnu.", "Plate order unknown.") }
+                    awaitSliceChoice(maintenanceText("Ordre du projet original", "Original project order"),
+                        details + "\n\n" + (if (sequenceOptions.printSequence == SliceProjectOptions.PrintSequence.BY_LAYER)
+                            maintenanceText("Tranchage demandé : par couche (contrôles de collision conservés).", "Requested: by layer (collision checks remain enabled).")
+                            else maintenanceText("Tranchage demandé : conserver l’ordre original. Un ordre par objet peut entraîner une collision.", "Requested: preserve original order. By-object printing may lead to collisions.")),
+                        listOf(maintenanceText("Continuer", "Continue")), ::sameConnection)
+                }
+                val filamentSlots = if (uploadName.endsWith(".3mf", true) && (capabilities?.opt(SliceProjectOptions.SAME_FILAMENT) == true ||
+                    capabilities?.opt(SliceProjectOptions.COLOR_CAPABILITY) == true)) {
+                    slicerHttp.newCall(jobRequest("/api/jobs/$jobId/filament-slots")).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException(maintenanceText(
+                            "Vérification des bobines impossible (HTTP ${response.code}). Any Slicer 0.6.17-alpha minimum est nécessaire.",
+                            "Cannot check filament slots (HTTP ${response.code}). Any Slicer 0.6.17-alpha or newer is required."))
+                        SliceProjectOptions.FilamentSlots.parse(JSONObject(response.body?.string().orEmpty()))
+                    }
+                } else null
+                val processName = profiles.process(prefs.getString(key("slicer_process"), null))
+                val filamentName = profiles.filament(prefs.getString(key("slicer_filament"), null))
+                if (!originalProject && (filamentSlots?.count ?: 1) > 1)
+                    throw IOException("Le maillage préparé contient plusieurs bobines inattendues. Tranche le projet 3MF original.")
+                val colorChoice = filamentSlots?.let { sliceColorChoice(it, capabilities, session, filamentName) }
+                val acceptedOptions = sequenceOptions.copy(confirmSameFilamentAllSlots = colorChoice == SliceProjectOptions.ColorMode.KEEP)
+                val contract = SliceRequestContract.create(acceptedOptions, capabilities, originalProject,
+                    session.machine == SlicerMachineProfiles.LEGACY_MACHINE, filamentSlots, colorChoice, appLanguage == "en")
+                val slotSummary = contract.summary(appLanguage == "en") + (filamentSlots?.let {
+                    "\n" + it.summary(appLanguage == "en")
+                } ?: "")
                 runOnUiThread {
-                    progressText.text = "Modèle reçu. OrcaSlicer prépare le G-code sur le Raspberry Pi 5…"
+                    progressText.text = "Modèle reçu. OrcaSlicer prépare le G-code sur le Raspberry Pi 5…" +
+                        (slotSummary.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: "")
                     message("Modèle reçu. Tranchage en cours sur le Pi 5…")
                 }
 
-                val processName = prefs.getString("slicer_process", "0.20mm Standard") ?: "0.20mm Standard"
-                val filamentName = prefs.getString("slicer_filament", "Anycubic PLA") ?: "Anycubic PLA"
-                val infillValue = prefs.getInt("slicer_infill", 15)
-                val nozzleTemperatureValue = prefs.getString("slicer_nozzle_temperature", "Profil par défaut") ?: "Profil par défaut"
-                val bedTemperatureValue = prefs.getString("slicer_bed_temperature", "Profil par défaut") ?: "Profil par défaut"
-                val layerHeightValue = prefs.getString("slicer_layer_height", "Profil par défaut") ?: "Profil par défaut"
-                val infillPatternValue = prefs.getString("slicer_infill_pattern", "gyroid") ?: "gyroid"
-                val wallLoopsValue = prefs.getInt("slicer_wall_loops", 2)
-                val topLayersValue = prefs.getInt("slicer_top_layers", 5)
-                val bottomLayersValue = prefs.getInt("slicer_bottom_layers", 4)
-                val supportEnabled = prefs.getBoolean("slicer_supports", false)
-                val supportTypeValue = prefs.getString("slicer_support_type", "normal(auto)") ?: "normal(auto)"
-                val supportStyleValue = prefs.getString("slicer_support_style", "default") ?: "default"
-                val supportAngleValue = prefs.getInt("slicer_support_angle", 30)
-                val supportOnBedValue = prefs.getBoolean("slicer_support_on_bed", false)
-                val supportSpacingValue = prefs.getInt("slicer_support_spacing_tenths", 25) / 10.0
-                val options = JSONObject().put("process", processName).put("filament", filamentName)
-                    .put("infill", infillValue).put("plate", 0)
+                val infillValue = prefs.getInt(key("slicer_infill"), 15)
+                val nozzleTemperatureValue = prefs.getString(key("slicer_nozzle_temperature"), "Profil par défaut") ?: "Profil par défaut"
+                val bedTemperatureValue = prefs.getString(key("slicer_bed_temperature"), "Profil par défaut") ?: "Profil par défaut"
+                val layerHeightValue = prefs.getString(key("slicer_layer_height"), "Profil par défaut") ?: "Profil par défaut"
+                val infillPatternValue = prefs.getString(key("slicer_infill_pattern"), "gyroid") ?: "gyroid"
+                val wallLoopsValue = prefs.getInt(key("slicer_wall_loops"), 2)
+                val topLayersValue = prefs.getInt(key("slicer_top_layers"), 5)
+                val bottomLayersValue = prefs.getInt(key("slicer_bottom_layers"), 4)
+                val supportEnabled = prefs.getBoolean(key("slicer_supports"), false)
+                val supportTypeValue = prefs.getString(key("slicer_support_type"), "normal(auto)") ?: "normal(auto)"
+                val supportStyleValue = prefs.getString(key("slicer_support_style"), "default") ?: "default"
+                val supportAngleValue = prefs.getInt(key("slicer_support_angle"), 30)
+                val supportOnBedValue = prefs.getBoolean(key("slicer_support_on_bed"), false)
+                val supportSpacingValue = prefs.getInt(key("slicer_support_spacing_tenths"), 25) / 10.0
+                val options = JSONObject().put("machine", session.machine).put("nozzle", profiles.nozzle).put("process", processName).put("filament", filamentName)
+                    .put("infill", infillValue).put("plate", projectOptions.plate)
+                    .put("arrange", projectOptions.arrange)
+                    .put("archive_gcode", archiveRequested)
                     .put("nozzle_temperature", if (nozzleTemperatureValue == "Profil par défaut" || nozzleTemperatureValue == "Auto – température définie par le filament") JSONObject.NULL else nozzleTemperatureValue.toInt())
                     .put("bed_temperature", if (bedTemperatureValue == "Profil par défaut" || bedTemperatureValue == "Auto – température définie par le filament") JSONObject.NULL else bedTemperatureValue.toInt())
                     .put("layer_height", if (layerHeightValue == "Profil par défaut" || layerHeightValue == "Auto – épaisseur définie par le profil de qualité") JSONObject.NULL else layerHeightValue.toDouble())
@@ -5687,16 +7652,74 @@ class MainActivity : Activity() {
                     .put("support_threshold_angle", supportAngleValue)
                     .put("support_on_build_plate_only", supportOnBedValue)
                     .put("support_base_pattern_spacing", supportSpacingValue)
-                    .put("speed_percent", prefs.getInt("slicer_speed_percent", 100))
+                    .put("speed_percent", prefs.getInt(key("slicer_speed_percent"), 100))
+                contract.apply(options)
                 val sliceBody = options.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                runOnUiThread { progressText.text = "Tranchage en cours… Cette opération peut prendre plusieurs minutes." }
-                val sliceResponse = slicerHttp.newCall(slicerRequest("/api/jobs/$jobId/slice", "POST", sliceBody)).execute()
-                val sliceText = sliceResponse.body?.string().orEmpty()
-                if (!sliceResponse.isSuccessful) throw IOException("Tranchage refusé (${sliceResponse.code}) : $sliceText")
-                val result = JSONObject(sliceText)
+                // Persist the job before the long request. If Android closes or the connection
+                // drops, history can query the existing job rather than launching a duplicate.
+                rememberSliceJob(name, processName, filamentName, infillValue, jobId, sliceBase, session.machine, archiveRequested, contract)
+                runOnUiThread {
+                    progressText.text = "Tranchage en cours… Cette opération peut prendre plusieurs minutes.\n" +
+                        SlicerEnhancements.healthSummary(health, appLanguage == "en") + "\n" + slotSummary
+                    if (capabilities?.opt(SlicerEnhancements.CANCEL) == true) {
+                        cancelButton.visibility = View.VISIBLE; cancelButton.isEnabled = true
+                        cancelButton.setOnClickListener {
+                            if (sameConnection()) requestSliceCancellation(session, jobId, { progressText.text = it })
+                        }
+                    }
+                }
+                val result = slicerHttp.newCall(jobRequest("/api/jobs/$jobId/slice", "POST", sliceBody)).execute().use { response ->
+                    val sliceText = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val terminal = if (capabilities?.opt(SlicerEnhancements.CANCEL) == true && sameConnection()) runCatching {
+                            http.newCall(jobRequest("/api/jobs/$jobId")).execute().use { statusResponse ->
+                                if (statusResponse.isSuccessful) JSONObject(statusResponse.body?.string().orEmpty()).takeIf {
+                                    it.optString("id") == jobId && it.optString("machine") == session.machine
+                                }?.optString("status") else null
+                            }
+                        }.getOrNull() else null
+                        if (terminal == "cancelled") throw IOException(maintenanceText("Tranchage annulé et confirmé par Any Slicer.", "Slicing cancelled and confirmed by Any Slicer."))
+                        if (terminal == "cancel_requested") throw IOException(maintenanceText("Annulation demandée, confirmation en attente. Consulte l’historique.", "Cancellation requested, awaiting confirmation. Check history."))
+                        throw IOException(SliceProjectOptions.rejected(response.code, sliceText,
+                            contract.sameFilamentConfirmed, appLanguage == "en"))
+                    }
+                    JSONObject(sliceText)
+                }
+                runOnUiThread { cancelButton.isEnabled = false; cancelButton.visibility = View.GONE }
+                profiles.requireResult(result, processName, filamentName)
+                contract.requireResult(result)
+                val archiveReceipt = SlicerArchive.parse(result, archiveRequested)
+                if (archiveRequested || archiveReceipt.status != "disabled") runOnUiThread {
+                    message(archiveReceipt.message())
+                }
+                if (!sameConnection()) throw IOException("Profil ou connexion modifié pendant le tranchage.")
+                if (!projectOptions.arrange && result.opt("arrange") != false)
+                    throw IOException("Le slicer n’a pas confirmé la conservation de la disposition.")
+                if (projectOptions.plate != 0 && result.optInt("requested_plate", -1) != projectOptions.plate)
+                    throw IOException("Le slicer n’a pas confirmé le plateau demandé.")
                 val plateEntries = result.optJSONArray("gcodes")?.let { array ->
                     (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                 }.orEmpty()
+                val plateNumbers = plateEntries.map { it.optInt("plate", -1) }
+                if (plateNumbers.any { it !in 1..99 } || plateNumbers.distinct().size != plateNumbers.size)
+                    throw IOException("Le slicer a retourné des numéros de plateaux invalides.")
+                if (projectOptions.plate != 0 && plateNumbers != listOf(projectOptions.plate))
+                    throw IOException("Le G-code reçu ne correspond pas au plateau demandé.")
+                // Record every available plate before prompting. Cancelling the chooser
+                // no longer loses access to the completed server-side slicing job.
+                runOnUiThread {
+                    if (sameConnection()) {
+                        var allRecorded = plateEntries.isNotEmpty() && plateEntries.size <= 20
+                        for (entry in plateEntries.asReversed()) {
+                            val size = entry.optLong("size", -1L)
+                            if (size in 1..SliceFileStore.MAX_GCODE_BYTES) {
+                                if (!saveSliceHistory(name, processName, filamentName, infillValue, jobId, entry.optInt("plate"), sliceBase, size, session.machine, archiveReceipt))
+                                    allRecorded = false
+                            } else allRecorded = false
+                        }
+                        if (allRecorded) forgetSliceJob(sliceBase, jobId)
+                    }
+                }
                 var selectedPlate = if (plateEntries.size > 1) {
                     val selected = java.util.concurrent.atomic.AtomicInteger(-1)
                     val selectionDone = java.util.concurrent.CountDownLatch(1)
@@ -5707,15 +7730,19 @@ class MainActivity : Activity() {
                             "Plateau $plateNumber · $sizeKb Ko"
                         }
                         android.app.AlertDialog.Builder(this)
-                            .setTitle("Choisir le plateau")
-                            .setMessage("${plateEntries.size} plateaux ont été tranchés. Choisis celui dont tu veux préparer le G-code.")
+                            .setTitle("Choisir le plateau (${plateEntries.size} disponibles)")
                             .setItems(labels.toTypedArray()) { _, which ->
                                 selected.set(plateEntries[which].optInt("plate", which + 1))
                                 selectionDone.countDown()
                             }
                             .setNegativeButton("Annuler") { _, _ -> selectionDone.countDown() }
-                            .setCancelable(false)
-                            .show()
+                            .setOnCancelListener { selectionDone.countDown() }
+                            .show().also { chooser ->
+                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                    if (chooser.isShowing) chooser.dismiss()
+                                    selectionDone.countDown()
+                                }, 5 * 60 * 1000L)
+                            }
                     }
                     if (!selectionDone.await(5, java.util.concurrent.TimeUnit.MINUTES) || selected.get() < 1) {
                         throw IOException("Sélection du plateau annulée ou expirée.")
@@ -5725,14 +7752,13 @@ class MainActivity : Activity() {
                     plateEntries.firstOrNull()?.optInt("plate", 1) ?: 1
                 }
                 runOnUiThread { progressText.text = "Tranchage terminé. Récupération du fichier G-code…" }
-                val gcodeResponse = slicerHttp.newCall(
-                    slicerRequest("/api/jobs/$jobId/gcode?plate=$selectedPlate")
-                ).execute()
-                if (!gcodeResponse.isSuccessful) throw IOException("Téléchargement G-code impossible (${gcodeResponse.code}).")
-                var gcodeFile = File(cacheDir, "AnyRemote_${jobId}_plate$selectedPlate.gcode")
-                gcodeResponse.body?.byteStream()?.use { input -> gcodeFile.outputStream().use { output -> input.copyTo(output) } }
-                    ?: throw IOException("Réponse G-code vide.")
-                if (gcodeFile.length() == 0L) throw IOException("G-code vide.")
+                fun downloadPlate(plate: Int): File {
+                    val expected = plateEntries.firstOrNull { it.optInt("plate") == plate }?.optLong("size", -1L)
+                        ?.takeIf { it > 0L }
+                    return downloadSliceGcode(sliceBase, jobId, plate, expected, jobRequest("/api/jobs/$jobId/gcode?plate=$plate"))
+                }
+                var gcodeFile = downloadPlate(selectedPlate)
+                if (!sameConnection()) throw IOException("Connexion ou profil modifié pendant le téléchargement.")
                 var currentMetrics = readSlicedGcodeMetrics(gcodeFile)
                 val filamentPricePerKg = prefs.getFloat("filament_price_per_kg", 25f).toDouble().coerceAtLeast(0.0)
                 fun metricsSummary(metrics: SlicedGcodeMetrics): String {
@@ -5741,17 +7767,19 @@ class MainActivity : Activity() {
                     } ?: "indisponible (poids G-code absent)"
                     return "Durée estimée : ${metrics.durationText}\nFilament estimé : ${metrics.filamentText}\nCoût filament estimé : $cost\n"
                 }
-                saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate)
                 runOnUiThread {
                     if (progressDialog.isShowing) progressDialog.dismiss()
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate, sliceBase, gcodeFile.length(), session.machine, archiveReceipt)
                     val supportSummary = if (supportEnabled) {
                         "Supports : activés · $supportTypeValue · $supportStyleValue · angle $supportAngleValue°" +
                             (if (supportOnBedValue) " · plateau uniquement" else "") +
                             " · espacement " + String.format(java.util.Locale.FRANCE, "%.1f", supportSpacingValue) + " mm\n"
                     } else "Supports : désactivés\n"
-                    val plateSummary = if (plateEntries.size > 1) "Plateau sélectionné : $selectedPlate / ${plateEntries.size}\n" else ""
-                    val info = "Tranchage terminé.\n${plateSummary}Profil : $processName\nFilament : $filamentName\nRemplissage : $infillValue %\n" +
-                        metricsSummary(currentMetrics) + supportSummary +
+                    val plateSummary = if (plateEntries.isNotEmpty()) "Plateau sélectionné : $selectedPlate (${plateEntries.size} disponible(s))\n" else ""
+                    val filamentSummary = slotSummary.takeIf { it.isNotBlank() }?.let { "$it\n" }.orEmpty()
+                    val info = "Tranchage terminé.\nMachine : ${session.machine}\n${plateSummary}Profil : $processName\nFilament : $filamentName\n${filamentSummary}Remplissage : $infillValue %\n" +
+                        metricsSummary(currentMetrics) + supportSummary + archiveReceipt.message() + "\n" +
                         "Fichier G-code : ${gcodeFile.length() / 1024} Ko\n\nLe coût est calculé avec le prix au kilo enregistré dans les réglages slicer. L'électricité et l'usure ne sont pas incluses."
                     val resultPanel = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
@@ -5765,19 +7793,50 @@ class MainActivity : Activity() {
                         .setTitle("G-code prêt")
                         .setView(resultPanel)
                         .create()
-                    resultPanel.addView(action("Envoyer et démarrer", true) {
+                    var switchingPlate = false
+                    val sendButton = action("Envoyer et démarrer", true) {
+                        if (switchingPlate || !sameConnection() || !printerIsConnected || verifiedRefreshConnection != sliceConnection || !isKobraXPrinterSelected()) {
+                            message("Imprimante ou profil indisponible : envoi bloqué.")
+                            return@action
+                        }
+                        val confirmedFile = gcodeFile
+                        val confirmedPlate = selectedPlate
                         android.app.AlertDialog.Builder(this)
                             .setTitle("Confirmer le lancement")
-                            .setMessage("Le G-code sera envoyé à Home Assistant avec une demande de démarrage. Vérifie que le plateau est libre, que le fichier correspond bien à la Kobra X et que l’imprimante est prête.")
+                            .setMessage("Plateau $confirmedPlate · ${sliceConnection.profileName}\nLe G-code sera envoyé à Home Assistant avec une demande de démarrage. Vérifie que le plateau est libre, que le fichier correspond bien à la Kobra X et que l’imprimante est prête.")
                             .setNegativeButton("Annuler", null)
                             .setPositiveButton("Confirmer l’envoi") { _, _ ->
-                                resultDialog.dismiss()
-                                sendGcodeFile(gcodeFile)
+                                requestSensitiveCommandAccess {
+                                    if (!sameConnection() || !printerIsConnected || verifiedRefreshConnection != sliceConnection || !isKobraXPrinterSelected() ||
+                                        switchingPlate || selectedPlate != confirmedPlate) {
+                                        message("Connexion, imprimante ou plateau modifié : envoi annulé.")
+                                    } else {
+                                        resultDialog.dismiss()
+                                        sendGcodeFileUnlocked(confirmedFile, expectedConnection = sliceConnection)
+                                    }
+                                }
                             }
                             .show()
-                    })
+                    }
+                    sendButton.isEnabled = sameConnection() && printerIsConnected && verifiedRefreshConnection == sliceConnection && isKobraXPrinterSelected()
+                    resultPanel.addView(sendButton)
+                    val previewButton = action(GcodePreviewLabels.button(GcodePreviewLabels.Origin.SLICED, appLanguage == "en"), false) {
+                        if (!switchingPlate) previewLocalGcode(gcodeFile)
+                    }
+                    val saveButton = action("Enregistrer", false) {
+                        if (!switchingPlate) saveGcodeToDevice(gcodeFile)
+                    }
+                    var switchButton: Button? = null
+                    fun setSwitching(value: Boolean) {
+                        switchingPlate = value
+                        switchButton?.isEnabled = !value
+                        previewButton.isEnabled = !value
+                        saveButton.isEnabled = !value
+                        sendButton.isEnabled = !value && sameConnection() && printerIsConnected && verifiedRefreshConnection == sliceConnection && isKobraXPrinterSelected()
+                    }
                     if (plateEntries.size > 1) {
-                        resultPanel.addView(action("Choisir un autre plateau", false) {
+                        switchButton = action("Choisir un autre plateau", false) {
+                            if (switchingPlate) return@action
                             val labels = plateEntries.map { entry ->
                                 val number = entry.optInt("plate", 1)
                                 val sizeKb = entry.optLong("size", 0L) / 1024L
@@ -5788,40 +7847,48 @@ class MainActivity : Activity() {
                                 .setItems(labels.toTypedArray()) { _, index ->
                                     val nextPlate = plateEntries[index].optInt("plate", index + 1)
                                     if (nextPlate == selectedPlate) return@setItems
+                                    setSwitching(true)
+                                    infoView.text = "Téléchargement du plateau $nextPlate…\nLe plateau $selectedPlate reste le dernier fichier validé."
                                     message("Téléchargement du G-code du plateau $nextPlate…")
                                     thread {
                                         try {
-                                            val response = slicerHttp.newCall(
-                                                slicerRequest("/api/jobs/$jobId/gcode?plate=$nextPlate")
-                                            ).execute()
-                                            if (!response.isSuccessful) throw IOException("Téléchargement du plateau $nextPlate refusé (${response.code}).")
-                                            val nextFile = File(cacheDir, "AnyRemote_${jobId}_plate$nextPlate.gcode")
-                                            response.body?.byteStream()?.use { input ->
-                                                nextFile.outputStream().use { output -> input.copyTo(output) }
-                                            } ?: throw IOException("Réponse G-code vide.")
-                                            if (nextFile.length() == 0L) throw IOException("G-code vide.")
+                                            val nextFile = downloadPlate(nextPlate)
+                                            if (!sameConnection()) throw IOException("Connexion ou profil modifié.")
                                             val nextMetrics = readSlicedGcodeMetrics(nextFile)
                                             runOnUiThread {
+                                                if (!resultDialog.isShowing) return@runOnUiThread
+                                                if (!sameConnection()) {
+                                                    setSwitching(false)
+                                                    infoView.text = "Profil modifié : relance le tranchage."
+                                                    return@runOnUiThread
+                                                }
                                                 gcodeFile = nextFile
                                                 currentMetrics = nextMetrics
                                                 selectedPlate = nextPlate
-                                                saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate)
-                                                infoView.text = "Tranchage terminé.\nPlateau sélectionné : $selectedPlate / ${plateEntries.size}\nProfil : $processName\nFilament : $filamentName\nRemplissage : $infillValue %\n" +
-                                                    metricsSummary(currentMetrics) + supportSummary + "Fichier G-code : ${gcodeFile.length() / 1024} Ko\n\nLe coût est calculé avec le prix au kilo enregistré dans les réglages slicer. L'électricité et l'usure ne sont pas incluses."
+                                                saveSliceHistory(name, processName, filamentName, infillValue, jobId, selectedPlate, sliceBase, gcodeFile.length(), session.machine, archiveReceipt)
+                                                infoView.text = "Tranchage terminé.\nMachine : ${session.machine}\nPlateau sélectionné : $selectedPlate (${plateEntries.size} disponible(s))\nProfil : $processName\nFilament : $filamentName\n${filamentSummary}Remplissage : $infillValue %\n" +
+                                                    metricsSummary(currentMetrics) + supportSummary + archiveReceipt.message() + "\n" + "Fichier G-code : ${gcodeFile.length() / 1024} Ko\n\nLe coût est calculé avec le prix au kilo enregistré dans les réglages slicer. L'électricité et l'usure ne sont pas incluses."
+                                                setSwitching(false)
                                                 message("G-code du plateau $selectedPlate prêt.")
                                             }
                                         } catch (e: Exception) {
-                                            runOnUiThread { message("Erreur de téléchargement du plateau : ${e.message}") }
+                                            runOnUiThread {
+                                                if (!resultDialog.isShowing) return@runOnUiThread
+                                                setSwitching(false)
+                                                infoView.text = "Échec du téléchargement du plateau $nextPlate.\nPlateau conservé : $selectedPlate.\n" +
+                                                    metricsSummary(currentMetrics) + "Fichier G-code : ${gcodeFile.length() / 1024} Ko"
+                                                message("Erreur de téléchargement du plateau : ${e.message}")
+                                            }
                                         }
                                     }
                                 }
                                 .setNegativeButton("Fermer", null)
                                 .show()
-                        })
+                        }
+                        switchButton?.let { resultPanel.addView(it) }
                     }
-                    resultPanel.addView(action("Enregistrer", false) {
-                        saveGcodeToDevice(gcodeFile)
-                    })
+                    resultPanel.addView(previewButton)
+                    resultPanel.addView(saveButton)
                     resultPanel.addView(action("Fermer", false) {
                         resultDialog.dismiss()
                     })
@@ -5831,6 +7898,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     if (progressDialog.isShowing) progressDialog.dismiss()
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     val details = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Échec du tranchage")
@@ -5839,7 +7907,39 @@ class MainActivity : Activity() {
                         .show()
                     message("Erreur slicer : $details")
                 }
-            } finally { temp?.delete() }
+            } finally { temp?.delete(); scaledFile?.delete() }
+        }
+    }
+
+    private fun downloadSliceGcode(base: String, jobId: String, plate: Int, expectedSize: Long?, req: Request): File {
+        val destination = SliceFileStore.file(cacheDir, base, jobId, plate)
+        return slicerHttp.newCall(req).execute().use { response ->
+            if (!response.isSuccessful) {
+                val detail = if (response.code == 404) "G-code ou tâche expiré(e)." else "HTTP ${response.code}."
+                throw IOException("Téléchargement impossible : $detail")
+            }
+            val body = response.body ?: throw IOException("Réponse G-code vide.")
+            val length = body.contentLength().takeIf { it >= 0L }
+            if (expectedSize != null && length != null && expectedSize != length)
+                throw IOException("Taille du G-code différente de celle annoncée.")
+            body.byteStream().use { SliceFileStore.install(it, destination, expectedSize ?: length) }
+        }
+    }
+
+    private fun previewLocalGcode(file: File) {
+        message("Lecture locale du parcours G-code…")
+        thread {
+            try {
+                if (!SliceFileStore.valid(file, null)) throw IOException("Fichier absent ou invalide.")
+                val preview = file.inputStream().use { GcodePreviewDialog.parse(it) }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (preview.segments.isEmpty()) message("Aucun déplacement exploitable dans ce G-code.")
+                    else GcodePreviewDialog(this, preview, GcodePreviewLabels.Origin.SLICED, appLanguage == "en").show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { message(maintenanceText("Visualisation du modèle tranché impossible : ", "Unable to visualize sliced model: ") + e.message) }
+            }
         }
     }
 
@@ -5894,15 +7994,154 @@ class MainActivity : Activity() {
         return SlicedGcodeMetrics(durationText, filamentText, grams)
     }
 
+    private fun readPendingSliceJobs(): List<JSONObject> = try {
+        val array = org.json.JSONArray(prefs.getString("slice_pending", "[]") ?: "[]")
+        (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+    } catch (_: Exception) { emptyList() }
+
+    @Synchronized private fun rememberSliceJob(name: String, process: String, filament: String, infill: Int, jobId: String, base: String, machine: String, archiveRequested: Boolean = false, contract: SliceRequestContract? = null) {
+        try {
+            val updated = org.json.JSONArray().put(JSONObject()
+                .put("machine", machine).put("model", name.take(160)).put("process", process.take(80)).put("filament", filament.take(80))
+                .put("infill", infill).put("printer_profile", currentRefreshConnection().profileName).put("archive_requested", archiveRequested).put("job_id", jobId).put("slicer_base", base).put("date", System.currentTimeMillis())
+                .apply { contract?.let { put("slice_contract", it.toPending()) } })
+            readPendingSliceJobs().filterNot { it.optString("job_id") == jobId && it.optString("slicer_base") == base }
+                .take(11).forEach { updated.put(it) }
+            // Commit before starting the long request so process death doesn't lose the reference.
+            prefs.edit().putString("slice_pending", updated.toString()).commit()
+        } catch (_: Exception) {}
+    }
+
+    @Synchronized private fun forgetSliceJob(base: String, jobId: String) {
+        val remaining = org.json.JSONArray()
+        readPendingSliceJobs().filterNot { it.optString("job_id") == jobId && it.optString("slicer_base") == base }
+            .forEach { remaining.put(it) }
+        prefs.edit().putString("slice_pending", remaining.toString()).apply()
+    }
+
+    private fun showPendingSliceJob(item: JSONObject) {
+        val base = item.optString("slicer_base")
+        val jobId = item.optString("job_id")
+        if (!isAllowedSlicerUrl(base) || !jobId.matches(Regex("[a-f0-9]{16}"))) {
+            message("Référence de tranchage invalide."); return
+        }
+        fun forget() {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Retirer cette référence ?")
+                .setMessage("La tâche du slicer et ses fichiers ne seront pas supprimés.")
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Retirer") { _, _ -> forgetSliceJob(base, jobId); showSliceHistory() }
+                .show()
+        }
+        if (base != slicerBase() || isOfflineMode()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Slicer d’origine indisponible")
+                .setMessage("Reconnecte-toi au même slicer pour vérifier ce tranchage.")
+                .setNeutralButton("Retirer", { _, _ -> forget() })
+                .setPositiveButton("Fermer", null).show()
+            return
+        }
+        val connection = currentRefreshConnection()
+        val progress = android.app.AlertDialog.Builder(this)
+            .setTitle("Vérification du tranchage").setMessage("Recherche de la tâche existante…")
+            .setCancelable(false).show()
+        thread {
+            try {
+                if (slicerBase() != base || currentRefreshConnection() != connection) throw IOException("Connexion modifiée.")
+                val result = slicerHttp.newCall(slicerRequestFor(base, connection.token, "/api/jobs/$jobId")).execute().use { response ->
+                    if (response.code == 404) throw IOException("Tâche introuvable ou expirée sur le slicer.")
+                    if (!response.isSuccessful) throw IOException("Erreur slicer HTTP ${response.code}.")
+                    JSONObject(response.body?.string().orEmpty())
+                }
+                if (result.optString("status") == "sliced") SliceRequestContract.fromPending(item)?.requireResult(result)
+                runOnUiThread {
+                    progress.dismiss()
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (currentRefreshConnection() != connection || slicerBase() != base) {
+                        message("Connexion modifiée : ouvre de nouveau l’historique."); return@runOnUiThread
+                    }
+                    val status = result.optString("status")
+                    val receipt = SlicerArchive.parse(result, item.optBoolean("archive_requested", false))
+                    val array = result.optJSONArray("gcodes")
+                    val entries = if (array != null) (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                        else emptyList()
+                    val valid = result.optString("id") == jobId && array?.length() == entries.size && entries.isNotEmpty() && entries.all {
+                        it.optInt("plate", -1) in 1..99 && it.optLong("size", -1L) in 1..SliceFileStore.MAX_GCODE_BYTES
+                    } && entries.map { it.optInt("plate") }.distinct().size == entries.size
+                    val expectedMachine = item.optString("machine")
+                    val actualMachine = result.optString("machine")
+                    val verifiedMachine = expectedMachine.isBlank() || actualMachine == expectedMachine ||
+                        (expectedMachine == SlicerMachineProfiles.LEGACY_MACHINE && actualMachine.isBlank())
+                    if (status == "sliced" && valid && verifiedMachine) {
+                        val labels = entries.map { "Plateau ${it.optInt("plate")} · ${it.optLong("size") / 1024} Ko" }
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle(item.optString("model", "Tranchage récupéré"))
+                            .setItems(labels.toTypedArray()) { _, index ->
+                                val entry = entries[index]
+                                val plate = entry.optInt("plate")
+                                val size = entry.optLong("size")
+                                val recovered = JSONObject(item.toString()).put("plate", plate).put("size", size)
+                                    .put("archive_status", receipt.status).put("archive_path", receipt.path.orEmpty())
+                                // Only references are stored here. The selected file will be verified when downloaded.
+                                saveSliceHistory(item.optString("model"), item.optString("process"), item.optString("filament"),
+                                    item.optInt("infill"), jobId, plate, base, size, expectedMachine, receipt)
+                                if (entries.size == 1) forgetSliceJob(base, jobId)
+                                showSliceHistoryEntry(recovered)
+                            }
+                            .setNeutralButton("Retirer") { _, _ -> forget() }
+                            .setPositiveButton("Fermer", null).show()
+                    } else {
+                        val detail = when (status) {
+                            "slicing" -> "Le slicer travaille encore. Réessaie dans quelques instants."
+                            "cancel_requested" -> "Annulation demandée ; arrêt non encore confirmé."
+                            "cancelled" -> "Tranchage annulé par Any Slicer. Aucun fichier disponible."
+                            "uploaded" -> "Modèle reçu, mais le slicer n’a pas confirmé le lancement du tranchage."
+                            "error" -> "Le tranchage a échoué sur le slicer. Vérifie le modèle et les réglages."
+                            else -> "Le slicer n’a pas encore retourné de G-code exploitable."
+                        }
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Statut du tranchage").setMessage(detail)
+                            .setNeutralButton("Retirer") { _, _ -> forget() }
+                            .setNegativeButton("Fermer", null)
+                            .setPositiveButton("Actualiser") { _, _ -> showPendingSliceJob(item) }
+                            .apply {
+                                val session = currentSlicerSession()
+                                if (session != null && item.optString("printer_profile") == session.connection.profileName &&
+                                    item.optString("machine") == session.machine && item.optString("slicer_base") == session.base &&
+                                    status in setOf("slicing","cancel_requested") && result.optString("id") == jobId) {
+                                    setNeutralButton("Annuler le tranchage") { _, _ ->
+                                        requestSliceCancellation(session, jobId, { message(it) }, { showPendingSliceJob(item) })
+                                    }
+                                }
+                            }.show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    progress.dismiss()
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Vérification impossible").setMessage(e.message ?: "Erreur slicer.")
+                        .setNeutralButton("Retirer") { _, _ -> forget() }
+                        .setPositiveButton("Fermer", null).show()
+                }
+            }
+        }
+    }
+
     private fun saveSliceHistory(
         modelName: String,
         process: String,
         filament: String,
         infill: Int,
         jobId: String,
-        plate: Int = 1
-    ) {
-        try {
+        plate: Int,
+        base: String,
+        size: Long,
+        machine: String = "",
+        archive: SlicerArchive.Receipt = SlicerArchive.Receipt("disabled")
+    ): Boolean {
+        return try {
             val history = try {
                 org.json.JSONArray(prefs.getString("slice_history", "[]") ?: "[]")
             } catch (_: Exception) {
@@ -5910,20 +8149,28 @@ class MainActivity : Activity() {
             }
             val updated = org.json.JSONArray()
             updated.put(JSONObject()
-                .put("model", modelName.take(160))
+                .put("model", modelName.take(160)).put("machine", machine)
+                .put("archive_status", archive.status).put("archive_path", archive.path.orEmpty())
                 .put("process", process.take(80))
                 .put("filament", filament.take(80))
                 .put("infill", infill)
                 .put("plate", plate)
-                .put("job_id", jobId.take(100))
+                .put("job_id", jobId)
+                .put("slicer_base", base)
+                .put("size", size)
                 .put("date", System.currentTimeMillis()))
-            for (i in 0 until minOf(history.length(), 19)) {
+            for (i in 0 until history.length()) {
+                if (updated.length() >= 20) break
                 val item = history.optJSONObject(i) ?: continue
+                if (item.optString("slicer_base") == base && item.optString("job_id") == jobId &&
+                    item.optInt("plate", 1) == plate) continue
                 updated.put(item)
             }
             prefs.edit().putString("slice_history", updated.toString()).apply()
+            true
         } catch (_: Exception) {
             // L'historique est facultatif : une erreur de stockage ne bloque pas le G-code.
+            false
         }
     }
 
@@ -5933,7 +8180,8 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             org.json.JSONArray()
         }
-        if (history.length() == 0) {
+        val pending = readPendingSliceJobs()
+        if (history.length() == 0 && pending.isEmpty()) {
             android.app.AlertDialog.Builder(this)
                 .setTitle("Historique des tranchages")
                 .setMessage("Aucun tranchage n’a encore été enregistré. Lance un tranchage depuis cette page : il apparaîtra ici une fois terminé.")
@@ -5941,30 +8189,103 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        val lines = (0 until history.length()).mapNotNull { itemIndex ->
-            val item = history.optJSONObject(itemIndex) ?: return@mapNotNull null
+        val entries = (0 until history.length()).mapNotNull { history.optJSONObject(it) }
+        val completedLines = entries.mapIndexed { itemIndex, item ->
             val date = java.text.DateFormat.getDateTimeInstance(
                 java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale.FRANCE
             ).format(java.util.Date(item.optLong("date")))
             (itemIndex + 1).toString() + ". " + item.optString("model") +
-                "\n" + date + "\n" + item.optString("process") + " · " +
-                item.optString("filament") + " · " + item.optInt("infill") + " % · plateau " + item.optInt("plate", 1)
+                "\n" + date + "\n" + item.optString("machine", "Machine non enregistrée").ifBlank { "Machine non enregistrée" } + "\n" + item.optString("process") + " · " +
+                item.optString("filament") + " · " + item.optInt("infill") + " % · plateau " + item.optInt("plate", 1) +
+                (SlicerArchive.safePath(item.optString("archive_path"))?.let { "\nArchive : /share/kobra_slicer/$it" } ?: "")
         }
+        val lines = pending.map { "⏳ À récupérer : ${it.optString("model")}\nVérifier le tranchage sur le slicer" } + completedLines
         android.app.AlertDialog.Builder(this)
             .setTitle("Historique des tranchages (" + lines.size + ")")
-            .setItems(lines.toTypedArray(), null)
+            .setItems(lines.toTypedArray()) { _, index ->
+                if (index < pending.size) showPendingSliceJob(pending[index])
+                else showSliceHistoryEntry(entries[index - pending.size])
+            }
             .setNeutralButton("Effacer") { _, _ ->
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Effacer l'historique ?")
-                    .setMessage("Les 20 dernières opérations enregistrées seront supprimées.")
+                    .setMessage("Les opérations enregistrées et références de travaux à récupérer seront effacées de l’historique local, sans supprimer les fichiers du slicer.")
                     .setNegativeButton("Annuler", null)
                     .setPositiveButton("Effacer") { _, _ ->
-                        prefs.edit().remove("slice_history").apply()
+                        prefs.edit().remove("slice_history").remove("slice_pending").apply()
                         message("Historique effacé.")
                     }.show()
             }
             .setPositiveButton("Fermer", null)
             .show()
+    }
+
+    private fun showSliceHistoryEntry(item: JSONObject) {
+        val jobId = item.optString("job_id")
+        val plate = item.optInt("plate", 1)
+        val base = item.optString("slicer_base")
+        val size = item.optLong("size", -1L).takeIf { it > 0L }
+        val archivePath = SlicerArchive.safePath(item.optString("archive_path"))?.let { "/share/kobra_slicer/$it" }
+        fun archiveFallback(reason: String) {
+            if (archivePath == null) { message(reason); return }
+            android.app.AlertDialog.Builder(this).setTitle("Archive Home Assistant")
+                .setMessage(reason + "\n\nDossier d’archive enregistré : $archivePath\nAccède au dossier depuis le serveur Home Assistant (partage Samba ou gestionnaire de fichiers).")
+                .setPositiveButton("Copier le chemin") { _, _ ->
+                    val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Archive G-code", archivePath))
+                    message("Chemin de l’archive copié.")
+                }.setNegativeButton("Fermer", null).show()
+        }
+        if (base.isBlank() || size == null || !isAllowedSlicerUrl(base)) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle(item.optString("model", "Tranchage"))
+                .setMessage("Ancienne entrée sans référence de serveur vérifiable. Tu peux conserver l’historique, mais il faut retrancher le modèle pour récupérer son G-code.")
+                .setPositiveButton("Fermer", null).show()
+            return
+        }
+        val cached = try { SliceFileStore.file(cacheDir, base, jobId, plate) } catch (e: IOException) {
+            message(e.message ?: "Référence de tranchage invalide."); return
+        }
+        fun showReady(file: File) {
+            if (isFinishing || isDestroyed) return
+            android.app.AlertDialog.Builder(this)
+                .setTitle(item.optString("model", "G-code"))
+                .setMessage("Machine : ${item.optString("machine").ifBlank { "non enregistrée" }}\nPlateau $plate · ${file.length() / 1024} Ko\nG-code disponible. Aucune commande ne sera envoyée à l’imprimante." + (archivePath?.let { "\nArchive : $it" } ?: ""))
+                .setNeutralButton(GcodePreviewLabels.button(GcodePreviewLabels.Origin.SLICED, appLanguage == "en")) { _, _ -> previewLocalGcode(file) }
+                .setPositiveButton("Enregistrer") { _, _ -> saveGcodeToDevice(file) }
+                .setNegativeButton("Fermer", null).show()
+        }
+        if (SliceFileStore.valid(cached, size)) {
+            showReady(cached)
+            return
+        }
+        if (slicerBase() != base || isOfflineMode()) {
+            archiveFallback("G-code absent du cache : reconnecte-toi au slicer d’origine pour le récupérer.")
+            return
+        }
+        val connection = currentRefreshConnection()
+        val progress = android.app.AlertDialog.Builder(this)
+            .setTitle("Récupération du G-code")
+            .setMessage("Téléchargement du plateau $plate…")
+            .setCancelable(false).show()
+        thread {
+            try {
+                if (slicerBase() != base || currentRefreshConnection() != connection)
+                    throw IOException("Connexion modifiée.")
+                val file = downloadSliceGcode(base, jobId, plate, size,
+                    slicerRequestFor(base, connection.token, "/api/jobs/$jobId/gcode?plate=$plate"))
+                runOnUiThread {
+                    progress.dismiss()
+                    if (slicerBase() == base && currentRefreshConnection() == connection) showReady(file)
+                    else message("Connexion modifiée : ouvre de nouveau l’historique.")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    progress.dismiss()
+                    archiveFallback("Récupération impossible : ${e.message} Les tâches temporaires peuvent expirer après 14 jours d’inactivité.")
+                }
+            }
+        }
     }
 
     private fun pickGcodeForAnalysis() {
@@ -5993,7 +8314,7 @@ class MainActivity : Activity() {
                     if (preview.segments.isEmpty()) {
                         message("Aucun déplacement exploitable trouvé dans ce G-code.")
                     } else {
-                        GcodePreviewDialog(this, preview).show()
+                        GcodePreviewDialog(this, preview, GcodePreviewLabels.Origin.IMPORTED, appLanguage == "en").show()
                         message("Aperçu G-code chargé : ${preview.layerCount} couches.")
                     }
                 }
@@ -6218,9 +8539,9 @@ class MainActivity : Activity() {
         if (isOfflineMode()) { message("Mode hors ligne : configuration IA consultable, mais aucun test réseau n'est lancé."); }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 8) }
         val url = EditText(this).apply {
-            hint = "http://192.168.1.30:11434"
+            hint = "http://adresse-IP-locale:11434"
             setSingleLine(true)
-            setText(prefs.getString("local_ai_url", "http://192.168.1.30:11434"))
+            setText(prefs.getString("local_ai_url", ""))
         }
         val model = EditText(this).apply {
             hint = "Nom exact du modèle Ollama installé (vision pour caméra)"
@@ -6251,7 +8572,7 @@ class MainActivity : Activity() {
 
     fun requestLocalAiAdvice(metrics: JSONObject, onResult: (String) -> Unit) {
         if (isOfflineMode()) { onResult("Mode hors ligne : l'assistant IA local n'a pas été contacté."); return }
-        val base = (prefs.getString("local_ai_url", "http://192.168.1.30:11434") ?: "").trim().trimEnd('/')
+        val base = (prefs.getString("local_ai_url", "") ?: "").trim().trimEnd('/')
         val model = (prefs.getString("local_ai_model", "") ?: "").trim()
         if (!isAllowedLocalAiUrl(base)) {
             onResult("Adresse Ollama refusée : le serveur doit être sur une IP privée, localhost, un nom .local ou Tailscale.")
@@ -6356,7 +8677,7 @@ class MainActivity : Activity() {
                 if (file.isFile) {
                     recordModelHistory(file)
                     val uri = android.net.Uri.fromFile(file)
-                    ModelPreviewDialog(this, uri) { scaledFile -> sliceModel(uri, scaledFile) }.show()
+                    ModelPreviewDialog(this, uri, english = appLanguage == "en") { scaledFile, options -> sliceModel(uri, scaledFile, options) }.show()
                 } else {
                     message("Ce fichier n'est plus disponible dans la bibliothèque.")
                 }
@@ -6625,7 +8946,7 @@ class MainActivity : Activity() {
                         val uri = android.net.Uri.fromFile(file)
                         android.app.AlertDialog.Builder(this@MainActivity)
                             .setTitle(file.name)
-                            .setItems(arrayOf("Analyser", "Visualiser couche par couche")) { _, choice ->
+                            .setItems(arrayOf(maintenanceText("Analyser", "Analyze"), GcodePreviewLabels.button(GcodePreviewLabels.Origin.IMPORTED, appLanguage == "en"))) { _, choice ->
                                 if (choice == 0) analyzeGcode(uri) else previewGcode(uri)
                             }
                             .setNegativeButton("Annuler", null)
@@ -6633,7 +8954,7 @@ class MainActivity : Activity() {
                     } else {
                         recordModelHistory(file)
                         val uri = android.net.Uri.fromFile(file)
-                        ModelPreviewDialog(this@MainActivity, uri) { scaledFile -> sliceModel(uri, scaledFile) }.show()
+                        ModelPreviewDialog(this@MainActivity, uri, english = appLanguage == "en") { scaledFile, options -> sliceModel(uri, scaledFile, options) }.show()
                     }
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 controls.addView(action("Supprimer", false) {
@@ -6774,7 +9095,53 @@ class MainActivity : Activity() {
     }
 
     // Caméra en plein écran immersif.
+    private var liveCameraViewer: LiveCameraDialog? = null
+
+    private data class CameraTarget(val connection: RefreshConnection, val entity: String, val name: String, val mappedProfile: JSONObject)
+
+    private fun selectedCameraTarget(): CameraTarget? {
+        val profile = activePrinterProfile()?.takeIf { bindingConfirmed(it) && it.optString("ha_device_id").isNotBlank() } ?: return null
+        val entity = mappedEntity(profile, "camera") ?: return null
+        if (!entity.matches(Regex("^camera\\.[a-z0-9_]+$"))) return null
+        return CameraTarget(currentRefreshConnection(), entity, profile.optString("name"), profile)
+    }
+
+    private fun cameraTargetCurrent(target: CameraTarget): Boolean =
+        !tileSelection.isPending && !isOfflineMode() && currentRefreshConnection() == target.connection &&
+            printerIsConnected && verifiedRefreshConnection == target.connection &&
+            sameProfile(activePrinterProfile(), target.mappedProfile) && bindingConfirmed(target.mappedProfile)
+
+    private fun verifyCameraTarget(target: CameraTarget): JSONObject {
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        val profile = target.mappedProfile
+        val registry = readCentralRegistry(http)
+        val device = registry.devices.singleOrNull { it.id == profile.optString("ha_device_id") }
+        val entity = registry.entities.singleOrNull { it.id == target.entity }
+        val model = AnycubicPrinterCatalog.find(profile.optString("model_id")) ?: AnycubicPrinterCatalog.infer(profile.optString("name"))
+        if (!LiveCamera.verifiedIdentity(device, entity, model?.name))
+            throw IOException("Caméra non associée ; relance la détection.")
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        val credentials = HomeAssistantConnection.credentials(target.connection.host, target.connection.token)
+        val state = http.newCall(HomeAssistantConnection.request(credentials, "/api/states/${target.entity}")).execute().use {
+            if (!it.isSuccessful) throw IOException("Caméra indisponible.")
+            JSONObject(it.body?.string().orEmpty())
+        }
+        if (!CameraAccessoryDiscovery.available("camera", state)) throw IOException("Caméra momentanément indisponible.")
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        return state
+    }
+
+    private fun cameraTargetRequest(target: CameraTarget): Request {
+        if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
+        val credentials = HomeAssistantConnection.credentials(target.connection.host, target.connection.token)
+        return HomeAssistantConnection.request(credentials, "/api/camera_proxy/" + target.entity)
+            .newBuilder().header("Accept", "image/jpeg").build()
+    }
+
     private fun createCameraTimelapse() {
+        val target = selectedCameraTarget() ?: run { message("Caméra non associée."); return }
+        if (!requirePrinterConnection()) return
+
         if (timelapseRunning) {
             message("Un timelapse est déjà en cours.")
             return
@@ -6785,9 +9152,9 @@ class MainActivity : Activity() {
             val frames = mutableListOf<android.graphics.Bitmap>()
             var output: File? = null
             try {
-                val entity = cameraEntity()
                 repeat(12) { index ->
-                    val response = http.newCall(request("/api/camera_proxy/$entity")).execute()
+                    verifyCameraTarget(target)
+                    val response = http.newCall(cameraTargetRequest(target)).execute()
                     val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
                     if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : caméra indisponible.")
                     if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IOException("Image caméra vide ou trop volumineuse.")
@@ -6805,6 +9172,7 @@ class MainActivity : Activity() {
                     canvas.drawBitmap(source, null, android.graphics.RectF(left, top, left + width, top + height), paint)
                     source.recycle()
                     frames.add(frame)
+                    if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
                     runOnUiThread { message("Timelapse : capture ${index + 1}/12.") }
                     if (index < 11) Thread.sleep(10_000L)
                 }
@@ -6812,11 +9180,12 @@ class MainActivity : Activity() {
                 output = generated
                 TimelapseGif.encode(frames, generated, 20)
                 runOnUiThread {
+                    if (!cameraTargetCurrent(target)) { generated.delete(); return@runOnUiThread }
                     pendingTimelapseFile = generated
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "image/gif"
-                        putExtra(Intent.EXTRA_TITLE, "KobraX_timelapse_${java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())}.gif")
+                        putExtra(Intent.EXTRA_TITLE, "AnyControl_${target.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}_timelapse_${java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())}.gif")
                     }
                     try {
                         startActivityForResult(intent, 48)
@@ -6837,9 +9206,10 @@ class MainActivity : Activity() {
     }
 
     private fun analyzeCameraWithLocalAi() {
+        val target = selectedCameraTarget() ?: run { message("Caméra non associée."); return }
         if (!requirePrinterConnection()) return
         if (isOfflineMode()) { message("Mode hors ligne activé : analyse caméra indisponible."); return }
-        val base = (prefs.getString("local_ai_url", "http://192.168.1.30:11434") ?: "").trim().trimEnd('/')
+        val base = (prefs.getString("local_ai_url", "") ?: "").trim().trimEnd('/')
         val model = (prefs.getString("local_ai_model", "") ?: "").trim()
         if (!isAllowedLocalAiUrl(base)) {
             message("Adresse Ollama refusée : un serveur strictement local ou Tailscale est requis.")
@@ -6854,8 +9224,8 @@ class MainActivity : Activity() {
         message("Capture et analyse visuelle par l'IA locale…")
         thread {
             try {
-                val entity = cameraEntity()
-                val response = http.newCall(request("/api/camera_proxy/$entity")).execute()
+                verifyCameraTarget(target)
+                val response = http.newCall(cameraTargetRequest(target)).execute()
                 val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
                 if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : image indisponible.")
                 if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IOException("Image vide ou trop volumineuse.")
@@ -6882,14 +9252,16 @@ class MainActivity : Activity() {
                 val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 val aiRequest = Request.Builder().url("$base/api/generate").post(body)
                     .header("Accept", "application/json").build()
+                if (!cameraTargetCurrent(target)) throw IOException("Profil ou connexion modifié.")
                 val aiResponse = localAiHttp.newCall(aiRequest).execute()
                 val raw = aiResponse.body?.string().orEmpty()
                 if (!aiResponse.isSuccessful) throw IOException("Ollama HTTP ${aiResponse.code} : ${raw.take(500)}")
                 val advice = JSONObject(raw).optString("response").trim()
                 if (advice.isBlank()) throw IOException("Ollama n'a renvoyé aucun diagnostic. Vérifie que le modèle accepte les images.")
                 runOnUiThread {
+                    if (!cameraTargetCurrent(target)) return@runOnUiThread
                     android.app.AlertDialog.Builder(this)
-                        .setTitle("Diagnostic visuel · IA locale")
+                        .setTitle("Diagnostic visuel · IA locale · ${target.name}")
                         .setMessage(advice + "\n\nAnalyse expérimentale d'un seul cliché. Elle peut manquer un défaut ou produire un faux positif ; surveille physiquement l'impression. Aucune commande n'a été envoyée.")
                         .setPositiveButton("Fermer", null)
                         .show()
@@ -6927,232 +9299,51 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun cameraSnapshotImage() {
-        if (!requirePrinterConnection()) return
-        message("Capture de la caméra…")
-        thread {
-            try {
-                val entity = cameraEntity()
-                val response = http.newCall(request("/api/camera_proxy/$entity")).execute()
-                val bytes = response.body?.bytes() ?: throw IOException("Image caméra vide.")
-                if (!response.isSuccessful) throw IOException("Home Assistant ${response.code} : image indisponible.")
-                if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) throw IOException("Image vide ou trop volumineuse.")
-                val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    ?: throw IOException("Format d’image caméra non reconnu.")
-                val directory = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir
-                if (!directory.exists() && !directory.mkdirs()) throw IOException("Dossier de capture inaccessible.")
-                val file = File(directory, "KobraX_" + System.currentTimeMillis() + ".jpg")
-                file.writeBytes(bytes)
-                runOnUiThread {
-                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 12, 12, 12) }
-                    val image = android.widget.ImageView(this).apply {
-                        setImageBitmap(bitmap)
-                        adjustViewBounds = true
-                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                    }
-                    panel.addView(image, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-                    panel.addView(label("Capture enregistrée dans les fichiers de l’application : " + file.name, 12f, Color.LTGRAY))
-                    android.app.AlertDialog.Builder(this).setTitle("Instantané Kobra X").setView(panel).setPositiveButton("Fermer", null).show()
-                    message("Instantané enregistré.")
-                }
-            } catch (e: Exception) {
-                runOnUiThread { message("Instantané impossible : ${e.message}") }
-            }
-        }
-    }
-
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun cameraSnapshot() {
-        message("Connexion au flux vidéo de la Kobra X…")
-
-        thread {
-            try {
-                val entity = cameraEntity()
-
-                val response = http.newCall(
-                    request("/api/states/$entity")
-                ).execute()
-
-                val raw = response.body?.string().orEmpty()
-
-                if (!response.isSuccessful) {
-                    throw IOException("Home Assistant ${response.code} : $raw")
-                }
-
-                val attributes = JSONObject(raw).getJSONObject("attributes")
-                val cameraToken = attributes.optString("access_token")
-
-                if (cameraToken.isBlank()) {
-                    throw IOException("Jeton temporaire de caméra introuvable.")
-                }
-
-                val streamUrl =
-                    "$host/api/camera_proxy_stream/$entity?token=$cameraToken"
-
-                runOnUiThread {
-                    message("Ouverture du flux vidéo…")
-
-                    CookieManager.getInstance().setAcceptCookie(true)
-
-                    val webView = WebView(this).apply {
-                        setBackgroundColor(Color.BLACK)
-
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        settings.setSupportZoom(true)
-                        settings.builtInZoomControls = true
-                        settings.displayZoomControls = false
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(
-                                view: WebView?,
-                                url: String?
-                            ) {
-                                message("Caméra connectée.")
-                            }
-
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                error: WebResourceError?
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    message("Erreur vidéo : ${error?.description}")
-                                }
-                            }
-                        }
-                    }
-
-                    val html = """
-                        <!DOCTYPE html>
-                        <html>
-                        <head>
-                            <meta name="viewport"
-                                  content="width=device-width, initial-scale=1">
-                            <style>
-                                html, body {
-                                    margin: 0;
-                                    padding: 0;
-                                    width: 100%;
-                                    height: 100%;
-                                    background: #000;
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: center;
-                                    overflow: hidden;
-                                }
-
-                                img {
-                                    width: 100%;
-                                    height: 100%;
-                                    object-fit: contain;
-                                    filter: ${if (prefs.getBoolean("camera_night_mode", false)) "brightness(0.78) contrast(1.12)" else "none"};
-                                }
-                            </style>
-                        </head>
-                        <body>
-                            <img src="$streamUrl">
-                        </body>
-                        </html>
-                    """.trimIndent()
-
-                    webView.loadDataWithBaseURL(
-                        "$host/",
-                        html,
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
-
-                    val cameraContainer = FrameLayout(this).apply {
-                        setBackgroundColor(Color.BLACK)
-                        addView(webView, FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        ))
-                    }
-
-                    val closeButton = TextView(this).apply {
-                        text = "×"
-                        textSize = 30f
-                        gravity = Gravity.CENTER
-                        setTextColor(Color.WHITE)
-                        setBackgroundColor(Color.argb(170, 35, 35, 35))
-                        isClickable = true
-                        isFocusable = true
-                        contentDescription = "Fermer la caméra"
-                    }
-                    val density = resources.displayMetrics.density
-                    val closeParams = FrameLayout.LayoutParams(
-                        (48 * density).toInt(), (48 * density).toInt()
-                    ).apply {
-                        gravity = Gravity.TOP or Gravity.END
-                        setMargins(0, (12 * density).toInt(), (12 * density).toInt(), 0)
-                    }
-                    cameraContainer.addView(closeButton, closeParams)
-
-                    val dialog = Dialog(this)
-                    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-                    dialog.setContentView(cameraContainer)
-                    dialog.setCancelable(true)
-                    closeButton.setOnClickListener { dialog.dismiss() }
-
-                    dialog.setOnDismissListener {
-                        webView.stopLoading()
-                        webView.destroy()
-                    }
-
-                    dialog.show()
-
-                    dialog.window?.apply {
-                        setLayout(
-                            WindowManager.LayoutParams.MATCH_PARENT,
-                            WindowManager.LayoutParams.MATCH_PARENT
-                        )
-
-                        setBackgroundDrawableResource(android.R.color.black)
-
-                        addFlags(
-                            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                        )
-
-                        decorView.systemUiVisibility = (
-                            View.SYSTEM_UI_FLAG_FULLSCREEN
-                            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        )
-                    }
-                }
-
-            } catch (e: Exception) {
-                runOnUiThread {
-                    message("Erreur caméra : ${e.message}")
-                }
-            }
-        }
+        val target = selectedCameraTarget() ?: run { message("Caméra non associée ; relance la détection."); return }
+        if (!requirePrinterConnection()) return
+        val credentials = try { HomeAssistantConnection.credentials(target.connection.host, target.connection.token) }
+            catch (_: Exception) { message("Connexion Home Assistant à vérifier."); return }
+        stopLiveCamera()
+        val viewer = LiveCameraDialog(this, target.name, credentials, target.entity, http,
+            { cameraTargetCurrent(target) }, { verifyCameraTarget(target) }, appLanguage == "en") { liveCameraViewer = null }
+        liveCameraViewer = viewer
+        viewer.show()
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun stopLiveCamera() {
+        val viewer = liveCameraViewer
+        liveCameraViewer = null
+        viewer?.close()
+    }
 
     private fun maybeCheckForUpdates() {
-        // Reuse a successful "already up to date" check for 30 minutes.
-        checkForUpdates(showUpToDate = false)
+        // A fresh Activity startup must query GitHub even if a recent manual
+        // check found no update. Keep the 30-minute cache only for normal taps.
+        checkForUpdates(UpdateCheckTrigger.STARTUP)
     }
 
-    private fun updateCheckIsFresh(): Boolean {
+    private fun updateCheckIsFresh(trigger: UpdateCheckTrigger = UpdateCheckTrigger.MANUAL): Boolean {
         val checkedAt = prefs.getLong("updates_last_check", 0L)
-        return prefs.getString("updates_last_result", "") == "up_to_date" &&
-            checkedAt > 0L && System.currentTimeMillis() - checkedAt in 0..updateCheckCacheMs
+        return UpdateCheckCache.isFresh(
+            prefs.getString("updates_last_result", ""),
+            prefs.getInt("updates_last_build", -1),
+            BuildConfig.VERSION_CODE,
+            checkedAt,
+            System.currentTimeMillis(),
+            updateCheckCacheMs, trigger.bypassCache
+        )
     }
 
     private fun updateCheckButtonLabel(): String {
-        return if (updateCheckIsFresh()) {
-            tr("Mise à jour vérifiée") + " · v" + (prefs.getString("updates_last_version", BuildConfig.VERSION_NAME) ?: BuildConfig.VERSION_NAME)
+        return if (isOfflineMode()) {
+            tr("Vérifier les mises à jour")
+        } else if (updateCheckGate.inProgress) {
+            tr("Vérification en cours…")
+        } else if (updateCheckIsFresh()) {
+            tr("Mise à jour vérifiée") + " · v" + BuildConfig.VERSION_NAME
         } else {
             tr("Vérifier les mises à jour")
         }
@@ -7173,12 +9364,18 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun checkForUpdates(showUpToDate: Boolean) {
-        if (prefs.getBoolean("offline_mode", false)) {
+    private fun checkForUpdates(trigger: UpdateCheckTrigger) {
+        val showUpToDate = trigger.showResult
+        if (isOfflineMode()) {
             if (showUpToDate) showUpdateStatus("Vérification des mises à jour", "Vérification impossible en mode hors ligne.")
             return
         }
-        if (updateCheckIsFresh()) {
+        if (updateCheckGate.inProgress) {
+            updateCheckGate.start(showUpToDate)
+            if (showUpToDate) Toast.makeText(this, tr("Vérification en cours…"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (updateCheckIsFresh(trigger)) {
             refreshUpdateCheckButton()
             if (showUpToDate) {
                 val checkedAt = prefs.getLong("updates_last_check", 0L)
@@ -7186,32 +9383,39 @@ class MainActivity : Activity() {
                 val verifiedVersion = prefs.getString("updates_last_version", BuildConfig.VERSION_NAME) ?: BuildConfig.VERSION_NAME
                 showUpdateStatus(
                     "Vérification récente",
-                    "La recherche des mises à jour a déjà été effectuée il y a $minutesAgo min.\n\nLa dernière version disponible sur GitHub a été vérifiée : Any Control est à jour (version $verifiedVersion).\n\nUne nouvelle vérification automatique sera effectuée après 30 minutes."
+                    "La recherche des mises à jour a été effectuée il y a $minutesAgo min.\n\nÀ ce moment-là, aucune version plus récente n’était disponible (version installée ${BuildConfig.VERSION_NAME}, dernière version GitHub vérifiée $verifiedVersion).\n\nCe résultat est conservé pendant 30 minutes pour les appuis manuels. Une nouvelle recherche est effectuée à chaque démarrage. Tu peux aussi la forcer maintenant.",
+                    allowForce = true
                 )
             }
             return
         }
-        if (showUpToDate) runOnUiThread {
-            Toast.makeText(this, "Recherche de la dernière version sur GitHub…", Toast.LENGTH_SHORT).show()
+        if (!updateCheckGate.start(showUpToDate)) return
+        val requestId = java.util.UUID.randomUUID().toString()
+        // Once a fresh check is requested, the old success must no longer be
+        // advertised as current (including if the new check fails or is interrupted).
+        prefs.edit().putString("updates_check_request_id", requestId)
+            .putString("updates_last_result", "checking").apply()
+        refreshUpdateCheckButton()
+        if (showUpToDate) {
+            Toast.makeText(this, tr("Vérification en cours…"), Toast.LENGTH_SHORT).show()
         }
         thread(name = "anyremote-update-check") {
             try {
-                val request = Request.Builder()
-                    .url("https://api.github.com/repos/mylan52/KobraXRemote/releases/latest")
-                    .header("Accept", "application/vnd.github+json")
-                    .header("X-GitHub-Api-Version", "2022-11-28")
-                    .header("User-Agent", "AnyRemote-Android")
-                    .build()
-                updateHttp.newCall(request).execute().use { response ->
+                UpdateCheckRequest.execute(updateHttp) {
+                    !isOfflineMode() && !isFinishing && !isDestroyed &&
+                        prefs.getString("updates_check_request_id", "") == requestId
+                }.use { response ->
                     if (response.code == 404) {
-                        prefs.edit()
-                            .putLong("updates_last_check", System.currentTimeMillis())
-                            .putString("updates_last_result", "no_release")
-                            .remove("updates_last_version")
-                            .apply()
-                        runOnUiThread { refreshUpdateCheckButton() }
                         runOnUiThread {
-                            if (showUpToDate) showUpdateStatus("Vérification des mises à jour", "Aucune version stable n’a encore été publiée sur GitHub.")
+                            val showResult = finishUpdateCheck(requestId) ?: return@runOnUiThread
+                            prefs.edit()
+                                .putLong("updates_last_check", System.currentTimeMillis())
+                                .putString("updates_last_result", "no_release")
+                                .remove("updates_last_build")
+                                .remove("updates_last_version")
+                                .apply()
+                            refreshUpdateCheckButton()
+                            if (showResult) showUpdateStatus("Vérification des mises à jour", "Aucune version stable n’a encore été publiée sur GitHub.")
                         }
                         return@thread
                     }
@@ -7224,16 +9428,18 @@ class MainActivity : Activity() {
                     }
                     val checkedAt = System.currentTimeMillis()
                     val isUpToDate = compareVersions(remoteVersion, BuildConfig.VERSION_NAME) <= 0
-                    prefs.edit()
-                        .putLong("updates_last_check", checkedAt)
-                        .putString("updates_last_version", remoteVersion)
-                        .putString("updates_last_result", if (isUpToDate) "up_to_date" else "update_available")
-                        .apply()
                     runOnUiThread {
+                        val showResult = finishUpdateCheck(requestId) ?: return@runOnUiThread
+                        prefs.edit()
+                            .putLong("updates_last_check", checkedAt)
+                            .putInt("updates_last_build", BuildConfig.VERSION_CODE)
+                            .putString("updates_last_version", remoteVersion)
+                            .putString("updates_last_result", if (isUpToDate) "up_to_date" else "update_available")
+                            .apply()
                         refreshUpdateCheckButton()
                         if (isUpToDate) {
                             scheduleUpdateCheckButtonReset()
-                            if (showUpToDate) showUpdateStatus("Application à jour", "Any Control est à jour (version ${BuildConfig.VERSION_NAME}).\n\nVérification effectuée à l’instant. Ce résultat sera conservé pendant 30 minutes.")
+                            if (showResult) showUpdateStatus("Application à jour", "Any Control est à jour (version ${BuildConfig.VERSION_NAME}).\n\nVérification effectuée à l’instant. Ce résultat sera conservé pendant 30 minutes pour les vérifications manuelles.")
                         } else {
                             showUpdateAvailable(release, remoteVersion)
                         }
@@ -7241,20 +9447,40 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    if (showUpToDate) showUpdateStatus("Échec de la vérification", e.message ?: "Erreur réseau.")
+                    val showResult = finishUpdateCheck(requestId) ?: return@runOnUiThread
+                    prefs.edit().putString("updates_last_result", "failed").apply()
+                    refreshUpdateCheckButton()
+                    if (showResult) showUpdateStatus("Échec de la vérification", e.message ?: "Erreur réseau.")
                 }
             }
         }
     }
 
-    private fun showUpdateStatus(title: String, text: String) {
+    /** Called on the main thread: an old Activity cannot overwrite the result
+     * of a more recent startup, or show an update after going offline. */
+    private fun finishUpdateCheck(requestId: String): Boolean? {
+        val showResult = updateCheckGate.finish()
+        if (isFinishing || isDestroyed ||
+            prefs.getString("updates_check_request_id", "") != requestId) return null
+        if (isOfflineMode()) {
+            prefs.edit().putString("updates_last_result", "failed").apply()
+            refreshUpdateCheckButton()
+            return null
+        }
+        return showResult
+    }
+
+    private fun showUpdateStatus(title: String, text: String, allowForce: Boolean = false) {
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
-            android.app.AlertDialog.Builder(this)
+            val dialog = android.app.AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(text)
                 .setPositiveButton("OK", null)
-                .show()
+            if (allowForce) dialog.setNeutralButton(tr("Vérifier quand même")) { _, _ ->
+                checkForUpdates(UpdateCheckTrigger.FORCE)
+            }
+            dialog.show()
         }
     }
 
@@ -7429,10 +9655,12 @@ class MainActivity : Activity() {
                 setTextColor(paletteAccent()); setPadding(0, 12, 0, 4)
             })
         }
-        fun toggle(title: String, key: String, default: Boolean = false) {
+        fun toggle(title: String, key: String, default: Boolean = false, enabled: Boolean = true, scoped: Boolean = false) {
+            val storageKey = if (scoped) monitorSettingKey(key) else key
             panel.addView(CheckBox(this).apply {
-                text = title; setTextColor(paletteText()); isChecked = prefs.getBoolean(key, default)
-                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+                text = title; setTextColor(paletteText()); isChecked = enabled && prefs.getBoolean(storageKey, default)
+                isEnabled = enabled
+                setOnCheckedChangeListener { _, checked -> if (enabled) prefs.edit().putBoolean(storageKey, checked).apply() }
             })
         }
         section("TABLEAU DE BORD")
@@ -7460,11 +9688,15 @@ class MainActivity : Activity() {
         }
         panel.addView(pageSpinner)
         section("SURVEILLANCE AUTOMATIQUE")
-        toggle("Alerter en cas de température anormale", "thermal_anomaly_enabled")
-        toggle("Détecter les variations thermiques rapides", "thermal_stability_enabled")
-        toggle("Capturer une photo au début et à la fin d'une impression", "camera_event_capture_enabled")
-        toggle("Alerter si l'imprimante reste inactive", "idle_alert_enabled")
-        toggle("Refroidir automatiquement buse et plateau à la fin d'une impression", "auto_cooldown_enabled")
+        val profile = activePrinterProfile()
+        val legacy = isKobraXPrinterSelected()
+        fun role(key: String) = legacy || profile?.let { it.optString("ha_device_id").isNotBlank() && mappedEntity(it, key) != null } == true
+        val monitor = canMonitorSelectedPrinter()
+        toggle("Alerter en cas de température anormale", "thermal_anomaly_enabled", enabled = monitor && ((role("nozzle") && role("nozzle_target")) || (role("bed") && role("bed_target"))), scoped = true)
+        toggle("Détecter les variations thermiques rapides", "thermal_stability_enabled", enabled = monitor && (role("nozzle") || role("bed")), scoped = true)
+        toggle("Capturer une photo au début et à la fin d'une impression", "camera_event_capture_enabled", enabled = monitor && role("camera"), scoped = true)
+        toggle("Alerter si l'imprimante reste inactive", "idle_alert_enabled", enabled = monitor, scoped = true)
+        toggle("Refroidir automatiquement buse et plateau à la fin d'une impression", "auto_cooldown_enabled", enabled = legacy, scoped = true)
         toggle("Mode nuit caméra (affichage assombri)", "camera_night_mode")
         panel.addView(TextView(this).apply { text = "Écart à la consigne avant alerte (°C)"; setTextColor(paletteText()); textSize = 13f })
         val threshold = SeekBar(this).apply { max = 30; progress = (prefs.getInt("thermal_anomaly_threshold", 15) - 5).coerceIn(0, 25) }
@@ -7499,7 +9731,9 @@ class MainActivity : Activity() {
             "Caméra, zoom et captures" to "Caméra",
             "Slicer et modèles 3D" to "Slicer",
             "Apparence et surveillance" to "Réglages",
-            "Préchauffage intelligent" to "preheat",
+            maintenanceText("Préchauffage intelligent", "Smart preheating") to "preheat",
+            maintenanceText("Débouchage de la buse", "Nozzle unclogging") to "unclog",
+            maintenanceText("Retirer une pièce oubliée", "Remove a forgotten print") to "remove_print",
             "Historique et statistiques" to "history",
             "Galerie des captures" to "gallery"
         )
@@ -7526,6 +9760,8 @@ class MainActivity : Activity() {
             dialog.dismiss()
             when (entries.firstOrNull { it.first == selected }?.second) {
                 "preheat" -> showSmartPreheat()
+                "unclog" -> showNozzleMaintenance()
+                "remove_print" -> showPrintRemoval()
                 "history" -> showPrinterHistory()
                 "gallery" -> showCameraGallery()
                 else -> {
@@ -7540,78 +9776,643 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun maintenanceText(fr: String, en: String): String = if (appLanguage == "en") en else fr
+
+    private fun heatingDescription(heating: SmartPreheatPolicy.Heating, preset: SmartPreheatPolicy.Preset): String =
+        listOfNotNull(
+            if (heating.nozzle) maintenanceText("Buse", "Nozzle") + " ${preset.nozzle} °C" else null,
+            if (heating.bed) maintenanceText("Plateau", "Bed") + " ${preset.bed} °C" else null
+        ).joinToString(" · ")
+
+    private val maintenanceHeatBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun showSmartPreheat() {
-        if (!requirePrinterConnection()) return
-        val presets = arrayOf(
-            "PLA · buse 200 °C / plateau 60 °C", "PLA+ · buse 210 °C / plateau 60 °C",
-            "PETG · buse 240 °C / plateau 80 °C", "ABS · buse 250 °C / plateau 100 °C",
-            "TPU · buse 220 °C / plateau 50 °C"
-        )
-        val nozzle = intArrayOf(200, 210, 240, 250, 220)
-        val bed = intArrayOf(60, 60, 80, 100, 50)
-        android.app.AlertDialog.Builder(this).setTitle("Préchauffage selon le filament")
-            .setMessage("Choisis une matière. Vérifie les recommandations du fabricant de ta bobine.")
-            .setItems(presets) { _, which ->
-                android.app.AlertDialog.Builder(this).setTitle("Confirmer le préchauffage")
-                    .setMessage("Régler la buse à ${nozzle[which]} °C et le plateau à ${bed[which]} °C ?")
-                    .setNegativeButton("Annuler", null)
-                    .setPositiveButton("Préchauffer") { _, _ ->
+        val profile = activePrinterProfile()
+        val modelId = selectedPrinterModel()?.id
+        val machine = expectedSlicerMachine()
+        val connection = currentRefreshConnection()
+        val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
+        if (!SmartPreheatPolicy.canPrepare(machine) && !SmartPreheatPolicy.supportsIdle(modelId) && !manualCandidate) {
+            message(maintenanceText("Aucun profil exact pour ce modèle.", "No exact profile for this model.")); return
+        }
+        val name = profile?.optString("name")?.takeIf { it.isNotBlank() } ?: "Kobra X"
+        val online = printerIsConnected && !isOfflineMode()
+        fun candidate(h: SmartPreheatPolicy.Heating) = SmartPreheatPolicy.target(modelId, profile?.takeIf { bindingConfirmed(it) }, manualCandidate, h)
+        fun sameSelection() = sameProfile(activePrinterProfile(), profile) && expectedSlicerMachine() == machine &&
+            selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        SlicerSettingsViews.title(content, maintenanceText(
+            "Choisis ce que tu veux chauffer. Seules les consignes choisies seront envoyées. Les autres restent inchangées.",
+            "Choose what to heat. Only selected setpoints will be sent; others stay unchanged."), secondary = true)
+        val heatingOptions = SmartPreheatPolicy.Heating.entries
+        val heatingIds = heatingOptions.map { View.generateViewId() }
+        val heatingOptionsView = android.widget.RadioGroup(context).apply { orientation = android.widget.RadioGroup.VERTICAL }
+        for ((i, h) in heatingOptions.withIndex()) heatingOptionsView.addView(android.widget.RadioButton(context).apply {
+            id = heatingIds[i]
+            text = when (h) {
+                SmartPreheatPolicy.Heating.NOZZLE -> maintenanceText("Buse seule", "Nozzle only")
+                SmartPreheatPolicy.Heating.BED -> maintenanceText("Plateau seul", "Bed only")
+                SmartPreheatPolicy.Heating.BOTH -> maintenanceText("Buse et plateau", "Nozzle and bed")
+            }
+        })
+        content.addView(heatingOptionsView)
+        SlicerSettingsViews.title(content, maintenanceText("Choisis le filament", "Choose filament"))
+        val materials = android.widget.RadioGroup(context).apply { orientation = android.widget.RadioGroup.VERTICAL }
+        val materialIds = SmartPreheatPolicy.presets.map { View.generateViewId() }
+        for ((index, preset) in SmartPreheatPolicy.presets.withIndex()) materials.addView(android.widget.RadioButton(context).apply {
+            id = materialIds[index]; text = "${preset.material} · " + heatingDescription(SmartPreheatPolicy.Heating.BOTH, preset)
+        })
+        content.addView(materials)
+        val loadedNote = label(maintenanceText("Bobines chargées : détection…", "Loaded spools: checking…"), 12f, paletteMuted())
+        content.addView(loadedNote)
+        val manualMaterials = mutableMapOf<Int,String>()
+        val remoteMaterials = mutableMapOf<Int,SmartPreheatPolicy.RemotePreset>()
+        val preheatSessionForSafety = currentSlicerSession()
+        val remoteNote = label(maintenanceText("Profils compatibles : vérification…", "Compatible profiles: checking…"),12f,paletteMuted())
+        content.addView(remoteNote)
+        val manualValues = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val manualNozzle = EditText(context).apply {
+            hint = maintenanceText("Consigne buse (°C)", "Nozzle setpoint (°C)")
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        val manualBed = EditText(context).apply {
+            hint = maintenanceText("Consigne plateau (°C)", "Bed setpoint (°C)")
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        val verifiedMaterial = CheckBox(context).apply {
+            text = maintenanceText("J’ai vérifié les températures recommandées pour cette bobine et la compatibilité de la buse/du plateau.", "I checked this spool’s recommended temperatures and the nozzle/bed compatibility.")
+            isChecked = false
+        }
+        manualValues.addView(manualNozzle); manualValues.addView(manualBed); manualValues.addView(verifiedMaterial)
+        content.addView(manualValues)
+        val detail = label("", 12f, paletteMuted())
+        content.addView(detail)
+        SlicerSettingsViews.title(content, maintenanceText(
+            "Valeurs indicatives : vérifie la bobine et les limites de l’imprimante. Le profil de filament reste inchangé.",
+            "Indicative temperatures: check the spool and printer limits. The filament profile is unchanged."), secondary = true)
+        val manualConfirm = if (manualCandidate && online) CheckBox(context).apply {
+            text = maintenanceText("J’ai déjà chauffé au repos cet élément avec les commandes Home Assistant de cette imprimante (température réelle en hausse).",
+                "I have already heated the selected element at idle on this printer using Home Assistant (actual temperature rose).")
+            isChecked = false
+            content.addView(this)
+        } else null
+        fun selected() = heatingOptions.getOrNull(heatingIds.indexOf(heatingOptionsView.checkedRadioButtonId))
+        fun chosenPreset(): SmartPreheatPolicy.Preset? {
+            SmartPreheatPolicy.presets.getOrNull(materialIds.indexOf(materials.checkedRadioButtonId))?.let { return it }
+            val h = selected() ?: return null
+            val remote = remoteMaterials[materials.checkedRadioButtonId]
+            remote?.forHeating(modelId,h)?.let { return it }
+            val material = manualMaterials[materials.checkedRadioButtonId] ?: remote?.name ?: return null
+            if (!verifiedMaterial.isChecked) return null
+            return SmartPreheatPolicy.manualPreset(material, manualNozzle.text.toString().toIntOrNull(),
+                manualBed.text.toString().toIntOrNull(), modelId, h)
+        }
+        fun needsManual(): Boolean {
+            val id = materials.checkedRadioButtonId
+            return id in manualMaterials || remoteMaterials[id]?.let { remote -> selected()?.let { remote.forHeating(modelId,it) } == null } == true
+        }
+        builder.setTitle(maintenanceText("Préchauffage intelligent", "Smart preheating") + " · $name")
+            .setView(ScrollView(context).apply { addView(content) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
+        if (machine != null) builder.setNeutralButton(maintenanceText("Préparer le tranchage", "Prepare slicing")) { _, _ ->
+            val h = selected() ?: return@setNeutralButton
+            val preset = chosenPreset() ?: return@setNeutralButton
+            if (needsManual()) return@setNeutralButton
+            if (!sameSelection()) { message(maintenanceText("Imprimante modifiée. Recommence.", "Printer changed. Try again.")); return@setNeutralButton }
+            prefs.edit().apply {
+                if (h.nozzle) putString(SlicerMachineProfiles.preferenceKey("slicer_nozzle_temperature", machine), preset.nozzle.toString())
+                if (h.bed) putString(SlicerMachineProfiles.preferenceKey("slicer_bed_temperature", machine), preset.bed.toString())
+            }.apply()
+            message(maintenanceText("Consigne(s) choisie(s) enregistrée(s). Aucun chauffage lancé.", "Selected setpoint(s) saved. No heating started."))
+        }
+        if (profile != null && online) builder.setPositiveButton(maintenanceText("Préchauffer", "Preheat")) { _, _ ->
+            val h = selected() ?: return@setPositiveButton
+            val target = candidate(h) ?: return@setPositiveButton
+            val manual = manualConfirm?.isChecked == true
+            val preset = chosenPreset() ?: return@setPositiveButton
+            if (!SmartPreheatPolicy.canUseIdle(modelId, manual) || !sameSelection() || !requirePrinterConnection()) return@setPositiveButton
+            val remotePreset = remoteMaterials[materials.checkedRadioButtonId]
+            if (remotePreset != null && (preheatSessionForSafety == null || !sameSlicerSession(preheatSessionForSafety))) return@setPositiveButton
+            android.app.AlertDialog.Builder(this)
+                .setTitle(maintenanceText("Confirmer le préchauffage de ", "Confirm preheating of ") + name)
+                .setMessage(preset.material + "\n" + heatingDescription(h, preset) +
+                    (if (h.bed) remotePreset?.bedType?.let { "\n" + maintenanceText("Vérifie le type de plateau : ", "Check installed bed type: ") + it }.orEmpty() else "") +
+                    "\n\n" + maintenanceText(
+                    "Vérifie que la machine est libre et surveillée. Seules les consignes affichées seront modifiées.",
+                    "Ensure the printer is clear and supervised. Only the displayed setpoints will be changed."))
+                .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
+                .setPositiveButton(maintenanceText("Préchauffer", "Preheat")) { _, _ ->
+                    requestSensitiveCommandAccess {
+                        if (sameSelection() && (remotePreset == null ||
+                                (preheatSessionForSafety != null && sameSlicerSession(preheatSessionForSafety))) &&
+                            requirePrinterConnection()) applySmartPreheat(profile, modelId, target, preset, connection, manual, h)
+                    }
+                }.show()
+        }
+        val shown = builder.create()
+        shown.show()
+        fun update() {
+            val h = selected()
+            val manualMode = needsManual()
+            manualValues.visibility = if (manualMode) View.VISIBLE else View.GONE
+            manualNozzle.visibility = if (h?.nozzle == true) View.VISIBLE else View.GONE
+            manualBed.visibility = if (h?.bed == true) View.VISIBLE else View.GONE
+            val preset = chosenPreset()
+            detail.text = when {
+                h == null -> maintenanceText("Sélectionne un élément.", "Select an element.")
+                preset == null -> maintenanceText("Sélectionne un profil de matière exact. Aucun chauffage automatique.", "Select an exact material preset. No automatic heating.")
+                !online -> maintenanceText("Imprimante hors ligne : préparation du tranchage uniquement.", "Printer offline: prepare slicing only.")
+                candidate(h) == null -> maintenanceText("Entité(s) choisie(s) non confirmée(s). Détecte-les avant de chauffer.", "Selected entities unverified. Detect them before heating.")
+                else -> preset?.let { heatingDescription(h, it) }.orEmpty()
+            }
+            shown.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.isEnabled = h != null && preset != null && machine != null && !manualMode
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = h != null && preset != null &&
+                candidate(h) != null && SmartPreheatPolicy.canUseIdle(modelId, manualConfirm?.isChecked == true)
+        }
+        heatingOptionsView.setOnCheckedChangeListener { _, _ -> manualConfirm?.isChecked = false; verifiedMaterial.isChecked = false; update() }
+        materials.setOnCheckedChangeListener { _, _ -> verifiedMaterial.isChecked = false; manualNozzle.text.clear(); manualBed.text.clear(); update() }
+        manualConfirm?.setOnCheckedChangeListener { _, _ -> update() }
+        verifiedMaterial.setOnCheckedChangeListener { _, _ -> update() }
+        val materialWatcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { verifiedMaterial.isChecked = false; update() }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        }
+        manualNozzle.addTextChangedListener(materialWatcher); manualBed.addTextChangedListener(materialWatcher)
+        update()
+        val preheatSession = preheatSessionForSafety
+        if (preheatSession == null || isOfflineMode()) {
+            remoteNote.text = maintenanceText("Profils Any Slicer indisponibles ; profils indicatifs locaux seulement.", "Any Slicer profiles unavailable; local indicative profiles only.")
+        } else thread {
+            val available = runCatching {
+                val health = checkSlicerHealth(preheatSession)
+                if (health.optJSONObject("capabilities")?.opt("filament_preheat_profiles") != true) throw IOException("Capacité absente.")
+                if (!sameSlicerSession(preheatSession)) throw IOException("Profil modifié.")
+                http.newCall(slicerRequestFor(preheatSession.base,preheatSession.connection.token,
+                    SlicerMachineProfiles.profilesPath(preheatSession.machine))).execute().use {
+                    if (!it.isSuccessful) throw IOException("Profils indisponibles.")
+                    val data = JSONObject(it.body?.string().orEmpty())
+                    val verified = SlicerMachineProfiles.parse(preheatSession.machine,data)
+                    SmartPreheatPolicy.remotePresets(data,verified.filaments).also { presets ->
+                        if (presets.size != verified.filaments.size) throw IOException("Inventaire incomplet.")
+                    }
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (!shown.isShowing || !sameSelection() || !sameSlicerSession(preheatSession)) return@runOnUiThread
+                if (available == null) {
+                    remoteNote.text = maintenanceText("Profils exacts Any Slicer non disponibles (module à mettre à jour ou connexion indisponible).", "Exact Any Slicer profiles unavailable (update module or check connection).")
+                } else {
+                    remoteNote.text = maintenanceText("${available.size} profils exacts du modèle et de la buse", "${available.size} exact profiles for this printer and nozzle")
+                    for (preset in available) materials.addView(android.widget.RadioButton(context).apply {
+                        id = View.generateViewId()
+                        remoteMaterials[id] = preset
+                        val nozzleText = preset.nozzle?.let { "$it °C" } ?: "?"
+                        val bedText = preset.bed?.let { "$it °C" } ?: "?"
+                        text = "${preset.name} · " + (preset.material?.let { "$it · " } ?: "") +
+                            maintenanceText("Buse", "Nozzle") + " $nozzleText · " + maintenanceText("Plateau", "Bed") + " $bedText" +
+                            (preset.bedType?.let { " ($it)" } ?: "")
+                    })
+                }
+                update()
+            }
+        }
+        val spoolTarget = profile?.takeIf { bindingConfirmed(it) }?.let {
+            SmartPreheatPolicy.modelName(modelId)?.let { model -> AceAccessoryDiscovery.Target(model, it.optString("ha_device_id")) }
+        }
+        if (!online || profile == null || spoolTarget == null || spoolTarget.deviceId.isBlank()) {
+            loadedNote.text = maintenanceText("Bobines chargées : non vérifiables pour ce profil.", "Loaded spools: not verifiable for this profile.")
+        } else {
+            thread {
+                val observed = runCatching {
+                    val registry = readCentralRegistry(http)
+                    val claims = aceBoundProfileClaims().filter { it.first != name && it.second == connection.host }.map { it.third }.toSet()
+                    val states = mutableMapOf<String,JSONObject?>()
+                    AceAccessoryDiscovery.loadedMaterials(spoolTarget, registry, claims) { entity ->
+                        if (!sameSelection() || isOfflineMode()) null else states.getOrPut(entity) {
+                            aceStateHttp.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                                if (!it.isSuccessful) null else JSONObject(it.body?.string().orEmpty())
+                            }
+                        }
+                    }
+                }.getOrNull()
+                runOnUiThread {
+                    if (!shown.isShowing || !sameSelection()) return@runOnUiThread
+                    if (observed == null) {
+                        loadedNote.text = maintenanceText("Bobines chargées : indisponibles.", "Loaded spools: unavailable.")
+                    } else {
+                        val unsupported = observed.names.filter { SmartPreheatPolicy.exactPreset(it) == null }
+                        for ((index,preset) in SmartPreheatPolicy.presets.withIndex()) {
+                            if (observed.names.any { it.equals(preset.material,true) }) {
+                                materials.findViewById<android.widget.RadioButton>(materialIds[index]).text =
+                                    "${preset.material} · " + heatingDescription(SmartPreheatPolicy.Heating.BOTH,preset) +
+                                        maintenanceText(" · chargée", " · loaded")
+                            }
+                        }
+                        unsupported.forEach { material ->
+                            materials.addView(android.widget.RadioButton(context).apply {
+                                id = View.generateViewId()
+                                manualMaterials[id] = material
+                                text = material + maintenanceText(" · chargée · consigne manuelle", " · loaded · manual setpoint")
+                            })
+                        }
+                        loadedNote.text = maintenanceText("Bobines chargées : ", "Loaded spools: ") +
+                            observed.names.ifEmpty { listOf(maintenanceText("aucune matière confirmée", "no confirmed material")) }.joinToString(", ") +
+                            (if (observed.unknown > 0) maintenanceText(" · matière inconnue", " · unknown material") else "") +
+                            (if (observed.unavailable) maintenanceText(" · détection partielle/indisponible", " · partial/unavailable detection") else "") +
+                            (if (unsupported.isNotEmpty()) "\n" + maintenanceText("Pas de consigne vérifiée : ", "No verified setpoint: ") +
+                                unsupported.joinToString(", ") + maintenanceText(". Saisis les valeurs fabricant de la bobine et confirme-les. Les limites de la machine seront vérifiées avant toute chauffe.", ". Enter and confirm the spool manufacturer’s values. Printer limits will be checked before heating.") else "")
+                    }
+                    update()
+                }
+            }
+        }
+    }
+
+    private fun showNozzleMaintenance() {
+        val profile = activePrinterProfile()
+        val modelId = selectedPrinterModel()?.id
+        val connection = currentRefreshConnection()
+        if (!PrinterMaintenancePolicy.applicable(modelId)) {
+            message(maintenanceText("Disponible uniquement pour une imprimante FDM identifiée.", "Available only for an identified FDM printer.")); return
+        }
+        val name = profile?.optString("name").orEmpty().ifBlank { "Anycubic" }
+        val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
+        val target = SmartPreheatPolicy.target(modelId, profile?.takeIf { bindingConfirmed(it) }, manualCandidate, SmartPreheatPolicy.Heating.NOZZLE)
+        val sensor = profile?.let { mappedEntity(it, "nozzle") }
+        val available = target != null && sensor != null && profile != null && printerIsConnected && !isOfflineMode()
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        SlicerSettingsViews.title(panel, maintenanceText("Assistance manuelle, sans extrusion ni mouvement automatique.", "Manual assistance, no automatic extrusion or movement."), secondary = true)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "1. Vérifie le trajet du filament, le ventilateur du dissipateur (hotend), le ventilateur de pièce et la sonde de température. Si l’un est défectueux ou une alarme apparaît, ne chauffe pas.",
+            "1. Check the filament path, hotend heatsink fan, part cooling fan and temperature sensor. If any is faulty or an alarm appears, do not heat."))
+        val options = listOf(maintenanceText("Filament inconnu / mélangé", "Unknown / mixed filament")) + PrinterMaintenancePolicy.materials.map { it.name }
+        val spinner = Spinner(context).apply {
+            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options)
+        }
+        panel.addView(spinner)
+        val guidance = label("", 13f, paletteText()); panel.addView(guidance)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "2. Suis la procédure officielle de ton modèle pour retirer le filament. Ne force pas et ne touche jamais la buse chaude. Si l’obstruction persiste, arrête, laisse refroidir et contacte l’assistance.",
+            "2. Follow your model's official filament removal procedure. Never force it or touch a hot nozzle. If still blocked, stop, let it cool and contact support."))
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "3. Après l’intervention, annule la chauffe depuis l’écran de l’imprimante et laisse-la refroidir. L’app ne lance aucun nettoyage automatique.",
+            "3. After the procedure, cancel heating from the printer screen and let it cool. The app does not run automatic cleaning."))
+        val safety = CheckBox(context).apply {
+            text = maintenanceText("Filament identifié, température permise par la bobine et l’imprimante, ventilateurs et sonde fonctionnels, aucune anomalie, je reste à côté.",
+                "Known filament, spool and printer permit temperature, fans and sensor working, no fault, I will remain beside the printer.")
+            panel.addView(this)
+        }
+        val manual = if (manualCandidate) CheckBox(context).apply {
+            text = maintenanceText("J’ai déjà chauffé la buse de cette imprimante au repos via Home Assistant.",
+                "I have already heated this printer's nozzle at idle using Home Assistant."); panel.addView(this)
+        } else null
+        if (!available) SlicerSettingsViews.title(panel, maintenanceText(
+            "Chauffage indisponible : vérifie la connexion et les entités de la buse et d’état.", "Heating unavailable: check connection and nozzle/status entities."), secondary = true)
+        fun material() = PrinterMaintenancePolicy.materials.getOrNull(spinner.selectedItemPosition - 1)
+        builder.setTitle(maintenanceText("Débouchage de la buse", "Nozzle unclogging") + " · $name")
+            .setView(ScrollView(context).apply { addView(panel) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
+        if (available && profile != null && target != null && sensor != null) builder.setPositiveButton(maintenanceText("Chauffer la buse", "Heat nozzle")) { _, _ ->
+            val m = material() ?: return@setPositiveButton
+            val confirmed = manual?.isChecked == true
+            if (!safety.isChecked || !SmartPreheatPolicy.canUseIdle(modelId, confirmed) ||
+                !sameProfile(activePrinterProfile(), profile) || selectedPrinterModel()?.id != modelId ||
+                currentRefreshConnection() != connection || !requirePrinterConnection()) return@setPositiveButton
+            android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Confirmer : buse seule", "Confirm: nozzle only"))
+                .setMessage("$name · ${m.name} · ${m.suggested} °C\n\n" + maintenanceText(
+                    "Le plateau reste inchangé. Aucun mouvement ni extrusion. Surveille la température réelle et annule la chauffe en cas d’anomalie.",
+                    "Bed unchanged. No movement or extrusion. Monitor actual temperature and cancel heating if anything is abnormal."))
+                .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
+                .setPositiveButton(maintenanceText("Chauffer", "Heat")) { _, _ ->
+                    requestSensitiveCommandAccess {
+                        if (sameProfile(activePrinterProfile(), profile) && currentRefreshConnection() == connection &&
+                            selectedPrinterModel()?.id == modelId && requirePrinterConnection())
+                            applySmartPreheat(profile, modelId, target, SmartPreheatPolicy.Preset(m.name, m.suggested, 0), connection,
+                                confirmed, SmartPreheatPolicy.Heating.NOZZLE, m, sensor)
+                    }
+                }.show()
+        }
+        val shown = builder.create(); shown.show()
+        fun update() {
+            val m = material()
+            guidance.text = if (m == null) maintenanceText("Ne chauffe pas un filament inconnu. Identifie-le d’abord.", "Do not heat unknown filament. Identify it first.")
+                else "${m.name} · ${m.normalRange.first}–${m.normalRange.last} °C · " + maintenanceText("suggestion : ", "suggested: ") + "${m.suggested} °C"
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled = available && m != null && safety.isChecked &&
+                SmartPreheatPolicy.canUseIdle(modelId, manual?.isChecked == true)
+        }
+        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { safety.isChecked = false; update() }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) { update() }
+        }
+        safety.setOnCheckedChangeListener { _, _ -> update() }
+        manual?.setOnCheckedChangeListener { _, _ -> update() }
+        update()
+    }
+
+    private fun showPrintRemoval() {
+        val profile = activePrinterProfile()
+        val modelId = selectedPrinterModel()?.id
+        if (!PrinterMaintenancePolicy.applicable(modelId)) {
+            message(maintenanceText("Disponible uniquement pour une imprimante FDM identifiée.", "Available only for an identified FDM printer.")); return
+        }
+        val connection = currentRefreshConnection()
+        val target = PrinterMaintenancePolicy.coolingTarget(modelId, profile?.takeIf { bindingConfirmed(it) })
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        SlicerSettingsViews.title(panel, maintenanceText("Privilégie d’abord le refroidissement complet. Le chauffage du plateau selon le filament est une aide facultative de dernier recours, jamais une garantie de décollage. Aucun mouvement, raclage ni redémarrage automatique.", "Prefer complete cooling first. Material-based bed heating is an optional last resort, never a guarantee of release. No motion, scraping or automatic restart."), secondary = true)
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "1. Annule les consignes de chauffe sur l’écran de la machine, laisse le refroidissement se terminer et vérifie que la machine est au repos. Vérifie les températures ci-dessous.",
+            "1. Cancel heating setpoints on the printer screen; let cooling finish and ensure the printer is idle. Check temperatures below."))
+        val status = label(maintenanceText("Températures non vérifiées", "Temperatures not checked"), 14f, paletteText()); panel.addView(status)
+        if (profile != null && target != null) {
+            val heater = SmartPreheatPolicy.target(modelId, profile, SmartPreheatPolicy.canConfirmManual(modelId), SmartPreheatPolicy.Heating.BED)
+            val canHeat = heater != null && bindingConfirmed(profile) && printerIsConnected && !isOfflineMode()
+            panel.addView(Button(context).apply {
+                text = maintenanceText("Chauffer le plateau selon le filament", "Heat bed by filament")
+                isEnabled = canHeat
+                setOnClickListener {
+                    if (heater != null) showBedReleaseAction(profile, modelId, heater, target, connection, stop = false)
+                }
+            })
+            panel.addView(Button(context).apply {
+                text = maintenanceText("Arrêter la chauffe du plateau", "Stop bed heating")
+                isEnabled = canHeat
+                setOnClickListener {
+                    if (heater != null) showBedReleaseAction(profile, modelId, heater, target, connection, stop = true)
+                }
+            })
+            SlicerSettingsViews.title(panel, maintenanceText(
+                "Si le plateau est encore chaud, n’enlève pas la pièce. Après une chauffe d’assistance, annule la consigne puis attends le refroidissement complet. En cas d’anomalie, arrête la chauffe depuis l’écran de l’imprimante.",
+                "Do not remove the part while the bed is hot. After assisted heating, cancel the setpoint and wait until completely cool. If anything is abnormal, stop heating on the printer screen."), secondary = true)
+        }
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "2. Attends que la buse ET le plateau soient à température ambiante. Éteins l’imprimante. Si le plateau est amovible et flexible selon le constructeur, retire-le puis fléchis-le doucement loin de la machine. N’essaie pas de décoller une pièce en forçant.",
+            "2. Wait until BOTH nozzle and bed are at room temperature. Switch off the printer. If the manufacturer specifies a removable flexible plate, remove it and gently flex away from the printer. Do not force a stuck print."))
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "3. Vérifie l’absence de résidus, nettoie selon le manuel, puis remets la plaque bien à plat et alignée sur ses repères.",
+            "3. Check for residue, clean according to the manual, and reinstall the plate flat and aligned with its locating marks."))
+        builder.setTitle(maintenanceText("Retirer une pièce oubliée", "Remove a forgotten print"))
+            .setView(ScrollView(context).apply { addView(panel) }).setNegativeButton(maintenanceText("Fermer", "Close"), null)
+        if (profile != null && target != null) builder.setPositiveButton(maintenanceText("Vérifier", "Check"), null)
+        val shown = builder.create()
+        shown.show()
+        if (profile == null || target == null) {
+            status.text = maintenanceText("Entités manquantes : vérification impossible. Détecte-les dans le profil ou consulte l’écran de la machine.", "Missing entities: cannot verify. Detect them in the profile or check the printer screen.")
+            return
+        }
+        val button = shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+        fun stillCurrent() = !isFinishing && !isDestroyed && !tileSelection.isPending && !isOfflineMode() &&
+            printerIsConnected && verifiedRefreshConnection == connection && currentRefreshConnection() == connection &&
+            sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId
+        fun check() {
+            if (!stillCurrent()) { status.text = maintenanceText("Imprimante hors ligne ou profil modifié. Vérification bloquée.", "Printer offline or profile changed. Check blocked."); return }
+            button.isEnabled = false
+            status.text = maintenanceText("Lecture des températures et de l’état…", "Reading temperatures and status…")
+            // Temperature/status verification remains strictly GET/read-only; heating is an independent confirmed action.
+            thread {
+                val result = runCatching {
+                    val client = http.newBuilder().retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
+                    val registry = readCentralRegistry(client)
+                    if (!PrinterMaintenancePolicy.verifiedCooling(modelId, target, registry)) throw IOException("Unverified entities")
+                    PrinterMaintenancePolicy.coolingStatus(target, { entity ->
+                        if (!stillCurrent()) throw IOException("Profile changed")
+                        client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                            if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+                            JSONObject(it.body?.string().orEmpty())
+                        }
+                    }, ::stillCurrent)
+                }
+                runOnUiThread {
+                    if (!shown.isShowing || isFinishing || isDestroyed) return@runOnUiThread
+                    button.isEnabled = true
+                    val observation = result.getOrNull()
+                    if (!stillCurrent() || observation == null) {
+                        status.text = maintenanceText("État ou températures non confirmés : ne retire pas la pièce.", "Status or temperatures unverified: do not remove the print.")
+                        return@runOnUiThread
+                    }
+                    val indication = when (observation.status) {
+                        PrinterMaintenancePolicy.CoolingStatus.COOL -> maintenanceText("Températures basses et consignes à zéro. Confirme à la machine qu’elle est entièrement refroidie puis éteins-la.", "Low readings and zero setpoints. Confirm the whole printer is cool, then switch it off.")
+                        PrinterMaintenancePolicy.CoolingStatus.WAIT -> maintenanceText("Attends le refroidissement complet.", "Wait until fully cooled.")
+                        PrinterMaintenancePolicy.CoolingStatus.HEATING_ENABLED -> maintenanceText("Une chauffe reste active. Annule-la sur la machine puis attends.", "A heating setpoint is still active. Cancel it on the printer, then wait.")
+                        PrinterMaintenancePolicy.CoolingStatus.NOT_IDLE -> maintenanceText("Imprimante non confirmée au repos. Ne retire pas la pièce.", "Printer not verified idle. Do not remove the print.")
+                        PrinterMaintenancePolicy.CoolingStatus.UNKNOWN -> maintenanceText("Températures inconnues. Ne retire pas la pièce.", "Unknown temperatures. Do not remove the print.")
+                    }
+                    fun fmt(v: Double?) = v?.let { String.format(java.util.Locale.getDefault(), "%.1f °C", it) } ?: "—"
+                    status.text = indication + "\n" + maintenanceText("Mesure / consigne", "Actual / setpoint") + "\n" + maintenanceText("Buse", "Nozzle") + ": " + fmt(observation.nozzle) +
+                        " / " + fmt(observation.nozzleTarget) + "\n" + maintenanceText("Plateau", "Bed") + ": " + fmt(observation.bed) + " / " + fmt(observation.bedTarget)
+                }
+            }
+        }
+        button.setOnClickListener { check() }; check()
+    }
+
+    private fun showBedReleaseAction(
+        profile: JSONObject, modelId: String?, heater: SmartPreheatPolicy.Target,
+        cooling: PrinterMaintenancePolicy.CoolingTarget, connection: RefreshConnection, stop: Boolean
+    ) {
+        fun sameSelection() = bindingConfirmed(profile) && sameProfile(activePrinterProfile(), profile) &&
+            selectedPrinterModel()?.id == modelId && currentRefreshConnection() == connection
+        if (!sameSelection() || !requirePrinterConnection()) return
+        val manualCandidate = SmartPreheatPolicy.canConfirmManual(modelId)
+        val builder = android.app.AlertDialog.Builder(this, if (darkTheme) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        val context = builder.context
+        val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 12, 32, 8) }
+        val name = profile.optString("name")
+        var materials: Spinner? = null
+        var safety: CheckBox? = null
+        var guidance: TextView? = null
+        if (!stop) {
+            SlicerSettingsViews.title(panel, maintenanceText(
+                "Aide de dernier recours : uniquement une pièce connue, entièrement refroidie, sur un plateau compatible. Les valeurs sont des références basses de chauffe normale du filament, pas des températures de décollage garanties.",
+                "Last resort only: a known, fully cooled part on a compatible plate. Temperatures are low normal bed settings for the filament, not guaranteed release temperatures."), secondary = true)
+            materials = Spinner(context).apply {
+                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
+                    listOf(maintenanceText("Filament inconnu / mélangé", "Unknown / mixed filament")) + PrinterMaintenancePolicy.bedMaterials.map { it.name })
+                setSelection(0)
+            }
+            panel.addView(materials)
+            guidance = label("", 13f, paletteText()); panel.addView(guidance)
+            safety = CheckBox(context).apply {
+                text = maintenanceText(
+                    "Je connais le filament et le plateau ; cette température est permise par la bobine, le plateau et l’imprimante. Machine au repos, froide, sans anomalie, et je reste à côté.",
+                    "I know the filament and plate; this temperature is permitted by the spool, plate and printer. Machine idle, cool, no fault, and I will remain beside it.")
+                isChecked = false
+            }
+            panel.addView(safety)
+        } else {
+            SlicerSettingsViews.title(panel, maintenanceText(
+                "Arrêt du chauffage du plateau uniquement (consigne 0 °C). Si Home Assistant refuse ou si la machine n’est pas au repos, utilise l’écran de l’imprimante. Attends son refroidissement complet.",
+                "Stop bed heating only (setpoint 0 °C). If Home Assistant refuses or the printer is not idle, use the printer screen. Wait until fully cooled."))
+        }
+        val manual = if (manualCandidate) CheckBox(context).apply {
+            text = maintenanceText(
+                "Je confirme avoir déjà utilisé les consignes normales du plateau via Home Assistant, au repos, sur cette imprimante.",
+                "I confirm I have previously used this printer’s normal bed setpoints via Home Assistant while idle.")
+            isChecked = false
+            panel.addView(this)
+        } else null
+        SlicerSettingsViews.title(panel, maintenanceText(
+            "Aucune chauffe de buse, aucun déplacement. Ne touche jamais la plaque chaude ; annule la chauffe, vérifie le refroidissement puis retire la pièce à froid.",
+            "No nozzle heating, no movement. Never touch the hot plate; cancel heating, verify cooling, then remove the print when cold."), secondary = true)
+        fun selectedMaterial() = PrinterMaintenancePolicy.bedMaterials.getOrNull((materials?.selectedItemPosition ?: 0) - 1)
+        val shown = builder.setTitle((if (stop) maintenanceText("Arrêter le plateau", "Stop bed heating") else
+            maintenanceText("Chauffage d’aide au retrait", "Assisted bed heating")) + " · $name")
+            .setView(ScrollView(context).apply { addView(panel) })
+            .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
+            .setPositiveButton(if (stop) maintenanceText("Arrêter", "Stop") else maintenanceText("Continuer", "Continue")) { _, _ ->
+                val selected = selectedMaterial()
+                val confirmed = manual?.isChecked == true
+                if ((!stop && (selected == null || safety?.isChecked != true)) ||
+                    !SmartPreheatPolicy.canUseIdle(modelId, confirmed) || !sameSelection() || !requirePrinterConnection()) return@setPositiveButton
+                val value = if (stop) 0 else selected?.suggested ?: return@setPositiveButton
+                android.app.AlertDialog.Builder(this).setTitle(maintenanceText("Confirmer : plateau seul", "Confirm: bed only"))
+                    .setMessage("$name · ${selected?.name ?: maintenanceText("Arrêt", "Stop")} · $value °C\n\n" +
+                        maintenanceText("La buse reste inchangée. Surveille la machine, annule la chauffe en cas d’anomalie et retire la pièce seulement après refroidissement complet.",
+                            "Nozzle unchanged. Monitor the printer, cancel heating if anything is abnormal and remove only after complete cooling."))
+                    .setNegativeButton(maintenanceText("Annuler", "Cancel"), null)
+                    .setPositiveButton(if (stop) maintenanceText("Arrêter", "Stop") else maintenanceText("Chauffer", "Heat")) { _, _ ->
                         requestSensitiveCommandAccess {
-                            dispatchService("number", "set_value", JSONObject().put("entity_id", "number.anycubic_kobra_x_nozzle_target_temperature").put("value", nozzle[which]))
-                            dispatchService("number", "set_value", JSONObject().put("entity_id", "number.anycubic_kobra_x_bed_target_temperature").put("value", bed[which]))
+                            if (sameSelection() && requirePrinterConnection())
+                                applySmartPreheat(profile, modelId, heater, SmartPreheatPolicy.Preset(selected?.name ?: "Stop bed", 0, value),
+                                    connection, confirmed, SmartPreheatPolicy.Heating.BED,
+                                    bedReleaseMaterial = selected, releaseCooling = cooling, bedReleaseStop = stop)
                         }
                     }.show()
-            }.show()
+            }.create()
+        shown.show()
+        fun update() {
+            val selected = selectedMaterial()
+            guidance?.text = if (selected == null) maintenanceText("Ne chauffe pas un filament inconnu ou mélangé.", "Do not heat unknown or mixed filament.")
+                else "${selected.name} · ${selected.normalRange.first}–${selected.normalRange.last} °C · " +
+                    maintenanceText("consigne proposée : ", "suggested setting: ") + "${selected.suggested} °C"
+            shown.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.isEnabled =
+                (stop || (selected != null && safety?.isChecked == true)) && SmartPreheatPolicy.canUseIdle(modelId, manual?.isChecked == true)
+        }
+        materials?.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                safety?.isChecked = false; update()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) { update() }
+        }
+        safety?.setOnCheckedChangeListener { _, _ -> update() }
+        manual?.setOnCheckedChangeListener { _, _ -> update() }
+        update()
+    }
+
+    private fun applySmartPreheat(profile: JSONObject, modelId: String?, target: SmartPreheatPolicy.Target,
+                                  preset: SmartPreheatPolicy.Preset, connection: RefreshConnection, manualConfirmed: Boolean,
+                                  heating: SmartPreheatPolicy.Heating,
+                                  material: PrinterMaintenancePolicy.Material? = null, nozzleSensor: String? = null,
+                                  bedReleaseMaterial: PrinterMaintenancePolicy.BedMaterial? = null,
+                                  releaseCooling: PrinterMaintenancePolicy.CoolingTarget? = null,
+                                  bedReleaseStop: Boolean = false) {
+        fun stillCurrent() = !isFinishing && !isDestroyed && !tileSelection.isPending && !isOfflineMode() &&
+            printerIsConnected && verifiedRefreshConnection == connection && currentRefreshConnection() == connection &&
+            sameProfile(activePrinterProfile(), profile) && selectedPrinterModel()?.id == modelId
+        if (!stillCurrent()) return
+        if (!maintenanceHeatBusy.compareAndSet(false, true)) {
+            message(maintenanceText("Une chauffe est déjà en cours de vérification.", "A heating request is already being checked.")); return
+        }
+        message(maintenanceText("Vérification de l’imprimante avant chauffage…", "Checking printer before heating…"))
+        thread {
+            try {
+                val client = http.newBuilder().retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
+                val registry = readCentralRegistry(client)
+                if (!SmartPreheatPolicy.verified(modelId, target, registry, manualConfirmed, heating)) throw IOException("Unverified model or entities")
+                fun read(entity: String): JSONObject {
+                    if (!stillCurrent()) throw IOException("Profile changed")
+                    return client.newCall(profileRequest(profile, "/api/states/$entity")).execute().use {
+                        if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+                        JSONObject(it.body?.string().orEmpty())
+                    }
+                }
+                if (material != null && (heating != SmartPreheatPolicy.Heating.NOZZLE || nozzleSensor == null ||
+                    !PrinterMaintenancePolicy.verifiedNozzleSensor(modelId, target, nozzleSensor, registry) ||
+                    !PrinterMaintenancePolicy.normalForAssistedHeating(material, read(nozzleSensor), preset.nozzle)))
+                    throw IOException("Unverified nozzle temperature or material")
+                if (bedReleaseStop && (heating != SmartPreheatPolicy.Heating.BED || preset.bed != 0 || bedReleaseMaterial != null))
+                    throw IOException("Unverified stop request")
+                if (bedReleaseMaterial != null && (heating != SmartPreheatPolicy.Heating.BED || material != null || releaseCooling == null ||
+                    !PrinterMaintenancePolicy.verifiedCooling(modelId, releaseCooling, registry) ||
+                    !PrinterMaintenancePolicy.releaseHeatingReady(bedReleaseMaterial, preset.bed, target, releaseCooling, ::read, ::stillCurrent)))
+                    throw IOException("Unverified bed release temperature or printer cooling")
+                SmartPreheatPolicy.apply(preset, target, readState = ::read, stillCurrent = ::stillCurrent, write = { entity, value ->
+                    if (material != null) {
+                        if (nozzleSensor == null || !PrinterMaintenancePolicy.normalForAssistedHeating(material, read(nozzleSensor), value))
+                            throw IOException("Nozzle temperature inconsistent")
+                        if (read(target.printing).optString("state") != "off" ||
+                            !SmartPreheatPolicy.idle(read(target.status).optString("state"))) throw IOException("Printer not idle")
+                    }
+                    if (bedReleaseMaterial != null && (entity != target.bed || releaseCooling == null ||
+                        !PrinterMaintenancePolicy.releaseHeatingReady(bedReleaseMaterial, value, target, releaseCooling, ::read, ::stillCurrent)))
+                        throw IOException("Bed release no longer safe")
+                    if (bedReleaseStop && (entity != target.bed || value != 0)) throw IOException("Unexpected stop request")
+                    if ((bedReleaseMaterial != null || bedReleaseStop) &&
+                        (read(target.printing).optString("state") != "off" ||
+                            !SmartPreheatPolicy.idle(read(target.status).optString("state"))))
+                        throw IOException("Printer not idle")
+                    if (!stillCurrent()) throw IOException("Profile changed")
+                    val payload = JSONObject().put("entity_id", entity).put("value", value)
+                    client.newCall(profileRequest(profile, "/api/services/number/set_value", payload)).execute().use {
+                        if (!it.isSuccessful) throw IOException("Home Assistant HTTP ${it.code}")
+                    }
+                }, heating = heating)
+                runOnUiThread { if (stillCurrent()) {
+                    message(when {
+                        bedReleaseMaterial != null -> maintenanceText("Chauffe du plateau demandée. Reste à côté, arrête-la après assistance puis attends le refroidissement complet.",
+                            "Bed heating requested. Stay beside the printer, stop heating after assistance, then let it cool completely.")
+                        bedReleaseStop -> maintenanceText("Consigne plateau à 0 °C acceptée. Vérifie le refroidissement réel avant de retirer la pièce.",
+                            "Bed setpoint 0 °C accepted. Verify actual cooling before removing the print.")
+                        else -> maintenanceText("Consigne(s) acceptée(s) par Home Assistant. Surveille la température réelle sur l’imprimante.",
+                            "Setpoint(s) accepted by Home Assistant. Monitor actual temperature on the printer.")
+                    }); refresh()
+                } }
+            } catch (e: Exception) {
+                runOnUiThread { if (!isFinishing && !isDestroyed) message(maintenanceText(
+                    "Chauffage interrompu ou non confirmé. Vérifie les consignes sur l’imprimante ; aucune relance automatique.",
+                    "Heating interrupted or unverified. Check setpoints on the printer; no automatic retry.")) }
+            } finally { maintenanceHeatBusy.set(false) }
+        }
     }
 
     private fun paletteText(): Int = if (darkTheme) Color.rgb(239, 244, 252) else Color.rgb(25, 34, 48)
     private fun paletteMuted(): Int = if (darkTheme) Color.rgb(155, 169, 190) else Color.rgb(100, 113, 132)
-    private fun paletteAccent(): Int {
+    private fun readConfiguredAccent(): Int? {
         val configured = prefs.getString("ui_accent_color", "")?.trim().orEmpty()
-        if (configured.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
-            return try { Color.parseColor(configured) } catch (_: Exception) { if (darkTheme) Color.rgb(91, 190, 255) else Color.rgb(0, 112, 184) }
-        }
-        return if (darkTheme) Color.rgb(91, 190, 255) else Color.rgb(0, 112, 184)
+        return if (configured.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
+            try { Color.parseColor(configured) } catch (_: Exception) { null }
+        } else null
     }
+    private fun paletteAccent(): Int = configuredAccent
+        ?: if (darkTheme) Color.rgb(91, 190, 255) else Color.rgb(0, 112, 184)
     private fun paletteSurface(): Int = if (darkTheme) Color.rgb(23, 32, 47) else Color.rgb(255, 255, 255)
     private fun paletteRaised(): Int = if (darkTheme) Color.rgb(31, 43, 61) else Color.rgb(232, 238, 246)
 
-    private fun showDashboardCustomization(container: LinearLayout) {
-        val sectionNames = linkedMapOf(
-            "printers" to "Mes imprimantes et bibliothèque",
-            "status" to "État et progression",
-            "tools" to "Outils de l’imprimante",
-            "alerts" to "Surveillance et alertes",
-            "lan" to "Surveillance LAN directe",
-            "profile" to "Profil de l’imprimante"
-        )
-        val keys = (0 until container.childCount)
-            .mapNotNull { container.getChildAt(it).tag as? String }
-        val labels = keys.map { sectionNames[it] ?: it }.toTypedArray()
-        val hidden = prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toMutableSet() ?: mutableSetOf()
-        val checked = BooleanArray(keys.size) { keys[it] !in hidden }
+    private fun readDashboardLayout(): DashboardLayout = DashboardLayout.from(
+        prefs.getString("dashboard_section_order", "").orEmpty().split(",").filter { it.isNotBlank() },
+        prefs.getStringSet("dashboard_hidden_sections", emptySet())?.toSet().orEmpty()
+    )
 
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Personnaliser le tableau de bord")
-            .setMessage("Coche les sections à afficher. Pour changer leur ordre, maintiens leur en-tête puis fais-les glisser.")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            .setNeutralButton("Tout afficher") { _, _ ->
-                prefs.edit().putStringSet("dashboard_hidden_sections", emptySet()).apply()
-                for (i in 0 until container.childCount) container.getChildAt(i).visibility = View.VISIBLE
-            }
-            .setNegativeButton("Annuler", null)
-            .setPositiveButton("Enregistrer") { _, _ ->
-                val updatedHidden = keys.filterIndexed { index, _ -> !checked[index] }.toSet()
-                prefs.edit().putStringSet("dashboard_hidden_sections", updatedHidden).apply()
-                for (i in 0 until container.childCount) {
-                    val section = container.getChildAt(i)
-                    section.visibility = if ((section.tag as? String) in updatedHidden) View.GONE else View.VISIBLE
-                }
-                message("Personnalisation du tableau de bord enregistrée.")
-            }
-            .show()
+    private fun saveDashboardLayout(layout: DashboardLayout) {
+        prefs.edit()
+            .putString("dashboard_section_order", layout.order.joinToString(","))
+            .putStringSet("dashboard_hidden_sections", layout.hidden.toSet())
+            .apply()
+        // The dashboard may have been rebuilt during the dialog by profile discovery.
+        // Apply to the live container, retaining existing views and printer connection.
+        val container = activeDashboardSections ?: return
+        DashboardLayoutViews.apply(container, layout)
+    }
+
+    private fun showDashboardCustomization() {
+        DashboardCustomizationDialog.show(this, readDashboardLayout(), appLanguage == "en", darkTheme) { layout ->
+            saveDashboardLayout(layout)
+            message(if (appLanguage == "en") "Dashboard customization saved." else "Personnalisation du tableau de bord enregistrée.")
+        }
     }
 
     private fun dashboardCard(): LinearLayout = LinearLayout(this).apply {
@@ -7698,7 +10499,9 @@ class MainActivity : Activity() {
 
     private fun updatePrinterConnection(connected: Boolean) {
         printerIsConnected = connected && !isOfflineMode()
+        verifiedRefreshConnection = if (printerIsConnected) currentRefreshConnection() else null
         val update = {
+            if (!printerIsConnected) stopLiveCamera()
             printerDependentViews.forEach { view ->
                 view.isEnabled = printerIsConnected
                 view.alpha = if (printerIsConnected) 1f else 0.42f
@@ -7709,7 +10512,7 @@ class MainActivity : Activity() {
     }
 
     private fun requirePrinterConnection(): Boolean {
-        if (printerIsConnected && !isOfflineMode()) return true
+        if (!tileSelection.isPending && printerIsConnected && !isOfflineMode() && verifiedRefreshConnection == currentRefreshConnection()) return true
         message("Imprimante déconnectée ou non vérifiée. Connecte-la puis appuie sur « Tester / actualiser ».")
         return false
     }
